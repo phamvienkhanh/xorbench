@@ -12,9 +12,13 @@ void evaluate(Graph& graph)
     const auto visit = [&](const auto& self, NodeId id) -> void {
         if (!visited.insert(id).second)
             return;
+        // Chép ra trước: tính node phía trước có thể làm đổi danh sách dây.
+        std::vector<NodeId> sources;
         for (const Link& link : graph.links())
             if (link.to == id)
-                self(self, link.from);
+                sources.push_back(link.from);
+        for (const NodeId source : sources)
+            self(self, source);
 
         Node& node = *graph.find(id);
         if (!node.dirty_)
@@ -55,6 +59,12 @@ void evaluate(Graph& graph)
         node.keyInfo_.clear();
         if (!waiting && !inactive)
             node.error_ = node.compute(connected, out);
+        if (!node.outputMoves_.empty()) {
+            // Sửa dây ngay, trước khi node phía sau đọc nhầm output.
+            graph.moveOutputs(id, node.outputMoves_);
+            graph.dropHiddenLinks();
+            node.outputMoves_.clear();
+        }
         if (!node.error_.empty())
             out.assign(out.size(), Bytes{});
         if (out != node.outputValues_)

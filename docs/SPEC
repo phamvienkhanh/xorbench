@@ -377,3 +377,15 @@ Chi tiết đã chốt:
 - Number to Bytes và Bytes to Number (nhóm Tools): chọn LE/BE, 1/2/4/8 byte, có dấu hoặc không dấu. Mặc định là 4 byte, LE, không dấu. Title hiện lựa chọn, ví dụ `Number to U32 LE`.
 - số không vừa kích thước, hoặc sai số byte, thì báo lỗi, không tự cắt.
 - unit test cho hai đầu của mọi miền giá trị, theo cả hai chiều.
+
+## Bước 18: Unpack, tách dữ liệu theo layout
+- slice động với layout được đưa vào từ input. Làm thành node mới tên Unpack (nhóm Tools), Slice giữ nguyên.
+
+Chi tiết đã chốt:
+- input là `data` và `layout`. Layout là text, gõ tay hoặc nối dây, mỗi dòng một output dạng `tên: kích thước`, tối đa 16.
+- kích thước là số byte; hoặc kiểu số `u8`, `i8`, `u16le`, `u16be`, `u32le`, ... `i64be` (output kiểu number); hoặc tên một trường số đứng trước; hoặc `*` là phần còn lại.
+- `*` chỉ dùng một lần. Các trường sau `*` tính từ cuối dữ liệu, nên chỉ được lấy kích thước từ trường số đứng trước `*`.
+- dữ liệu ngắn hơn layout, hoặc còn thừa mà không có `*`, thì báo lỗi và không output nào có giá trị.
+- đổi layout: dây đi theo tên trường. Trường chỉ đổi tên tại chỗ thì giữ dây, trường bị xóa hoặc đổi sang kiểu không hợp thì dây ngắt.
+- layout sai, trống hoặc đang gõ dở: báo lỗi ở dòng nào, giữ nguyên port và dây cũ.
+- unit test cho cú pháp, dữ liệu không khớp, đổi layout khi đang nối dây, undo, lưu và nạp lại.

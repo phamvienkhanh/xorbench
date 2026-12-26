@@ -294,6 +294,14 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.345f, 0.16f), at(0.345f, 0.84f));
         stroke(at(0.655f, 0.16f), at(0.655f, 0.84f));
         break;
+    case NodeIcon::Unpack:
+        // Một khối tách thành ba trường dài ngắn khác nhau.
+        draw->AddRectFilled(at(0.14f, 0.22f), at(0.34f, 0.78f), ink, size * 0.05f);
+        for (const float y : {0.22f, 0.44f, 0.66f}) {
+            const float width = y < 0.3f ? 0.20f : y < 0.5f ? 0.36f : 0.28f;
+            draw->AddRect(at(0.48f, y), at(0.48f + width, y + 0.13f), ink, size * 0.03f, line);
+        }
+        break;
     case NodeIcon::NumberToBytes:
     case NodeIcon::BytesToNumber: {
         // Số 1 và một khối byte, mũi tên chỉ chiều chuyển.

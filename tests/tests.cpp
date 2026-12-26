@@ -1309,39 +1309,6 @@ void testNumberBytes()
     CHECK(!canConvert(ValueType::Bool, ValueType::Number) && !canConvert(ValueType::Number, ValueType::Bool));
 }
 
-// Ghép IV, ciphertext và tag thành một khối rồi tách ra để giải mã.
-void testPackAes()
-{
-    Graph graph;
-    const NodeId encrypt = add<AesEncryptNode>(graph);
-    const NodeId decrypt = add<AesDecryptNode>(graph);
-    const NodeId packed = add<ConcatNode>(graph);
-    const Bytes key(32, 7);
-    const Bytes iv(12, 9);
-    graph.find(encrypt)->setLocal(0, toBytes("hello"));
-    graph.find(encrypt)->setLocal(1, key);
-    graph.find(encrypt)->setLocal(2, iv);
-    graph.find(decrypt)->setLocal(1, key);
-    graph.find(packed)->setChoice(0, 1);
-    graph.find(packed)->setLocal(0, iv);
-    CHECK(graph.connect(encrypt, 0, packed, 1));
-    CHECK(graph.connect(encrypt, 1, packed, 2));
-    const NodeId parts = add<SliceNode>(graph);
-    graph.find(parts)->setChoice(0, 2);
-    CHECK(graph.connect(packed, 0, parts, 0));
-    const auto cut = [&](int output, Number64 start, Number64 length, int input) {
-        graph.find(parts)->setNumber(output * 2, start);
-        graph.find(parts)->setNumber(output * 2 + 1, length);
-        CHECK(graph.connect(parts, output, decrypt, input));
-    };
-    cut(0, 12, 5, 0);
-    cut(1, 0, 12, 2);
-    cut(2, -16, {}, 4);
-    evaluate(graph);
-    CHECK(graph.find(packed)->outputValue(0).size() == 12 + 5 + 16);
-    CHECK(graph.find(decrypt)->error().empty() && graph.find(decrypt)->outputValue(0) == toBytes("hello"));
-}
-
 // Một graph có lịch sử, thao tác giống như editor.
 struct Bench {
     Graph graph;
@@ -1377,6 +1344,162 @@ struct Bench {
         evaluate(graph);
     }
 };
+
+void testUnpack()
+{
+    Graph graph;
+    const NodeId id = add<UnpackNode>(graph);
+    Node& node = *graph.find(id);
+    const auto shown = [&] {
+        std::string names;
+        for (const OutputPort& output : node.outputs())
+            if (output.visible)
+                names += output.shownName() + (output.type == ValueType::Number ? "# " : " ");
+        return names;
+    };
+    const auto unpack = [&](const char* layout) {
+        node.setLocal(1, toBytes(layout));
+        evaluate(graph);
+        return node.error();
+    };
+    evaluate(graph);
+    CHECK(shown() == "first rest " && node.error().empty() && node.status() == "Enter data");
+
+    const Bytes data{'P', 'K', 3, 0, 9, 8, 7, 1, 2, 0xAA, 0xBB};
+    node.setLocal(0, data);
+    CHECK(unpack("magic: 2\nsize: u16le\n\n body : size \nextra: *\ntag: 2").empty());
+    CHECK(shown() == "magic size# body extra tag ");
+    CHECK(node.outputValue(0) == toBytes("PK") && node.outputValue(1) == toBytes("3"));
+    CHECK((node.outputValue(2) == Bytes{9, 8, 7}) && (node.outputValue(3) == Bytes{1, 2}));
+    CHECK((node.outputValue(4) == Bytes{0xAA, 0xBB}));
+    CHECK(unpack("a: 7\nn: I32BE").empty() && node.outputValue(1) == toBytes("16951995"));
+    CHECK(unpack("a: 9\nn: i16le").empty() && node.outputValue(1) == toBytes("-17494"));
+    CHECK(unpack("a: 10\nn: u8").empty() && node.outputValue(1) == toBytes("187"));
+    CHECK(unpack("a: 0\nb: *\nc: 11").empty() && node.outputValue(0).empty() && node.outputValue(1).empty());
+
+    // Lỗi cú pháp: ghi rõ dòng, port cũ còn nguyên.
+    CHECK(unpack("x: 1\ny: *").empty());
+    for (const auto& [layout, message] : {std::pair{"x: 1\ny", "Layout line 2: expected name: size"},
+                                          {"x:", "Layout line 1: missing size"},
+                                          {": 4", "Layout line 1: missing name"},
+                                          {"x: 1\n\nx: 2", "Layout line 3: \"x\" is used twice"},
+                                          {"x: *\ny: *", "Layout line 2: only one field can use *"},
+                                          {"x: -1", "Layout line 1: size must be 0 or more"},
+                                          {"x: u24le", "Layout line 1: unknown size \"u24le\""},
+                                          {"x: 1\ny: x", "Layout line 2: \"x\" is not a number field"},
+                                          {"y: n\nn: u8", "Layout line 1: unknown size \"n\""},
+                                          {"r: *\nn: u8\ny: n", "Layout line 3: \"n\" must come before *"}})
+        CHECK(unpack(layout) == message && shown() == "x y " && node.outputState(0) == OutputState::Waiting);
+    std::string many;
+    for (int i = 0; i < 17; ++i)
+        many += "f" + std::to_string(i) + ": 0\n";
+    CHECK(unpack(many.c_str()) == "Layout line 17: at most 16 fields");
+    CHECK(unpack(" \n").empty() && node.status() == "Enter a layout" && shown() == "x y ");
+
+    // Dữ liệu không khớp layout: không output nào có giá trị.
+    CHECK(unpack("x: 4") == "7 bytes left over; add a field with *" && node.outputValue(0).empty());
+    CHECK(unpack("x: 9\ny: 3") == "y: needs 3 bytes, only 2 left");
+    CHECK(unpack("x: 9\nr: *\ny: 3") == "y: needs 3 bytes, only 2 left");
+    CHECK(unpack("x: 10\nn: u8\ny: n") == "y: n is 187, data has 11 bytes");
+    CHECK(unpack("x: 9\nn: i16le\ny: n") == "y: n is -17494, data has 11 bytes");
+    node.setLocal(0, Bytes(8, 0xff));
+    CHECK(unpack("n: u64be\ny: n") == "y: n is 18446744073709551615, data has 8 bytes");
+}
+
+// Đổi layout: dây đi theo tên trường, và node phía sau không bao giờ nhận nhầm trường.
+void testUnpackWires()
+{
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId id = bench.add("Unpack");
+    const NodeId a = bench.add("Hex");
+    const NodeId b = bench.add("Hex");
+    const NodeId number = bench.add("Number to Bytes");
+    const auto layout = [&](const char* text) {
+        graph.find(id)->setLocal(1, toBytes(text));
+        bench.record();
+    };
+    const auto value = [&](NodeId node) { return graph.find(node)->outputValue(0); };
+    graph.find(id)->setLocal(0, {1, 2, 3, 4});
+    layout("n: u8\na: 1\nb: *");
+    CHECK(graph.connect(id, 0, number, 0) && graph.connect(id, 1, a, 0) && graph.connect(id, 2, b, 0));
+    bench.record();
+    CHECK((value(a) == Bytes{2}) && (value(b) == Bytes{3, 4}) && (value(number) == Bytes{1, 0, 0, 0}));
+
+    layout("b: 1\nx: 1\nn: u8\na: *");  // chèn và đảo thứ tự
+    CHECK((value(a) == Bytes{4}) && (value(b) == Bytes{1}) && (value(number) == Bytes{3, 0, 0, 0}));
+    layout("b: 1\nx: 1\nn: u8\nrenamed: *");
+    CHECK(graph.links().size() == 3 && (value(a) == Bytes{4}));
+    layout("b: 1\nx: 1\nn: u8\nrenamed");  // gõ dở
+    CHECK(graph.links().size() == 3 && graph.find(a)->waiting());
+    layout("b: 1\nn: 1\nrenamed: *");  // n không còn là số: dây vào port number ngắt
+    CHECK(graph.links().size() == 2 && graph.linkTo(number, 0) == nullptr && (value(b) == Bytes{1}));
+    layout("b: 4");
+    CHECK(graph.links().size() == 1 && value(a).empty() && (value(b) == Bytes{1, 2, 3, 4}));
+
+    for (int i = 0; i < 2; ++i)
+        bench.undo();
+    CHECK(graph.links().size() == 3 && graph.find(a)->waiting());
+    bench.undo();
+    CHECK(graph.links().size() == 3 && (value(a) == Bytes{4}) && (value(number) == Bytes{3, 0, 0, 0}));
+    for (int i = 0; i < 3; ++i)
+        bench.redo();
+    CHECK(graph.links().size() == 1 && (value(b) == Bytes{1, 2, 3, 4}));
+
+    // Xóa node rồi undo, và nạp lại từ file: port có sẵn trước khi nối dây, kể cả khi layout đến từ dây.
+    const NodeId source = bench.add("Text");
+    graph.find(source)->setLocal(0, toBytes("b: 2\nn: u16be"));
+    CHECK(graph.connect(source, 0, id, 1));
+    bench.record();
+    CHECK(graph.connect(id, 1, number, 0));
+    bench.record();
+    CHECK((value(number) == Bytes{4, 3, 0, 0}));
+    bench.remove(id);
+    bench.record();
+    bench.undo();
+    CHECK(graph.links().size() == 3 && (value(number) == Bytes{4, 3, 0, 0}) && (value(b) == Bytes{1, 2}));
+
+    Project project;
+    project.graph = std::move(bench.graph);
+    project.nodes = bench.placed;
+    Project loaded = importProject(exportProject(project, builtinNodes()), builtinNodes());
+    CHECK(loaded.graph.links().size() == 3);
+    evaluate(loaded.graph);
+    CHECK((loaded.graph.nodes().at(loaded.nodes[2].id)->outputValue(0) == Bytes{4, 3, 0, 0}));
+}
+
+// Ghép IV, ciphertext và tag thành một khối rồi tách ra để giải mã.
+void testPackAes()
+{
+    Graph graph;
+    const NodeId encrypt = add<AesEncryptNode>(graph);
+    const NodeId decrypt = add<AesDecryptNode>(graph);
+    const NodeId packed = add<ConcatNode>(graph);
+    const Bytes key(32, 7);
+    const Bytes iv(12, 9);
+    graph.find(encrypt)->setLocal(0, toBytes("hello"));
+    graph.find(encrypt)->setLocal(1, key);
+    graph.find(encrypt)->setLocal(2, iv);
+    graph.find(decrypt)->setLocal(1, key);
+    graph.find(packed)->setChoice(0, 1);
+    graph.find(packed)->setLocal(0, iv);
+    CHECK(graph.connect(encrypt, 0, packed, 1));
+    CHECK(graph.connect(encrypt, 1, packed, 2));
+    const NodeId parts = add<SliceNode>(graph);
+    graph.find(parts)->setChoice(0, 2);
+    CHECK(graph.connect(packed, 0, parts, 0));
+    const auto cut = [&](int output, Number64 start, Number64 length, int input) {
+        graph.find(parts)->setNumber(output * 2, start);
+        graph.find(parts)->setNumber(output * 2 + 1, length);
+        CHECK(graph.connect(parts, output, decrypt, input));
+    };
+    cut(0, 12, 5, 0);
+    cut(1, 0, 12, 2);
+    cut(2, -16, {}, 4);
+    evaluate(graph);
+    CHECK(graph.find(packed)->outputValue(0).size() == 12 + 5 + 16);
+    CHECK(graph.find(decrypt)->error().empty() && graph.find(decrypt)->outputValue(0) == toBytes("hello"));
+}
 
 // Start, length và tên output: undo, lưu file, và file của bản cũ.
 void testNumbersKept()
@@ -1902,6 +2025,8 @@ int main()
     testNumbersKept();
     testInputLabels();
     testNumberBytes();
+    testUnpack();
+    testUnpackWires();
     testPackAes();
     testHistory();
     testHistoryDelete();

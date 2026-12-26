@@ -50,6 +50,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Slice", "Cut out a piece", "Tools", NodeIcon::Slice, make<SliceNode>},
         {"Number to Bytes", "Little or big endian", "Tools", NodeIcon::NumberToBytes, make<NumberToBytesNode>},
         {"Bytes to Number", "Little or big endian", "Tools", NodeIcon::BytesToNumber, make<BytesToNumberNode>},
+        {"Unpack", "Split data by a layout", "Tools", NodeIcon::Unpack, make<UnpackNode>},
     };
     return types;
 }

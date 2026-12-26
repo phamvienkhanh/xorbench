@@ -69,10 +69,23 @@ void Graph::dropHiddenLinks()
 {
     std::erase_if(links_, [this](const Link& l) {
         Node& target = *nodes_.at(l.to);
-        if (nodes_.at(l.from)->outputs()[l.fromPort].visible && target.inputs()[l.toPort].visible)
+        const OutputPort& output = nodes_.at(l.from)->outputs()[l.fromPort];
+        const InputPort& input = target.inputs()[l.toPort];
+        if (output.visible && input.visible && canConvert(output.type, input.type))
             return false;
         target.dirty_ = true;
         return true;
+    });
+}
+
+void Graph::moveOutputs(NodeId id, const std::vector<int>& moves)
+{
+    std::erase_if(links_, [&](Link& l) {
+        if (l.from != id)
+            return false;
+        nodes_.at(l.to)->dirty_ = true;
+        l.fromPort = moves[l.fromPort];
+        return l.fromPort < 0;
     });
 }
 

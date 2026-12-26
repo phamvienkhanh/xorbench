@@ -158,6 +158,7 @@ public:
     void setStored(Bytes value)
     {
         stored_ = std::move(value);
+        storedChanged();
         dirty_ = true;
     }
 
@@ -195,6 +196,11 @@ protected:
 
     // Được gọi khi một lựa chọn đổi, để ẩn hiện port và công tắc. Dây ở port bị ẩn sẽ tự ngắt khi tính lại.
     virtual void choiceChanged() {}
+    // Được gọi khi stored() đổi từ bên ngoài (nạp project, undo, nhân bản), trước khi nối dây.
+    virtual void storedChanged() {}
+    void keepStored(Bytes value) { stored_ = std::move(value); }  // gọi trong compute()
+    // Gọi trong compute() khi output đổi chỗ: dây ở output i chuyển sang moves[i], -1 = ngắt.
+    void moveOutputs(std::vector<int> moves) { outputMoves_ = std::move(moves); }
     void setInputType(int i, ValueType type, InputKind kind)
     {
         inputs_[i].type = type;
@@ -246,6 +252,7 @@ private:
     std::vector<Bytes> inputValues_;
     std::vector<Bytes> outputValues_;
     std::vector<OutputState> outputStates_;
+    std::vector<int> outputMoves_;
     std::string error_;
     std::string status_;
     std::string keyInfo_;

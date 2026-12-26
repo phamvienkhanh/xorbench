@@ -35,7 +35,8 @@ public:
     // Input đã có dây thì dây cũ bị thay.
     bool connect(NodeId from, int fromPort, NodeId to, int toPort);
     void disconnect(NodeId to, int toPort);
-    void dropHiddenLinks();  // ngắt dây ở những port đang ẩn
+    void dropHiddenLinks();  // ngắt dây ở những port đang ẩn hoặc không còn hợp kiểu
+    void moveOutputs(NodeId id, const std::vector<int>& moves);  // dây ở output i sang moves[i], -1 = ngắt
     const Link* linkTo(NodeId to, int toPort) const;
 
 private:

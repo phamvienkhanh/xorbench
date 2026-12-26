@@ -280,7 +280,7 @@ void Editor::drawProperties()
             if (editableLabel(theme_, output.name, output.type, note, scale_, label))
                 node.setOutputLabel(i, label);
         } else {
-            portLabel(theme_, output.name, output.type, note, scale_);
+            portLabel(theme_, output.shownName(), output.type, note, scale_);
         }
         drawNumbers(node, i);
         const float height = slot - (ImGui::GetCursorPosY() - top);
@@ -302,7 +302,7 @@ void Editor::drawProperties()
         const OutputPort& output = node.outputs()[i];
         if (!output.visible || !isShort(output.type))
             continue;
-        portLabel(theme_, output.name, output.type, nullptr, scale_);
+        portLabel(theme_, output.shownName(), output.type, nullptr, scale_);
         shortLine(theme_, output.type, node.outputValue(i));
     }
     drawNodeFooter(id, node);

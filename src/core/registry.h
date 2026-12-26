@@ -30,6 +30,7 @@ enum class NodeIcon {
     Slice,
     NumberToBytes,
     BytesToNumber,
+    Unpack,
 };
 
 // Một loại node mà người dùng có thể thêm vào.

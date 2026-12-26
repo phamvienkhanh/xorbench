@@ -319,4 +319,18 @@ private:
 // Đọc 1 đến 8 byte thành chữ số thập phân.
 std::string readNumber(const Bytes& bytes, bool bigEndian, bool isSigned);
 
+// Tách data thành nhiều output theo layout nhận từ input. Layout sai thì giữ port và dây cũ.
+class UnpackNode : public Node {
+public:
+    UnpackNode();
+
+private:
+    struct Field;
+    static bool parseInteger(std::string spec, Field& field);
+    static std::string parseLayout(const std::string& layout, std::vector<Field>& fields);
+    void applyLayout(const Bytes& layout, const std::vector<Field>& fields);
+    void storedChanged() override;
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
 const std::vector<NodeType>& builtinNodes();
