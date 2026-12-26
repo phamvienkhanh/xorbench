@@ -633,3 +633,13 @@ Chi tiết đã chốt:
 - bytes và text dài khác nhau thì báo lỗi, bật `Allow different lengths` thì lấy theo bên ngắn hơn (như XOR trước đây).
 - NOT trên number phải biết số rộng bao nhiêu bit: chọn 8, 16, 32 (mặc định) hoặc 64 bit.
 - node `Shift` (nhóm Logic) gồm cả bốn phép dịch và xoay, trên số không dấu 8, 16, 32 (mặc định) hoặc 64 bit. Phép dịch bỏ các bit rơi ra ngoài.
+
+
+## Bước 43: Đo hiệu năng
+- đo trước khi tối ưu, để biết chỗ nào chậm thật và thay đổi nào có ích. Thay đổi không nhanh hơn rõ rệt thì bỏ.
+
+Mốc ban đầu (bản tối ưu, chưa tính thời gian card đồ họa vẽ):
+- 500 node: 4 đến 8 ms mỗi khung hình. 2000 node: 21 đến 25 ms, tức là dưới 60 FPS.
+- file 100 MB: qua sáu node Hex, Text, Hex, Branch, Flip Bits, Hex mất 1,2 giây và 820 MB bộ nhớ, vì mỗi dây chép lại dữ liệu.
+- file 100 MB: chọn node Text thì mỗi khung hình mất 1,35 giây. Hash, Encode, XOR, Compare làm giao diện đứng 0,1 đến 0,9 giây.
+- 100.000 vòng SHA-256 mất khoảng 0,5 giây; 1.000.000 PIN khoảng 7 giây, chỉ dùng một nhân CPU.
