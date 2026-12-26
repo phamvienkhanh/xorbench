@@ -50,6 +50,8 @@ Bytes fromHex(const std::string& text)
 // Text là chuỗi; nếu không phải UTF-8 (ví dụ tên file lạ) thì lưu dạng {"hex": ...} để không mất byte.
 json saveValue(ValueType type, const Bytes& value)
 {
+    if (type == ValueType::None)
+        return json{{"hex", toHex(value)}};
     if (type == ValueType::Bytes)
         return toHex(value);
     if (toUtf8(value) == toString(value))
@@ -59,10 +61,10 @@ json saveValue(ValueType type, const Bytes& value)
 
 Bytes loadValue(ValueType type, const json& value)
 {
-    if (type == ValueType::Bytes)
-        return fromHex(value.get<std::string>());
     if (value.is_object())
         return fromHex(value.at("hex").get<std::string>());
+    if (type == ValueType::Bytes)
+        return fromHex(value.get<std::string>());
     return toBytes(value.get<std::string>());
 }
 
@@ -92,6 +94,32 @@ int indexOf(const Items& items, const std::string& wanted, Name name)
     return static_cast<int>(it - items.begin());
 }
 
+// Mỗi nhóm có đúng một Inputs và một Outputs, và không nhóm nào nằm trong chính nó.
+void checkGroups(const Project& project)
+{
+    std::map<NodeId, NodeId> parents;
+    std::map<std::pair<NodeId, GroupRole>, int> ends;
+    const auto roleOf = [&](NodeId id) { return project.graph.nodes().at(id)->groupRole(); };
+    for (const ProjectNode& node : project.nodes) {
+        parents[node.id] = node.group;
+        ++ends[{node.group, roleOf(node.id)}];
+        if (node.group != 0 && roleOf(node.group) != GroupRole::Shell)
+            fail("invalid group");
+    }
+    for (const auto& [id, parent] : parents) {
+        const bool shell = roleOf(id) == GroupRole::Shell;
+        for (const GroupRole role : {GroupRole::Inputs, GroupRole::Outputs})
+            if (shell && ends[{id, role}] != 1)
+                fail("invalid group");
+        if (parent == 0 && roleOf(id) != GroupRole::None && !shell)
+            fail("invalid group");
+        std::size_t depth = 0;
+        for (NodeId up = parent; up != 0; up = parents.at(up))
+            if (++depth > parents.size())
+                fail("invalid group");
+    }
+}
+
 }  // namespace
 
 std::string exportProject(const Project& project, const std::vector<NodeType>& types)
@@ -101,7 +129,8 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
         const Node& node = *project.graph.nodes().at(placed.id);
         json inputs = json::object();
         for (const InputPort& input : node.inputs())
-            inputs[input.name] = saveValue(input.type, input.local);
+            // Port của nhóm chỉ có kiểu sau khi nối dây, nên lúc nạp chưa biết kiểu.
+            inputs[input.name] = saveValue(node.groupRole() == GroupRole::None ? input.type : ValueType::None, input.local);
         json toggles = json::object();
         for (const Toggle& toggle : node.toggles())
             toggles[toggle.label] = toggle.on;
@@ -131,6 +160,10 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
                          {"inputLabels", inputLabels},
                          {"labels", labels},
                          {"stored", toHex(node.stored())}});
+        if (placed.group != 0)
+            nodes.back()["group"] = placed.group;
+        if (!node.name().empty())
+            nodes.back()["name"] = node.name();
     }
 
     json links = json::array();
@@ -216,8 +249,13 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
             const int toggle = indexOf(node.toggles(), name, &Toggle::label);
             node.setToggle(toggle, value.get<bool>() && !node.toggles()[toggle].actsOutside);
         }
+        node.setName(item.value("name", ""));
         node.setStored(fromHex(item.value("stored", "")));
     }
+    for (std::size_t i = 0; i < project.nodes.size(); ++i)
+        if (const int group = root.at("nodes")[i].value("group", 0); group != 0)
+            project.nodes[i].group = ids.at(group);
+    checkGroups(project);
 
     for (const json& item : root.at("links")) {
         const NodeId from = ids.at(item.at("from").get<int>());

@@ -15,7 +15,8 @@ constexpr std::size_t maxSteps = 100;
 bool History::matches(const NodeState& state, const Node& node, const ProjectNode& placed)
 {
     // Click vào node mà không kéo có thể làm vị trí lệch một chút vì sai số float.
-    if (state.type != placed.type || std::fabs(state.x - placed.x) > 0.01f || std::fabs(state.y - placed.y) > 0.01f)
+    if (state.type != placed.type || std::fabs(state.x - placed.x) > 0.01f || std::fabs(state.y - placed.y) > 0.01f
+        || state.group != placed.group || state.name != node.name())
         return false;
     return std::equal(state.choices.begin(), state.choices.end(), node.choices().begin(),
                       [](int selected, const Choice& choice) { return selected == choice.selected; })
@@ -43,7 +44,7 @@ void History::record(const Graph& graph, const std::vector<ProjectNode>& placed)
             step.nodes.insert(*old);
             continue;
         }
-        NodeState state{p.type, p.x, p.y, {}, {}, {}, {}, {}, {}, node.stored()};
+        NodeState state{p.type, p.x, p.y, p.group, node.name(), {}, {}, {}, {}, {}, {}, node.stored()};
         for (const Choice& choice : node.choices())
             state.choices.push_back(choice.selected);
         for (const InputPort& input : node.inputs()) {
@@ -129,8 +130,10 @@ void History::apply(const Step& step, Graph& graph, std::vector<ProjectNode>& pl
         }
         it->x = state->x;
         it->y = state->y;
+        it->group = state->group;
 
         Node& node = *graph.find(id);
+        node.setName(state->name);
         for (int i = 0; i < static_cast<int>(state->choices.size()); ++i)
             if (node.choices()[i].selected != state->choices[i])
                 node.setChoice(i, state->choices[i]);

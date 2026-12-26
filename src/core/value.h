@@ -16,6 +16,7 @@ enum class ValueType {
     Text,  // UTF-8
     Bool,  // một byte 0 hoặc 1; rỗng = chưa có kết quả
     Number,  // số nguyên viết bằng chữ số thập phân; rỗng = chưa có kết quả
+    None,  // port của nhóm chưa nối vào đâu nên chưa biết kiểu
 };
 
 inline Bytes toBytes(std::string_view text)
@@ -50,7 +51,7 @@ inline bool isShort(ValueType type)
 
 inline bool canConvert(ValueType from, ValueType to)
 {
-    return from == to || (to != ValueType::Bool && to != ValueType::Number);
+    return from == to || from == ValueType::None || (to != ValueType::Bool && to != ValueType::Number);
 }
 
 inline Bytes convert(const Bytes& value, ValueType from, ValueType to)

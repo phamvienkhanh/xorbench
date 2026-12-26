@@ -168,15 +168,17 @@ void Editor::drawFooter()
         separator(right);
     };
     char text[64];
+    const auto count = static_cast<std::size_t>(
+        std::count_if(placed_.begin(), placed_.end(), [this](const Placed& p) { return shown(p); }));
     if (settings_.showFps) {
         const float fps = ImGui::GetIO().Framerate;
         std::snprintf(text, sizeof text, "%.0f FPS  %.1f ms", fps, fps > 0 ? 1000.0f / fps : 0.0f);
         label(text);
     }
     if (selection_.empty())
-        std::snprintf(text, sizeof text, "%zu nodes", placed_.size());
+        std::snprintf(text, sizeof text, "%zu nodes", count);
     else
-        std::snprintf(text, sizeof text, "%zu nodes, %zu selected", placed_.size(), selection_.size());
+        std::snprintf(text, sizeof text, "%zu nodes, %zu selected", count, selection_.size());
     label(text);
 
     drawProjectMenu(ImVec2(menuX, min.y));

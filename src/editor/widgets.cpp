@@ -294,6 +294,27 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.345f, 0.16f), at(0.345f, 0.84f));
         stroke(at(0.655f, 0.16f), at(0.655f, 0.84f));
         break;
+    case NodeIcon::Group:
+        // Hai node trong một khung.
+        draw->AddRect(at(0.14f, 0.18f), at(0.86f, 0.82f), ink, size * 0.10f, line);
+        draw->AddRectFilled(at(0.26f, 0.38f), at(0.44f, 0.62f), ink, size * 0.04f);
+        draw->AddRectFilled(at(0.56f, 0.38f), at(0.74f, 0.62f), ink, size * 0.04f);
+        stroke(at(0.44f, 0.5f), at(0.56f, 0.5f));
+        break;
+    case NodeIcon::GroupInputs:
+    case NodeIcon::GroupOutputs: {
+        // Mũi tên đi vào hoặc đi ra khỏi khung.
+        const bool in = icon == NodeIcon::GroupInputs;
+        const float wall = in ? 0.80f : 0.20f;
+        const float lip = in ? 0.56f : 0.44f;
+        const ImVec2 frame[] = {at(lip, 0.20f), at(wall, 0.20f), at(wall, 0.80f), at(lip, 0.80f)};
+        draw->AddPolyline(frame, 4, ink, line);
+        const float head = in ? 0.62f : 0.88f;
+        stroke(at(head - 0.48f, 0.5f), at(head, 0.5f));
+        const ImVec2 arrow[] = {at(head - 0.14f, 0.36f), at(head, 0.5f), at(head - 0.14f, 0.64f)};
+        draw->AddPolyline(arrow, 3, ink, line);
+        break;
+    }
     case NodeIcon::Unpack:
         // Một khối tách thành ba trường dài ngắn khác nhau.
         draw->AddRectFilled(at(0.14f, 0.22f), at(0.34f, 0.78f), ink, size * 0.05f);

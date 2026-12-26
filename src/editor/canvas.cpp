@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "editor/editor.h"
+#include "project/group.h"
 #include "editor/widgets.h"
 #include "misc/cpp/imgui_stdlib.h"
 
@@ -48,15 +49,6 @@ int pathInput(const Node& node)
     return 0;
 }
 
-std::string messageText(const Node& node)
-{
-    if (!node.error().empty())
-        return node.error();
-    if (node.inactive())
-        return "Inactive branch";
-    return node.waiting() ? "Waiting for input" : node.status();
-}
-
 // Bỏ bớt phần cuối cho vừa bề ngang.
 std::string ellipsizeEnd(const std::string& text, float fontSize, float width)
 {
@@ -96,8 +88,9 @@ std::string previewText(const Bytes& data, ValueType type)
     return data.size() > 6 ? text + "..." : text;
 }
 
-NodeLayout layoutNode(const Node& node, const Theme& theme, ImVec2 min, float scale)
+NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, float scale)
 {
+    const Node& node = view.node;
     const float pad = theme.padding * scale;
     const float width = theme.nodeWidth * scale;
     const float textSize = theme.textSize * scale;
@@ -114,8 +107,8 @@ NodeLayout layoutNode(const Node& node, const Theme& theme, ImVec2 min, float sc
         return top;
     };
     NodeLayout layout;
-    const float inputBottom = placePorts(node.inputs(), layout.inputY);
-    float y = std::max(inputBottom, placePorts(node.outputs(), layout.outputY));
+    const float inputBottom = placePorts(view.in.inputs(), layout.inputY);
+    float y = std::max(inputBottom, placePorts(view.out.outputs(), layout.outputY));
 
     const auto box = [&](float height) {
         const Box b{ImVec2(min.x + pad, y), ImVec2(min.x + width - pad, y + height)};
@@ -142,14 +135,19 @@ NodeLayout layoutNode(const Node& node, const Theme& theme, ImVec2 min, float sc
     case BodyKind::Text:
         layout.body = box(nodeTextLines * textSize + pad * 2);
         break;
+    case BodyKind::Group:
+        layout.body = box(theme.buttonHeight * scale);
+        break;
+    case BodyKind::None:
+        y += pad;
+        break;
     }
     if (node.actionLabel() != nullptr)
         layout.action = box(theme.buttonHeight * scale);
 
-    const std::string message = messageText(node);
-    if (!message.empty()) {
+    if (!view.message.empty()) {
         const ImVec2 size =
-            ImGui::GetFont()->CalcTextSizeA(textSize, FLT_MAX, width - pad * 4, message.c_str());
+            ImGui::GetFont()->CalcTextSizeA(textSize, FLT_MAX, width - pad * 4, view.message.c_str());
         layout.message = box(size.y + pad);
     }
 
@@ -163,18 +161,28 @@ ImVec2 portPos(const NodeLayout& layout, bool isInput, int index)
     return ImVec2(x, isInput ? layout.inputY[index] : layout.outputY[index]);
 }
 
-bool portVisible(const Node& node, bool isInput, int index)
+int portCount(const NodeView& view, bool isInput)
 {
-    return isInput ? node.inputs()[index].visible : node.outputs()[index].visible;
+    return static_cast<int>(isInput ? view.in.inputs().size() : view.out.outputs().size());
+}
+
+bool portVisible(const NodeView& view, bool isInput, int index)
+{
+    return isInput ? view.in.inputs()[index].visible : view.out.outputs()[index].visible;
+}
+
+ValueType portType(const NodeView& view, bool isInput, int index)
+{
+    return isInput ? view.in.inputs()[index].type : view.out.outputs()[index].type;
 }
 
 // Chỉ số port nằm dưới chuột, -1 nếu không có.
-int portAt(const Node& node, const NodeLayout& layout, const Theme& theme, float scale, bool isInput, ImVec2 mouse)
+int portAt(const NodeView& view, const NodeLayout& layout, const Theme& theme, float scale, bool isInput, ImVec2 mouse)
 {
-    const auto count = static_cast<int>(isInput ? node.inputs().size() : node.outputs().size());
+    const int count = portCount(view, isInput);
     const float radius = theme.portRadius * scale * 1.8f;
     for (int i = 0; i < count; ++i) {
-        if (!portVisible(node, isInput, i))
+        if (!portVisible(view, isInput, i))
             continue;
         const ImVec2 c = portPos(layout, isInput, i);
         const float dx = mouse.x - c.x;
@@ -230,7 +238,7 @@ void drawPort(ImDrawList* draw, const Theme& theme, ImVec2 c, ValueType type, bo
     const ImU32 fill = connected ? color : theme.nodeBg;
     const float line = 2.0f * scale;
 
-    if (type == ValueType::Bytes) {
+    if (type == ValueType::Bytes || type == ValueType::None) {
         draw->AddCircleFilled(c, r, fill);
         draw->AddCircle(c, r, color, 0, line);
     } else if (type == ValueType::Bool) {
@@ -353,9 +361,11 @@ struct NodeState {
     const HexCursor* hex;  // nullptr nếu không ô nào của node đang được nhập
 };
 
-void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, NodeId id, const Node& node,
-              const NodeLayout& layout, const NodeState& state, float scale)
+void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, const NodeView& view, const NodeLayout& layout,
+              const NodeState& state, float scale)
 {
+    const NodeId id = view.id;
+    const Node& node = view.node;
     const float pad = theme.padding * scale;
     const float textSize = theme.textSize * scale;
     const float rounding = theme.rounding * scale * 0.5f;
@@ -420,25 +430,29 @@ void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, NodeId i
         }
         break;
     }
+    case BodyKind::Group:
+        drawButton(draw, theme, body, "Open", true, scale);
+        break;
+    case BodyKind::None:
+        break;
     }
 
     if (node.actionLabel() != nullptr)
         drawButton(draw, theme, layout.action, node.actionLabel(), node.canAct(), scale);
 
-    const std::string message = messageText(node);
-    if (!message.empty()) {
-        const bool failed = !node.error().empty();
-        if (failed)
+    if (!view.message.empty()) {
+        if (view.failed)
             draw->AddRectFilled(layout.message.min, layout.message.max, theme.errorBg, rounding);
         draw->AddText(font, textSize, offset(layout.message.min, pad, pad * 0.5f),
-                      failed ? theme.errorText : theme.previewText, message.c_str(), nullptr,
+                      view.failed ? theme.errorText : theme.previewText, view.message.c_str(), nullptr,
                       layout.frame.max.x - layout.frame.min.x - pad * 4);
     }
 }
 
-void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, NodeId id, const Node& node,
-              const NodeLayout& layout, const NodeState& state, float scale)
+void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const NodeView& view, const NodeLayout& layout,
+              const NodeState& state, float scale)
 {
+    const Node& node = view.node;
     const ImVec2 min = layout.frame.min;
     const ImVec2 max = layout.frame.max;
     const float pad = theme.padding * scale;
@@ -446,7 +460,7 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, NodeId i
     const float headerHeight = theme.headerHeight * scale;
     const float textSize = theme.textSize * scale;
     const float titleSize = theme.titleSize * scale;
-    const bool failed = !node.error().empty();
+    const bool failed = view.failed;
     ImFont* font = ImGui::GetFont();
 
     for (int i = 3; i >= 1; --i) {
@@ -489,37 +503,38 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, NodeId i
     const float thickness = (state.selected ? theme.selectedThickness : theme.borderThickness) * scale;
     draw->AddRect(min, max, border, rounding, thickness);
 
-    drawBody(draw, theme, graph, id, node, layout, state, scale);
+    drawBody(draw, theme, graph, view, layout, state, scale);
 
     // Port và tên port
     const auto rows = [](const auto& ports) {
         return std::count_if(ports.begin(), ports.end(), [](const auto& port) { return port.visible; });
     };
     for (const bool isInput : {true, false}) {
-        const auto count = static_cast<int>(isInput ? node.inputs().size() : node.outputs().size());
-        const auto otherRows = isInput ? rows(node.outputs()) : rows(node.inputs());
+        const int count = portCount(view, isInput);
+        const NodeId owner = isInput ? view.inputId : view.outputId;
+        const auto otherRows = isInput ? rows(view.out.outputs()) : rows(view.in.inputs());
         int row = 0;
         for (int p = 0; p < count; ++p) {
-            if (!portVisible(node, isInput, p))
+            if (!portVisible(view, isInput, p))
                 continue;
             const bool connected = std::any_of(graph.links().begin(), graph.links().end(), [&](const Link& l) {
-                return isInput ? l.to == id && l.toPort == p : l.from == id && l.fromPort == p;
+                return isInput ? l.to == owner && l.toPort == p : l.from == owner && l.fromPort == p;
             });
             const ImVec2 c = portPos(layout, isInput, p);
             const float inset = theme.portRadius * scale + pad;
             // Tên người dùng đặt chỉ được dùng nửa bề ngang khi phía bên kia cũng có port ở hàng này.
             const float room = theme.nodeWidth * scale * (row++ < otherRows ? 0.5f : 1.0f) - inset - pad * 0.5f;
             const std::string name = ellipsizeEnd(
-                isInput ? node.inputs()[p].shownName() : node.outputs()[p].shownName(), textSize, room);
+                isInput ? view.in.inputs()[p].shownName() : view.out.outputs()[p].shownName(), textSize, room);
             const float width = font->CalcTextSizeA(textSize, FLT_MAX, 0.0f, name.c_str()).x;
             draw->AddText(font, textSize, offset(c, isInput ? inset : -inset - width, -textSize * 0.5f),
                           theme.labelText, name.c_str());
-            drawPort(draw, theme, c, isInput ? node.inputs()[p].type : node.outputs()[p].type, connected, scale);
+            drawPort(draw, theme, c, portType(view, isInput, p), connected, scale);
         }
     }
 
     // Node ở nhánh không được chọn thì mờ đi.
-    if (node.inactive())
+    if (view.inactive)
         draw->AddRectFilled(min, max, withAlpha(theme.canvasBg, 150), rounding);
 }
 
@@ -530,6 +545,8 @@ void Editor::drawCanvas()
     // Lấy theo cửa sổ chứ không theo cursor: vị trí cuộn của ImGui không được ảnh hưởng tới canvas.
     const ImVec2 canvasMin = ImGui::GetWindowPos();
     const ImVec2 size = ImGui::GetWindowSize();
+    canvasSize_ = size;
+    const bool empty = std::none_of(placed_.begin(), placed_.end(), [this](const Placed& p) { return shown(p); });
     const bool wasPanning = panning_;
     if (panning_) {
         const ImVec2 moved = ImGui::GetIO().MouseDelta;
@@ -539,7 +556,7 @@ void Editor::drawCanvas()
     const ImVec2 mousePos = ImGui::GetMousePos();
     const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
     const Box minimap = minimapBox(theme_, canvasMin, size, scale_);
-    const bool overMinimap = !placed_.empty() && minimap.contains(mousePos);
+    const bool overMinimap = !empty && minimap.contains(mousePos);
     const float wheel = ImGui::GetIO().MouseWheel;
     if (wheel != 0 && hovered && !overMinimap)
         setZoom(zoom_ * std::pow(1.1f, wheel), offset(mousePos, -canvasMin.x, -canvasMin.y));
@@ -567,6 +584,7 @@ void Editor::drawCanvas()
     const bool overPanelButton = !selection_.empty() && panelButton.contains(mousePos);
     const bool overZoomBar = zoomBar.contains(mousePos);
     const bool overLibraryButton = libraryButton.contains(mousePos);
+    const bool overPath = overGroupPath(canvasMin, mousePos);
     const bool panReady = hovered && !ImGui::GetIO().WantTextInput && ImGui::IsKeyDown(ImGuiKey_Space);
 
     if (panReady || wasPanning)
@@ -582,7 +600,7 @@ void Editor::drawCanvas()
             const int part = zoomBarPart(zoomBar, mousePos);
             setZoom(part == 0 ? zoom_ / 1.2f : part == 2 ? zoom_ * 1.2f : 1.0f, ImVec2(size.x * 0.5f, size.y * 0.5f));
         }
-        else if (!overMinimap)  // minimap tự xử lý click của nó
+        else if (!overMinimap && !overPath)  // minimap và đường dẫn nhóm tự xử lý click của chúng
             handleCanvasClick(origin);
     }
 
@@ -590,7 +608,7 @@ void Editor::drawCanvas()
     if (contextClick_) {
         contextClick_ = false;
         handleContextClick(origin);
-    } else if (hovered && !overPanelButton && !overLibraryButton && !overMinimap && !overZoomBar
+    } else if (hovered && !overPanelButton && !overLibraryButton && !overMinimap && !overZoomBar && !overPath
                && ImGui::IsMouseClicked(ImGuiMouseButton_Right)
                && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
         ImGui::SetWindowFocus();
@@ -611,13 +629,18 @@ void Editor::drawCanvas()
         finishWireDrag(origin);
 
     drawGrid(draw, theme_, canvasMin, offset(canvasMin, size.x, size.y), origin, worldScale());
-    if (placed_.empty())
+    if (empty)
         draw->AddText(offset(canvasMin, 36.0f * scale_, 28.0f * scale_), theme_.previewText,
                       "Drag a node from the left panel, or right-click here");
 
+    std::map<NodeId, NodeView> views;
     std::map<NodeId, NodeLayout> layouts;
-    for (const Placed& p : placed_)
-        layouts.emplace(p.id, layoutNode(*graph_.find(p.id), theme_, toScreen(p.pos), worldScale()));
+    for (const Placed& p : placed_) {
+        if (!shown(p))
+            continue;
+        views.emplace(p.id, viewOf(p));
+        layouts.emplace(p.id, layoutNode(views.at(p.id), theme_, toScreen(p.pos), worldScale()));
+    }
 
     // Vùng khoanh chọn: mọi node chạm vào vùng đều được chọn.
     Box marquee{};
@@ -637,8 +660,10 @@ void Editor::drawCanvas()
 
     std::map<std::pair<NodeId, int>, WireEnds> ends;
     for (const Link& link : graph_.links()) {
-        const NodeLayout& source = layouts.at(link.from);
-        const NodeLayout& dest = layouts.at(link.to);
+        if (!linkShown(link))
+            continue;
+        const NodeLayout& source = layouts.at(boxOf(graph_, placed_, link.from, false));
+        const NodeLayout& dest = layouts.at(boxOf(graph_, placed_, link.to, true));
         const ImVec2 from = portPos(source, false, link.fromPort);
         const ImVec2 to = portPos(dest, true, link.toPort);
         const float lane = static_cast<float>(link.toPort) + static_cast<float>(link.fromPort) * 0.5f;
@@ -650,7 +675,10 @@ void Editor::drawCanvas()
 
     const std::optional<PortRef> target = wireDrag_ ? wireTarget(origin) : std::nullopt;
     for (const Placed& p : placed_) {
-        const Node& node = *graph_.find(p.id);
+        if (!shown(p))
+            continue;
+        const NodeView& view = views.at(p.id);
+        const Node& node = view.node;
         const NodeLayout& layout = layouts.at(p.id);
         const NodeState state{
             theme_.accent(p.type),
@@ -659,19 +687,19 @@ void Editor::drawCanvas()
             textEdit_ == p.id,
             hex_.node == p.id && graph_.linkTo(p.id, hex_.input) == nullptr ? &hex_.cursor : nullptr,
         };
-        drawNode(draw, theme_, graph_, p.id, node, layout, state, worldScale());
+        drawNode(draw, theme_, graph_, view, layout, state, worldScale());
 
         // Port nhận được dây đang kéo sáng dần khi chuột lại gần, sáng nhất khi dây đã hút vào.
         if (wireDrag_) {
             const bool isInput = !wireDrag_->fromInput;
-            const auto count = static_cast<int>(isInput ? node.inputs().size() : node.outputs().size());
-            for (int i = 0; i < count; ++i) {
+            const NodeId owner = isInput ? view.inputId : view.outputId;
+            for (int i = 0; i < portCount(view, isInput); ++i) {
                 const ImVec2 c = portPos(layout, isInput, i);
                 const float near = 1.0f - distance(c, mousePos) / (theme_.glowRadius * std::max(scale_, worldScale()));
-                if (near <= 0.0f || !acceptsWire(p.id, i))
+                if (near <= 0.0f || !acceptsWire(owner, i))
                     continue;
-                const bool snapped = target && target->node == p.id && target->port == i;
-                drawPortGlow(draw, theme_, c, isInput ? node.inputs()[i].type : node.outputs()[i].type,
+                const bool snapped = target && target->node == owner && target->port == i;
+                drawPortGlow(draw, theme_, c, portType(view, isInput, i),
                              snapped ? 1.0f : near * 0.7f, worldScale());
             }
         }
@@ -711,14 +739,16 @@ void Editor::drawCanvas()
     if (wireDrag_) {
         const Node& node = *graph_.find(wireDrag_->node);
         const bool fromInput = wireDrag_->fromInput;
-        const ImVec2 anchor = portPos(layouts.at(wireDrag_->node), fromInput, wireDrag_->port);
+        const NodeLayout& holder = layouts.at(boxOf(graph_, placed_, wireDrag_->node, fromInput));
+        const NodeLayout* taker = target ? &layouts.at(boxOf(graph_, placed_, target->node, !fromInput)) : nullptr;
+        const ImVec2 anchor = portPos(holder, fromInput, wireDrag_->port);
         const ImVec2 end =
-            target ? portPos(layouts.at(target->node), !fromInput, target->port) : mousePos;
+            taker != nullptr ? portPos(*taker, !fromInput, target->port) : mousePos;
         const ValueType type =
             fromInput ? node.inputs()[wireDrag_->port].type : node.outputs()[wireDrag_->port].type;
         // Đầu chưa gắn vào node nào thì coi như một node cao bằng 0.
-        const Box held = layouts.at(wireDrag_->node).frame;
-        const Box other = target ? layouts.at(target->node).frame : Box{end, end};
+        const Box held = holder.frame;
+        const Box other = taker != nullptr ? taker->frame : Box{end, end};
         const Box& source = fromInput ? other : held;
         const Box& dest = fromInput ? held : other;
         const ImVec2 from = fromInput ? end : anchor;
@@ -727,13 +757,14 @@ void Editor::drawCanvas()
         drawWire(draw, theme_, wirePath(settings_.wire, wire, worldScale()), theme_.portColor(type), worldScale());
     }
 
-    if (!placed_.empty())
+    if (!empty)
         drawMinimap(canvasMin, size);
     if (!selection_.empty())
         drawPanelButton(draw, theme_, panelButton, false, !propertiesCollapsed_, scale_);
     drawPanelButton(draw, theme_, libraryButton, true, !libraryCollapsed_, scale_);
     drawZoomBar(draw, theme_, zoomBar, zoom_, scale_);
 
+    drawGroupPath(canvasMin);
     drawNotice(canvasMin, size);
 
     // Các menu ở sau cùng, vì có thể thêm, xóa hoặc thay toàn bộ node.
@@ -750,8 +781,9 @@ void Editor::drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends)
     std::map<std::pair<NodeId, int>, Flow> flows;
 
     // Đang chọn node thì dây của node sáng lên và nằm trên, các dây khác mờ đi.
-    const auto focused = [this](const Link& l) { return selection_.contains(l.from) || selection_.contains(l.to); };
+    const auto focused = [this](const Link& l) { return touches(l, selection_); };
     std::vector<Link> links = graph_.links();
+    std::erase_if(links, [this](const Link& l) { return !linkShown(l); });
     std::stable_partition(links.begin(), links.end(), [&](const Link& l) { return !focused(l); });
 
     for (const Link& link : links) {
@@ -816,7 +848,9 @@ void Editor::drawMinimap(ImVec2 canvasMin, ImVec2 size)
     std::map<NodeId, ImVec2> sizes;
     ImVec4 world(-pan_.x, -pan_.y, view.x - pan_.x, view.y - pan_.y);
     for (const Placed& p : placed_) {
-        const NodeLayout layout = layoutNode(*graph_.find(p.id), theme_, ImVec2(0, 0), worldScale());
+        if (!shown(p))
+            continue;
+        const NodeLayout layout = layoutNode(viewOf(p), theme_, ImVec2(0, 0), worldScale());
         const ImVec2 extent(layout.frame.max.x / worldScale(), layout.frame.max.y / worldScale());
         sizes[p.id] = extent;
         world = ImVec4(std::min(world.x, p.pos.x), std::min(world.y, p.pos.y),
@@ -849,6 +883,8 @@ void Editor::drawMinimap(ImVec2 canvasMin, ImVec2 size)
     draw->AddRectFilled(box.min, box.max, withAlpha(theme_.panelBg, 235), rounding);
     draw->PushClipRect(box.min, box.max, true);
     for (const Placed& p : placed_) {
+        if (!shown(p))
+            continue;
         const ImVec2 extent = sizes.at(p.id);
         draw->AddRectFilled(toMap(p.pos.x, p.pos.y), toMap(p.pos.x + extent.x, p.pos.y + extent.y),
                             withAlpha(theme_.accent(p.type), selection_.contains(p.id) ? 255 : 150), 2.0f * scale_);
@@ -868,7 +904,7 @@ void Editor::handleContextClick(ImVec2 origin)
     const ImVec2 mouse = ImGui::GetMousePos();
     for (auto it = placed_.rbegin(); it != placed_.rend(); ++it) {
         const ImVec2 min = offset(origin, it->pos.x * worldScale(), it->pos.y * worldScale());
-        if (!layoutNode(*graph_.find(it->id), theme_, min, worldScale()).frame.contains(mouse))
+        if (!shown(*it) || !layoutNode(viewOf(*it), theme_, min, worldScale()).frame.contains(mouse))
             continue;
         if (!selection_.contains(it->id))
             selection_ = {it->id};
@@ -927,7 +963,7 @@ void Editor::drawAddMenu()
             int first = -1;
             bool chosen = false;
             for (int i = 0; i < static_cast<int>(types_.size()); ++i) {
-                if (!containsIgnoreCase(types_[i].name, addSearch_))
+                if (types_[i].group.empty() || !containsIgnoreCase(types_[i].name, addSearch_))
                     continue;
                 chosen |= addMenuItem(i, first < 0 ? "Enter" : nullptr);
                 if (first < 0)
@@ -951,14 +987,25 @@ void Editor::drawContextMenu()
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
     if (ImGui::BeginPopup("node_menu")) {
         const bool linked = std::any_of(graph_.links().begin(), graph_.links().end(), [this](const Link& l) {
-            return selection_.contains(l.from) || selection_.contains(l.to);
+            return touches(l, selection_);
         });
-        if (ImGui::MenuItem("Duplicate"))
+        const bool shell = std::any_of(selection_.begin(), selection_.end(), [this](NodeId id) {
+            return graph_.find(id)->groupRole() == GroupRole::Shell;
+        });
+        const bool removable = canGroup();  // node Inputs và Outputs luôn đi cùng nhóm của nó
+        if (shell && selection_.size() == 1 && ImGui::MenuItem("Open group"))
+            openGroup_ = *selection_.begin();
+        if (ImGui::MenuItem("Group", "Ctrl+G", false, removable))
+            groupSelected();
+        if (ImGui::MenuItem("Ungroup", "Ctrl+Shift+G", false, shell))
+            ungroupSelected();
+        ImGui::Separator();
+        if (ImGui::MenuItem("Duplicate", nullptr, false, removable))
             duplicateSelected();
         if (ImGui::MenuItem("Disconnect all", nullptr, false, linked))
             disconnectSelected();
         ImGui::Separator();
-        if (ImGui::MenuItem("Delete", "Del"))
+        if (ImGui::MenuItem("Delete", "Del", false, removable))
             removeSelected();
         ImGui::EndPopup();
     }
@@ -985,12 +1032,15 @@ void Editor::handleCanvasClick(ImVec2 origin)
     const ImVec2 mouse = ImGui::GetMousePos();
     for (int i = static_cast<int>(placed_.size()) - 1; i >= 0; --i) {
         const Placed placed = placed_[i];
+        if (!shown(placed))
+            continue;
         const NodeId id = placed.id;
-        const Node& node = *graph_.find(id);
+        const NodeView view = viewOf(placed);
+        const Node& node = view.node;
         const ImVec2 min = offset(origin, placed.pos.x * worldScale(), placed.pos.y * worldScale());
-        const NodeLayout layout = layoutNode(node, theme_, min, worldScale());
-        const int input = portAt(node, layout, theme_, worldScale(), true, mouse);
-        const int output = portAt(node, layout, theme_, worldScale(), false, mouse);
+        const NodeLayout layout = layoutNode(view, theme_, min, worldScale());
+        const int input = portAt(view, layout, theme_, worldScale(), true, mouse);
+        const int output = portAt(view, layout, theme_, worldScale(), false, mouse);
         if (input < 0 && output < 0 && !layout.frame.contains(mouse))
             continue;
 
@@ -1002,14 +1052,17 @@ void Editor::handleCanvasClick(ImVec2 origin)
 
         if (input >= 0) {
             // Kéo từ input đã nối = rút dây ra, đầu còn lại vẫn dính ở output.
-            if (const Link* link = graph_.linkTo(id, input)) {
+            if (const Link* link = graph_.linkTo(view.inputId, input)) {
                 wireDrag_ = WireDrag{link->from, link->fromPort, false};
-                graph_.disconnect(id, input);
+                graph_.disconnect(view.inputId, input);
             } else {
-                wireDrag_ = WireDrag{id, input, true};
+                wireDrag_ = WireDrag{view.inputId, input, true};
             }
         } else if (output >= 0) {
-            wireDrag_ = WireDrag{id, output, false};
+            wireDrag_ = WireDrag{view.outputId, output, false};
+        } else if (node.body() == BodyKind::Group
+                   && (layout.body.contains(mouse) || ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))) {
+            openGroup_ = id;
         } else if (node.actionLabel() != nullptr && layout.action.contains(mouse)) {
             runAction(id);
         } else if (node.body() == BodyKind::Path && layout.body.contains(mouse)
@@ -1039,6 +1092,11 @@ void Editor::handleCanvasClick(ImVec2 origin)
 // Port này có nhận được đầu còn lại của dây đang kéo không.
 bool Editor::acceptsWire(NodeId node, int port) const
 {
+    // Mặt ngoài của nhóm: port chưa nối vào đâu ở bên trong thì chưa có kiểu, chưa nhận dây.
+    const Node& taker = *graph_.nodes().at(node);
+    if (wireDrag_->fromInput ? taker.groupRole() == GroupRole::Outputs && taker.outputs()[port].type == ValueType::None
+                             : taker.groupRole() == GroupRole::Inputs && taker.inputs()[port].type == ValueType::None)
+        return false;
     return wireDrag_->fromInput ? graph_.canConnect(node, port, wireDrag_->node, wireDrag_->port)
                                 : graph_.canConnect(wireDrag_->node, wireDrag_->port, node, port);
 }
@@ -1052,15 +1110,17 @@ std::optional<Editor::PortRef> Editor::wireTarget(ImVec2 origin) const
     float best = theme_.snapRadius * std::max(scale_, worldScale());
     std::optional<PortRef> target;
     for (auto it = placed_.rbegin(); it != placed_.rend(); ++it) {
-        const Node& node = *graph_.nodes().at(it->id);
+        if (!shown(*it))
+            continue;
+        const NodeView view = viewOf(*it);
+        const NodeId owner = isInput ? view.inputId : view.outputId;
         const NodeLayout layout =
-            layoutNode(node, theme_, offset(origin, it->pos.x * worldScale(), it->pos.y * worldScale()), worldScale());
-        const auto count = static_cast<int>(isInput ? node.inputs().size() : node.outputs().size());
-        for (int i = 0; i < count; ++i) {
+            layoutNode(view, theme_, offset(origin, it->pos.x * worldScale(), it->pos.y * worldScale()), worldScale());
+        for (int i = 0; i < portCount(view, isInput); ++i) {
             const float d = distance(portPos(layout, isInput, i), mouse);
-            if (d < best && acceptsWire(it->id, i)) {
+            if (d < best && acceptsWire(owner, i)) {
                 best = d;
-                target = PortRef{it->id, i};
+                target = PortRef{owner, i};
             }
         }
         if (layout.frame.contains(mouse))
@@ -1078,4 +1138,76 @@ void Editor::finishWireDrag(ImVec2 origin)
             graph_.connect(wireDrag_->node, wireDrag_->port, target->node, target->port);
     }
     wireDrag_.reset();
+}
+
+// Đưa mọi node của nhóm đang mở vào tầm nhìn.
+void Editor::fitView()
+{
+    ImVec4 world(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
+    for (const Placed& p : placed_) {
+        if (!shown(p))
+            continue;
+        const ImVec2 extent = layoutNode(viewOf(p), theme_, ImVec2(0, 0), 1.0f).frame.max;
+        world = ImVec4(std::min(world.x, p.pos.x), std::min(world.y, p.pos.y), std::max(world.z, p.pos.x + extent.x),
+                       std::max(world.w, p.pos.y + extent.y));
+    }
+    if (world.x > world.z)
+        return;
+    constexpr float margin = 60.0f;
+    const ImVec2 room(canvasSize_.x / scale_, canvasSize_.y / scale_);
+    zoom_ = std::clamp(std::min(room.x / (world.z - world.x + margin * 2), room.y / (world.w - world.y + margin * 2)),
+                       minZoom, 1.0f);
+    pan_ = ImVec2((room.x / zoom_ - world.x - world.z) * 0.5f, (room.y / zoom_ - world.y - world.w) * 0.5f);
+}
+
+bool Editor::overGroupPath(ImVec2 canvasMin, ImVec2 mouse) const
+{
+    const ImVec2 min = offset(canvasMin, 14.0f * scale_, 12.0f * scale_);
+    return view_ != 0 && Box{min, offset(min, groupPathSize_.x, groupPathSize_.y)}.contains(mouse);
+}
+
+// Đường dẫn "Project > nhóm > nhóm" ở góc trên bên trái khi đang mở một nhóm. Click để quay ra.
+void Editor::drawGroupPath(ImVec2 canvasMin)
+{
+    if (view_ == 0)
+        return;
+    const ImVec2 min = offset(canvasMin, 14.0f * scale_, 12.0f * scale_);
+    const ImVec2 pad(12.0f * scale_, 6.0f * scale_);
+    const float height = ImGui::GetTextLineHeight() + pad.y * 2;
+    const float arrow = 14.0f * scale_;
+    std::vector<NodeId> path = groupPath();
+    path.insert(path.begin(), 0);
+    std::vector<std::string> names;
+    float width = 0;
+    for (const NodeId id : path) {
+        names.push_back(ellipsizeEnd(id == 0 ? projectName() : graph_.find(id)->label(), ImGui::GetFontSize(), 180.0f * scale_));
+        width += ImGui::CalcTextSize(names.back().c_str()).x + pad.x * 2 + (id == 0 ? 0.0f : arrow);
+    }
+    groupPathSize_ = ImVec2(width, height);
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const float rounding = theme_.rounding * scale_;
+    draw->AddRectFilled(min, offset(min, width, height), theme_.panelBg, rounding);
+    draw->AddRect(min, offset(min, width, height), theme_.border, rounding, scale_);
+    const bool usable = ImGui::IsWindowHovered() && dragNode_ == 0 && !wireDrag_ && !marquee_;
+    float x = min.x;
+    for (std::size_t i = 0; i < path.size(); ++i) {
+        if (i > 0) {
+            const ImVec2 c(x + arrow * 0.5f, min.y + height * 0.5f);
+            const float h = 4.0f * scale_;
+            const ImVec2 points[] = {offset(c, -h * 0.5f, -h), offset(c, h * 0.5f, 0), offset(c, -h * 0.5f, h)};
+            draw->AddPolyline(points, 3, theme_.previewText, 1.5f * scale_);
+            x += arrow;
+        }
+        const float part = ImGui::CalcTextSize(names[i].c_str()).x + pad.x * 2;
+        const Box box{ImVec2(x, min.y), ImVec2(x + part, min.y + height)};
+        const bool last = i + 1 == path.size();
+        const bool hovered = !last && usable && box.contains(ImGui::GetMousePos());
+        if (hovered)
+            draw->AddRectFilled(box.min, box.max, theme_.headerBg, rounding);
+        draw->AddText(ImVec2(x + pad.x, min.y + pad.y), last || hovered ? theme_.titleText : theme_.labelText, names[i].c_str());
+        if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+            openGroup_ = path[i];
+        x += part;
+    }
 }

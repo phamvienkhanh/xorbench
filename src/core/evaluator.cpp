@@ -40,10 +40,14 @@ void evaluate(Graph& graph)
         bool waiting = false;
         bool inactive = false;
         for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
-            if (!connected[i] || !node.needsInput(i))
+            node.inputStates_[i] = OutputState::Ready;
+            if (!connected[i])
                 continue;
             const Link* link = graph.linkTo(id, i);
             const OutputState state = graph.find(link->from)->outputState(link->fromPort);
+            node.inputStates_[i] = state;
+            if (!node.needsInput(i))
+                continue;
             waiting = waiting || state == OutputState::Waiting;
             inactive = inactive || state == OutputState::Inactive;
         }

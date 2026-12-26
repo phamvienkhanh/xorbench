@@ -63,6 +63,7 @@ ctest --preset debug
 - File project (JSON) lưu cả kiểu dây và hiệu ứng trên dây. Khi mở, nếu chúng khác settings hiện tại thì app hỏi có dùng không.
 - Nút bánh răng ở footbar: theme (Dark, Midnight, Nord, Dracula, Gruvbox, Light), kiểu dây nối (cong, thẳng, gấp khúc chéo, vuông góc), hiệu ứng trên dây, FPS.
 - Node Random và Keygen chỉ tạo giá trị mới khi bấm `Generate`.
+- `Ctrl+G` gom các node đang chọn thành một nhóm, `Ctrl+Shift+G` tách nhóm. Double-click vào nhóm để mở; đường dẫn ở góc trên bên trái canvas để quay ra. Trong nhóm, chọn node Inputs hoặc Outputs để thêm, xóa, đổi tên port.
 - `Delete`: xóa các node đang chọn.
 - `Ctrl+Z` hoàn tác, `Ctrl+Shift+Z` hoặc `Ctrl+Y` làm lại; cũng có trong menu click phải vào nền canvas.
 - Ô hex: click rồi gõ 2 ký tự; `Backspace` xóa và lùi; `Esc` thoát ô.

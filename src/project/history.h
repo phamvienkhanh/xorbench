@@ -38,6 +38,8 @@ private:
         int type;
         float x;
         float y;
+        NodeId group;
+        std::string name;
         std::vector<int> choices;
         std::vector<Bytes> locals;
         std::vector<bool> toggles;

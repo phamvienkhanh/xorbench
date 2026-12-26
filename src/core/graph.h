@@ -29,6 +29,7 @@ public:
     const std::vector<Link>& links() const { return links_; }
 
     // Port tồn tại, đang hiện, hợp kiểu và dây không tạo vòng lặp.
+    // Port của nhóm lấy kiểu theo port mà nó nối tới, tự cập nhật khi dây đổi.
     bool canConnect(NodeId from, int fromPort, NodeId to, int toPort) const;
 
     // Trả về false nếu port không tồn tại, đang ẩn, sai kiểu hoặc tạo vòng lặp.
@@ -41,6 +42,10 @@ public:
 
 private:
     bool reaches(NodeId from, NodeId target) const;
+    ValueType sourceType(NodeId id, int port) const;
+    ValueType shortTarget(NodeId id, int port) const;
+    bool compatible(const Link& link) const;
+    void updateGroupTypes();
 
     std::map<NodeId, std::unique_ptr<Node>> nodes_;
     std::vector<Link> links_;

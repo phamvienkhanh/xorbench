@@ -17,6 +17,7 @@ struct ProjectNode {
     int type;  // chỉ số trong danh sách loại node
     float x;
     float y;
+    NodeId group = 0;  // khung của nhóm chứa node, 0 = ngoài cùng
 };
 
 // Phần settings đi theo project: cách hiện dây.

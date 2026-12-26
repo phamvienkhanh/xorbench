@@ -8,6 +8,7 @@
 
 #include "core/evaluator.h"
 #include "portable-file-dialogs.h"
+#include "project/group.h"
 
 namespace {
 
@@ -29,7 +30,7 @@ Editor::Editor(const std::vector<NodeType>& types, std::filesystem::path setting
 {
     applyTheme();
     for (const NodeType& type : types_)
-        if (std::find(groups_.begin(), groups_.end(), type.group) == groups_.end())
+        if (!type.group.empty() && std::find(groups_.begin(), groups_.end(), type.group) == groups_.end())
             groups_.push_back(type.group);
 }
 
@@ -56,6 +57,8 @@ void Editor::frame(float scale)
         hex_.node = 0;
 
     pollDialog();
+    if (openGroup_)
+        showGroup(*std::exchange(openGroup_, std::nullopt));
     handleKeys();
     evaluate(graph_);
     recordHistory();
@@ -156,23 +159,25 @@ void Editor::setZoom(float zoom, ImVec2 anchor)
 void Editor::addNode(int type, ImVec2 pos)
 {
     const NodeId id = graph_.add(types_[type].make());
-    placed_.push_back({id, type, pos});
+    placed_.push_back({id, type, pos, view_});
     selection_ = {id};
 }
 
 int Editor::typeOf(NodeId id) const
 {
-    return std::find_if(placed_.begin(), placed_.end(), [id](const Placed& p) { return p.id == id; })->type;
+    return placedOf(id).type;
+}
+
+const Editor::Placed& Editor::placedOf(NodeId id) const
+{
+    return *std::find_if(placed_.begin(), placed_.end(), [id](const Placed& p) { return p.id == id; });
 }
 
 void Editor::removeSelected()
 {
-    for (const NodeId id : selection_)
-        graph_.remove(id);
-    std::erase_if(placed_, [this](const Placed& p) { return selection_.contains(p.id); });
-    selection_.clear();
-    hex_.node = 0;
-    textEdit_ = 0;
+    std::vector<ProjectNode> nodes = projectNodes();
+    removeNodes(graph_, nodes, selection_);
+    restorePlaced(nodes);
     dragNode_ = 0;
     wireDrag_.reset();
     marquee_.reset();
@@ -181,40 +186,138 @@ void Editor::removeSelected()
 // Bản sao giữ giá trị và công tắc, không giữ dây nối.
 void Editor::duplicateSelected()
 {
-    // addNode() đổi cả placed_ lẫn selection_, nên duyệt trên bản chụp.
-    const std::vector<Placed> before = placed_;
-    const std::set<NodeId> originals = selection_;
-    std::set<NodeId> copies;
-    for (const Placed& p : before) {
-        if (!originals.contains(p.id))
-            continue;
-        const Node& source = *graph_.find(p.id);
-        addNode(p.type, ImVec2(p.pos.x + 24.0f, p.pos.y + 24.0f));
-        const NodeId copyId = placed_.back().id;
-        Node& copy = *graph_.find(copyId);
-        for (int i = 0; i < static_cast<int>(source.inputs().size()); ++i) {
-            copy.setLocal(i, source.inputs()[i].local);
-            copy.setInputLabel(i, source.inputs()[i].label);
-        }
-        for (int i = 0; i < static_cast<int>(source.toggles().size()); ++i)
-            copy.setToggle(i, source.toggles()[i].on);
-        for (int i = 0; i < static_cast<int>(source.choices().size()); ++i)
-            copy.setChoice(i, source.choices()[i].selected);
-        for (int i = 0; i < static_cast<int>(source.numbers().size()); ++i)
-            copy.setNumber(i, source.numbers()[i].value);
-        for (int i = 0; i < static_cast<int>(source.outputs().size()); ++i)
-            copy.setOutputLabel(i, source.outputs()[i].label);
-        copy.setStored(source.stored());
-        copies.insert(copyId);
+    std::vector<ProjectNode> nodes = projectNodes();
+    selection_ = copyNodes(graph_, nodes, selection_, false, graph_, nodes, view_, 24.0f, types_);
+    restorePlaced(nodes);
+}
+
+bool Editor::canGroup() const
+{
+    return std::any_of(selection_.begin(), selection_.end(), [this](NodeId id) {
+        const GroupRole role = graph_.nodes().at(id)->groupRole();
+        return role == GroupRole::None || role == GroupRole::Shell;
+    });
+}
+
+void Editor::groupSelected()
+{
+    evaluate(graph_);  // ngắt các dây ở port vừa bị ẩn
+    std::vector<ProjectNode> nodes = projectNodes();
+    const GroupResult made = makeGroup(graph_, nodes, selection_, types_);
+    if (!made.error.empty()) {
+        notify(made.error, true);
+        return;
     }
-    selection_ = copies;
+    selection_ = {made.id};
+    restorePlaced(nodes);
+}
+
+void Editor::ungroupSelected()
+{
+    evaluate(graph_);
+    std::vector<ProjectNode> nodes = projectNodes();
+    std::set<NodeId> freed;
+    for (const NodeId id : selection_)
+        if (graph_.find(id)->groupRole() == GroupRole::Shell)
+            freed.merge(ungroup(graph_, nodes, id));
+    if (freed.empty() && nodes.size() == placed_.size())
+        return;
+    selection_ = freed;
+    restorePlaced(nodes);
+}
+
+// Mở một nhóm, 0 = ra ngoài cùng. Lần đầu mở thì đưa mọi node bên trong vào tầm nhìn.
+void Editor::showGroup(NodeId group)
+{
+    places_[view_] = {pan_, zoom_};
+    view_ = group;
+    selection_.clear();
+    hex_.node = 0;
+    textEdit_ = 0;
+    dragNode_ = 0;
+    wireDrag_.reset();
+    marquee_.reset();
+    minimapDrag_.reset();
+    if (const auto place = places_.find(group); place != places_.end()) {
+        pan_ = place->second.pan;
+        zoom_ = place->second.zoom;
+    } else {
+        fitView();
+    }
+}
+
+// Các nhóm từ ngoài vào tới nhóm đang mở.
+std::vector<NodeId> Editor::groupPath() const
+{
+    std::vector<NodeId> path;
+    for (NodeId id = view_; id != 0; id = placedOf(id).group)
+        path.insert(path.begin(), id);
+    return path;
+}
+
+// Dây có hiện ở nhóm đang mở không.
+bool Editor::linkShown(const Link& link) const
+{
+    return shown(placedOf(boxOf(graph_, placed_, link.from, false)));
+}
+
+bool Editor::touches(const Link& link, const std::set<NodeId>& boxes) const
+{
+    return boxes.contains(boxOf(graph_, placed_, link.from, false)) || boxes.contains(boxOf(graph_, placed_, link.to, true));
+}
+
+// Lỗi của node đầu tiên bị lỗi bên trong nhóm.
+std::string Editor::groupError(NodeId group) const
+{
+    for (const NodeId id : withContents(placed_, {group})) {
+        const Node& node = *graph_.nodes().at(id);
+        if (!node.error().empty())
+            return node.label() + ": " + node.error();
+    }
+    return {};
+}
+
+NodeView Editor::viewOf(const Placed& p) const
+{
+    const Node& node = *graph_.nodes().at(p.id);
+    const auto view = [&](NodeId input, NodeId output, std::string message, bool failed, bool inactive) {
+        return NodeView{p.id,   input,  output,  node, *graph_.nodes().at(input), *graph_.nodes().at(output),
+                        std::move(message), failed, inactive};
+    };
+    if (node.groupRole() == GroupRole::Shell) {
+        const NodeId in = endOf(graph_, placed_, p.id, GroupRole::Inputs);
+        const NodeId out = endOf(graph_, placed_, p.id, GroupRole::Outputs);
+        const Node& results = *graph_.nodes().at(out);
+        int visible = 0;
+        int waiting = 0;
+        int inactive = 0;
+        for (int i = 0; i < static_cast<int>(results.outputs().size()); ++i) {
+            if (!results.outputs()[i].visible)
+                continue;
+            ++visible;
+            waiting += results.outputState(i) == OutputState::Waiting ? 1 : 0;
+            inactive += results.outputState(i) == OutputState::Inactive ? 1 : 0;
+        }
+        const std::string error = groupError(p.id);
+        const bool off = visible > 0 && inactive == visible;
+        return view(in, out, !error.empty() ? error : off ? "Inactive branch" : waiting > 0 ? "Waiting for input" : "",
+                    !error.empty(), off);
+    }
+    const std::string message = !node.error().empty() ? node.error()
+                                : node.inactive()     ? "Inactive branch"
+                                : node.waiting()      ? "Waiting for input"
+                                                      : node.status();
+    // Bên trong nhóm, Inputs chỉ có port ra và Outputs chỉ có port vào. Khung nhóm không có port nào.
+    const NodeId input = node.groupRole() == GroupRole::Inputs ? p.group : p.id;
+    const NodeId output = node.groupRole() == GroupRole::Outputs ? p.group : p.id;
+    return view(input, output, message, !node.error().empty(), node.inactive());
 }
 
 void Editor::disconnectSelected()
 {
     const std::vector<Link> links = graph_.links();
     for (const Link& link : links)
-        if (selection_.contains(link.from) || selection_.contains(link.to))
+        if (touches(link, selection_))
             graph_.disconnect(link.to, link.toPort);
 }
 
@@ -228,7 +331,7 @@ std::vector<ProjectNode> Editor::projectNodes() const
 {
     std::vector<ProjectNode> nodes;
     for (const Placed& p : placed_)
-        nodes.push_back({p.id, p.type, p.pos.x, p.pos.y});
+        nodes.push_back({p.id, p.type, p.pos.x, p.pos.y, p.group});
     return nodes;
 }
 
@@ -266,8 +369,11 @@ void Editor::restorePlaced(const std::vector<ProjectNode>& nodes)
 {
     placed_.clear();
     for (const ProjectNode& node : nodes)
-        placed_.push_back({node.id, node.type, ImVec2(node.x, node.y)});
-    std::erase_if(selection_, [this](NodeId id) { return graph_.find(id) == nullptr; });
+        placed_.push_back({node.id, node.type, ImVec2(node.x, node.y), node.group});
+    // Nhóm đang mở có thể vừa biến mất.
+    if (view_ != 0 && graph_.find(view_) == nullptr)
+        showGroup(0);
+    std::erase_if(selection_, [this](NodeId id) { return graph_.find(id) == nullptr || !shown(placedOf(id)); });
     hex_.node = 0;
     textEdit_ = 0;
 }
@@ -295,6 +401,12 @@ void Editor::handleKeys()
             redo();
         else if (ImGui::IsKeyPressed(ImGuiKey_Z))
             undo();
+        else if (ImGui::IsKeyPressed(ImGuiKey_G, false)) {
+            if (io.KeyShift)
+                ungroupSelected();
+            else if (canGroup())
+                groupSelected();
+        }
     }
 
     Node* node = graph_.find(hex_.node);
@@ -450,9 +562,10 @@ bool Editor::saveTo(const std::filesystem::path& path)
     // Project cần sở hữu graph, nên mượn graph hiện tại trong lúc xuất.
     Project project;
     project.graph = std::move(graph_);
-    project.panX = pan_.x;
-    project.panY = pan_.y;
-    project.zoom = zoom_;
+    const ViewPlace place = view_ == 0 ? ViewPlace{pan_, zoom_} : places_.at(0);
+    project.panX = place.pan.x;
+    project.panY = place.pan.y;
+    project.zoom = place.zoom;
     project.nodes = projectNodes();
     project.wires = WireSettings{settings_.wire, settings_.flow};
     const std::string text = exportProject(project, types_);
@@ -529,6 +642,9 @@ void Editor::cancelPending()
 void Editor::applyProject(Project project)
 {
     graph_ = std::move(project.graph);
+    view_ = 0;
+    openGroup_.reset();
+    places_.clear();
     pan_ = ImVec2(project.panX, project.panY);
     zoom_ = project.zoom;
 

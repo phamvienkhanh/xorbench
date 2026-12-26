@@ -28,6 +28,8 @@ enum class BodyKind {
     Path,     // nút chọn đường dẫn
     Hex,      // lưới byte
     Text,     // đoạn text
+    Group,    // nút mở nhóm
+    None,
 };
 
 struct InputPort {
@@ -84,6 +86,14 @@ struct Number {
     std::optional<std::int64_t> value{};
 };
 
+// Vai trò trong một nhóm node, xem project/group.h.
+enum class GroupRole {
+    None,
+    Shell,    // khung hiện bên ngoài nhóm
+    Inputs,   // chuyển dữ liệu từ ngoài vào
+    Outputs,  // chuyển dữ liệu từ trong ra
+};
+
 // Lớp cha của mọi node: giữ port, giá trị, lỗi. Lớp con chỉ viết logic.
 class Node {
 public:
@@ -100,6 +110,8 @@ public:
 
     const std::string& title() const { return title_; }  // tên loại node, không đổi
     virtual std::string label() const { return title_; }  // tên hiển thị, có thể kèm mode và cỡ khóa
+    const std::string& name() const { return name_; }  // tên người dùng đặt cho nhóm; rỗng = chưa đặt
+    virtual GroupRole groupRole() const { return GroupRole::None; }
     BodyKind body() const { return body_; }
     const std::vector<InputPort>& inputs() const { return inputs_; }
     const std::vector<OutputPort>& outputs() const { return outputs_; }
@@ -141,10 +153,19 @@ public:
         dirty_ = true;
     }
 
-    void setInputLabel(int i, std::string label) { inputs_[i].label = std::move(label); }
+    void setName(std::string name) { name_ = std::move(name); }
+
+    void setInputLabel(int i, std::string label)
+    {
+        inputs_[i].label = std::move(label);
+        if (forwards())
+            outputs_[i].label = inputs_[i].label;
+    }
     void setOutputLabel(int i, std::string label)
     {
         outputs_[i].label = std::move(label);
+        if (forwards())
+            inputs_[i].label = outputs_[i].label;
         // Tên có trong thông báo lỗi. Không lỗi thì không cần tính lại, để node phía sau (ví dụ RSA) giữ kết quả.
         dirty_ = dirty_ || !error_.empty();
     }
@@ -178,7 +199,7 @@ protected:
          std::vector<Toggle> toggles = {}, std::vector<Choice> choices = {}, std::vector<Number> numbers = {})
         : title_(std::move(title)), body_(body), inputs_(std::move(inputs)), outputs_(std::move(outputs)),
           toggles_(std::move(toggles)), choices_(std::move(choices)), numbers_(std::move(numbers)), inputValues_(inputs_.size()), outputValues_(outputs_.size()),
-          outputStates_(outputs_.size())
+          inputStates_(inputs_.size()), outputStates_(outputs_.size())
     {
     }
 
@@ -190,6 +211,9 @@ protected:
     // Input không cần thì node vẫn chạy dù node phía trước nó đang chờ hoặc không hoạt động.
     // Được gọi khi inputValue() đã có giá trị mới.
     virtual bool needsInput(int) const { return true; }
+
+    // Trạng thái của output đang nối vào input i. Dùng trong compute().
+    OutputState inputState(int i) const { return inputStates_[i]; }
 
     // Gọi trong compute(). Mặc định mọi output là Ready.
     void setOutputState(int i, OutputState state) { outputStates_[i] = state; }
@@ -225,6 +249,9 @@ protected:
     void setStatus(std::string status) { status_ = std::move(status); }
 
 private:
+    // Port i ở hai phía của node chuyển tiếp là một.
+    bool forwards() const { return groupRole() == GroupRole::Inputs || groupRole() == GroupRole::Outputs; }
+
     friend class Graph;
     friend void evaluate(class Graph& graph);
 
@@ -241,6 +268,7 @@ private:
     }
 
     std::string title_;
+    std::string name_;
     BodyKind body_;
     std::vector<InputPort> inputs_;
     std::vector<OutputPort> outputs_;
@@ -251,6 +279,7 @@ private:
 
     std::vector<Bytes> inputValues_;
     std::vector<Bytes> outputValues_;
+    std::vector<OutputState> inputStates_;
     std::vector<OutputState> outputStates_;
     std::vector<int> outputMoves_;
     std::string error_;

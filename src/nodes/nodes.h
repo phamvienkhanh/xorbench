@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <optional>
 #include <string>
 #include <vector>
@@ -331,6 +332,31 @@ private:
     void applyLayout(const Bytes& layout, const std::vector<Field>& fields);
     void storedChanged() override;
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+// Khung của một nhóm. Không có port riêng, xem project/group.h.
+class GroupNode : public Node {
+public:
+    GroupNode();
+    std::string label() const override;
+    GroupRole groupRole() const override { return GroupRole::Shell; }
+
+private:
+    std::string compute(const std::vector<bool>&, std::vector<Bytes>&) override { return {}; }
+};
+
+// Node chuyển tiếp ở ranh giới của nhóm: input i đi thẳng ra output i, kèm trạng thái của nó.
+class GroupEndNode : public Node {
+public:
+    explicit GroupEndNode(GroupRole role);
+    GroupRole groupRole() const override { return role_; }
+
+private:
+    bool needsInput(int) const override { return false; }
+    void storedChanged() override;
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+
+    GroupRole role_;
 };
 
 const std::vector<NodeType>& builtinNodes();

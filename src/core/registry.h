@@ -31,13 +31,16 @@ enum class NodeIcon {
     NumberToBytes,
     BytesToNumber,
     Unpack,
+    Group,
+    GroupInputs,
+    GroupOutputs,
 };
 
 // Một loại node mà người dùng có thể thêm vào.
 struct NodeType {
     std::string name;
     std::string description;
-    std::string group;
+    std::string group;  // rỗng = không có trong thư viện, chỉ app tự tạo
     NodeIcon icon;
     std::unique_ptr<Node> (*make)();
 };

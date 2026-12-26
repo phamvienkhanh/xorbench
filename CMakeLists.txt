@@ -53,6 +53,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/slice.cpp
     src/nodes/number.cpp
     src/nodes/unpack.cpp
+    src/nodes/group.cpp
     src/nodes/hash.cpp
     src/nodes/aes.cpp
     src/nodes/pkey.cpp
@@ -68,6 +69,7 @@ target_compile_options(xorbench_nodes PRIVATE ${WARNINGS})
 add_library(xorbench_project STATIC
     src/project/project.cpp
     src/project/history.cpp
+    src/project/group.cpp
     src/project/settings.cpp
 )
 target_include_directories(xorbench_project SYSTEM PRIVATE ${JSON_DIR})

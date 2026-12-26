@@ -51,6 +51,11 @@ const std::vector<NodeType>& builtinNodes()
         {"Number to Bytes", "Little or big endian", "Tools", NodeIcon::NumberToBytes, make<NumberToBytesNode>},
         {"Bytes to Number", "Little or big endian", "Tools", NodeIcon::BytesToNumber, make<BytesToNumberNode>},
         {"Unpack", "Split data by a layout", "Tools", NodeIcon::Unpack, make<UnpackNode>},
+        {"Group", "", "", NodeIcon::Group, make<GroupNode>},
+        {"Group Inputs", "", "", NodeIcon::GroupInputs,
+         []() -> std::unique_ptr<Node> { return std::make_unique<GroupEndNode>(GroupRole::Inputs); }},
+        {"Group Outputs", "", "", NodeIcon::GroupOutputs,
+         []() -> std::unique_ptr<Node> { return std::make_unique<GroupEndNode>(GroupRole::Outputs); }},
     };
     return types;
 }

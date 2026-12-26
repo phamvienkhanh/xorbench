@@ -24,6 +24,19 @@ class open_file;
 class save_file;
 }  // namespace pfd
 
+// Những gì cần để vẽ một node. Với khung nhóm, port bên trái và bên phải thuộc về hai node chuyển tiếp của nó.
+struct NodeView {
+    NodeId id;
+    NodeId inputId;
+    NodeId outputId;
+    const Node& node;
+    const Node& in;   // node giữ các input
+    const Node& out;  // node giữ các output
+    std::string message;
+    bool failed;
+    bool inactive;
+};
+
 // Toàn bộ giao diện: panel thư viện (trái), canvas (giữa), panel thuộc tính (phải), footbar (dưới).
 class Editor {
 public:
@@ -44,6 +57,12 @@ private:
         NodeId id;
         int type;    // chỉ số trong types_
         ImVec2 pos;  // tọa độ world
+        NodeId group = 0;  // nhóm chứa node, 0 = ngoài cùng
+    };
+
+    struct ViewPlace {
+        ImVec2 pan;
+        float zoom;
     };
 
     // Ô hex đang được nhập.
@@ -96,6 +115,7 @@ private:
     void drawNumbers(Node& node, int output);
     void drawLibraryCard(int type);
     void drawNodeFooter(NodeId id, Node& node);
+    void drawGroupPorts(NodeId id, Node& end);
     void drawHexGrid(NodeId id, int input, const Bytes& data, bool editable, float height);
     void drawCanvas();
     void handleCanvasClick(ImVec2 origin);
@@ -118,6 +138,21 @@ private:
     bool acceptsWire(NodeId node, int port) const;
     void finishWireDrag(ImVec2 origin);
     void updatePropertiesVisibility(float canvasWidth);
+
+    bool shown(const Placed& p) const { return p.group == view_; }
+    const Placed& placedOf(NodeId id) const;
+    NodeView viewOf(const Placed& p) const;
+    std::string groupError(NodeId group) const;
+    bool linkShown(const Link& link) const;
+    bool touches(const Link& link, const std::set<NodeId>& boxes) const;
+    void showGroup(NodeId group);
+    void fitView();
+    std::vector<NodeId> groupPath() const;
+    void drawGroupPath(ImVec2 canvasMin);
+    bool overGroupPath(ImVec2 canvasMin, ImVec2 mouse) const;
+    void groupSelected();
+    void ungroupSelected();
+    bool canGroup() const;
 
     void addNode(int type, ImVec2 pos);
     void removeSelected();
@@ -161,6 +196,12 @@ private:
     History history_;
     float footerHeight_ = 0;  // phần dưới panel thuộc tính, đo ở frame trước
     HexFocus hex_;
+
+    NodeId view_ = 0;  // nhóm đang mở, 0 = ngoài cùng
+    std::optional<NodeId> openGroup_;  // chuyển sang nhóm này ở đầu frame sau
+    std::map<NodeId, ViewPlace> places_;  // chỗ đang xem của những nhóm đã mở
+    ImVec2 canvasSize_;
+    ImVec2 groupPathSize_;
 
     ImVec2 pan_;  // độ dời của gốc world so với góc canvas, tọa độ world
     float zoom_ = 1.0f;

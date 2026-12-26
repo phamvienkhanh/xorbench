@@ -389,3 +389,18 @@ Chi tiết đã chốt:
 - đổi layout: dây đi theo tên trường. Trường chỉ đổi tên tại chỗ thì giữ dây, trường bị xóa hoặc đổi sang kiểu không hợp thì dây ngắt.
 - layout sai, trống hoặc đang gõ dở: báo lỗi ở dòng nào, giữ nguyên port và dây cũ.
 - unit test cho cú pháp, dữ liệu không khớp, đổi layout khi đang nối dây, undo, lưu và nạp lại.
+
+## Bước 19: gom nhóm node
+- cho phép tạo node mới bằng cách gom nhiều node lại. Node mới có port có thể đặt tên, tên node có thể chỉnh sửa.
+- kiểu dữ liệu của port của node mới phụ thuộc vào kiểu dữ liệu của các port bên trong kết nối với nó.
+
+Chi tiết đã chốt:
+- chọn node rồi click phải chọn Group (`Ctrl+G`), Ungroup (`Ctrl+Shift+G`) để tách ra. Dây đi qua ranh giới thành port, tên port lấy theo port bên trong.
+- mở nhóm bằng nút Open, double-click, hoặc menu click phải. Đường dẫn ở góc trên bên trái canvas để quay ra. Nhóm lồng nhau được.
+- bên trong có node Inputs và Outputs. Thêm, xóa, đổi tên port trong panel của hai node này, tối đa 16 port mỗi bên. Tên nhóm và tên port cũng sửa được ở panel của nhóm.
+- port chưa nối bên trong thì chưa có kiểu và chưa nhận dây từ ngoài. Một port nối tới nhiều nơi mà có nơi nhận bool hoặc number thì port là kiểu đó.
+- input của nhóm chưa nối thì nhập được giá trị ở panel; để trống thì node bên trong chờ, không nhận dữ liệu rỗng.
+- lỗi bên trong nhóm hiện cả ở node nhóm. Bản sao của nhóm độc lập với bản gốc. Xóa nhóm là xóa mọi thứ bên trong.
+- không gom được nếu có dây đi ra khỏi nhóm rồi quay lại nhóm.
+- kiến trúc: mọi node vẫn ở chung một graph. Nhóm gồm một node khung và hai node chuyển tiếp, mỗi node ghi nó nằm trong nhóm nào.
+- unit test gom, lưu, nạp, chép, undo, tách trên nhiều graph ngẫu nhiên: kết quả của mọi node không đổi.
