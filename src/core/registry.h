@@ -39,6 +39,7 @@ enum class NodeIcon {
     Pad,
     Unpad,
     Note,
+    Analyze,
     Group,
     GroupInputs,
     GroupOutputs,
@@ -46,8 +47,8 @@ enum class NodeIcon {
 
 // Một loại node mà người dùng có thể thêm vào.
 // Thứ tự các nhóm trong thư viện.
-inline constexpr const char* nodeGroups[] = {"Input / Output", "Bytes", "Convert", "Logic",      "Tools",
-                                             "Hash",           "AES",   "ChaCha20", "RSA", "ECC", "Curve25519"};
+inline constexpr const char* nodeGroups[] = {"Input / Output", "Bytes", "Convert",  "Logic", "Analysis", "Tools",
+                                             "Hash",           "AES",   "ChaCha20", "RSA",   "ECC",      "Curve25519"};
 
 struct NodeType {
     std::string name;

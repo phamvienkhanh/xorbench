@@ -122,6 +122,7 @@ private:
     void drawSelectionSummary();
     void drawPanelHeader(int type, const std::string& title);
     void drawInput(NodeId id, Node& node, int input, float height);
+    void drawChart(int type, const Node& node, float height);
     void drawChoices(Node& node);
     void drawNumbers(Node& node, int output);
     void drawLibraryCard(int type);

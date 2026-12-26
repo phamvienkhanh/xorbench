@@ -30,6 +30,7 @@ enum class BodyKind {
     Text,     // đoạn text
     Group,    // nút mở nhóm
     Note,     // khung ghi chú nằm sau các node: name() là chữ, hai number là kích thước, choice là màu
+    Chart,    // biểu đồ của byteCounts()
     None,
 };
 
@@ -124,6 +125,13 @@ public:
     const std::vector<Toggle>& toggles() const { return toggles_; }
     const std::vector<Choice>& choices() const { return choices_; }
     const std::vector<Number>& numbers() const { return numbers_; }
+
+    // Số lần xuất hiện của 256 giá trị byte, cho BodyKind::Chart.
+    virtual const std::vector<std::size_t>& byteCounts() const
+    {
+        static const std::vector<std::size_t> none(256);
+        return none;
+    }
 
     // Giá trị do nút hành động tạo ra (ví dụ byte ngẫu nhiên), được lưu cùng project.
     const Bytes& stored() const { return stored_; }

@@ -200,6 +200,9 @@ NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, floa
     case BodyKind::Group:
         layout.body = box(theme.buttonHeight * scale);
         break;
+    case BodyKind::Chart:
+        layout.body = box(theme.buttonHeight * 2 * scale);
+        break;
     case BodyKind::Note:
     case BodyKind::None:
         y += pad;
@@ -495,6 +498,9 @@ void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
     }
     case BodyKind::Group:
         drawButton(draw, theme, body, "Open", true, scale);
+        break;
+    case BodyKind::Chart:
+        drawByteChart(draw, theme, body.min, body.max, node.byteCounts(), 64, state.accent, rounding);
         break;
     case BodyKind::Note:
     case BodyKind::None:

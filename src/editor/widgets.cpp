@@ -137,6 +137,26 @@ ImU32 shortColor(const Theme& theme, ValueType type, const Bytes& value)
     return value[0] != 0 ? theme.valueTrue : theme.valueFalse;
 }
 
+void drawByteChart(ImDrawList* draw, const Theme& theme, ImVec2 min, ImVec2 max, const std::vector<std::size_t>& counts,
+                   int columns, ImU32 color, float rounding)
+{
+    draw->AddRectFilled(min, max, theme.previewBg, rounding);
+    std::vector<std::size_t> sums(columns);
+    for (int i = 0; i < 256; ++i)
+        sums[i * columns / 256] += counts[i];
+    const std::size_t top = *std::max_element(sums.begin(), sums.end());
+    const float inset = std::max(rounding, 2.0f);
+    const float width = (max.x - min.x - inset * 2) / static_cast<float>(columns);
+    for (int i = 0; i < columns; ++i) {
+        if (sums[i] == 0)
+            continue;
+        // Cột có dữ liệu cao ít nhất 1 pixel, để không lẫn với cột trống.
+        const float height = std::max(static_cast<float>(sums[i]) / static_cast<float>(top) * (max.y - min.y - inset * 2), 1.0f);
+        const float x = min.x + inset + width * static_cast<float>(i);
+        draw->AddRectFilled(ImVec2(x, max.y - inset - height), ImVec2(x + std::max(width * 0.85f, 1.0f), max.y - inset), color);
+    }
+}
+
 void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU32 color, NodeIcon icon)
 {
     const ImU32 ink = theme.canvasBg;
@@ -352,6 +372,13 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.32f, 0.62f), at(0.46f, 0.62f));
         break;
     }
+    case NodeIcon::Analyze:
+        // Biểu đồ cột trên một trục.
+        draw->AddRectFilled(at(0.18f, 0.50f), at(0.32f, 0.76f), ink);
+        draw->AddRectFilled(at(0.43f, 0.18f), at(0.57f, 0.76f), ink);
+        draw->AddRectFilled(at(0.68f, 0.36f), at(0.82f, 0.76f), ink);
+        stroke(at(0.12f, 0.85f), at(0.88f, 0.85f));
+        break;
     case NodeIcon::Length:
         // Thước kẻ.
         draw->AddRect(at(0.10f, 0.32f), at(0.90f, 0.68f), ink, size * 0.05f, line);

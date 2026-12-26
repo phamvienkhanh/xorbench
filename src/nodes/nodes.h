@@ -438,6 +438,18 @@ private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
+// Tần suất byte, entropy và số khối lặp lại.
+class AnalyzeNode : public Node {
+public:
+    AnalyzeNode();
+    const std::vector<std::size_t>& byteCounts() const override { return counts_; }
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+
+    std::vector<std::size_t> counts_ = std::vector<std::size_t>(256);
+};
+
 // Ghi chú trên canvas: một khung màu có chữ, không có port.
 class NoteNode : public Node {
 public:

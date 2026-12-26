@@ -263,6 +263,40 @@ void Editor::drawSelectionSummary()
     ImGui::TextDisabled("Delete removes them all");
 }
 
+// Biểu đồ byte rộng hết panel, trục 00 tới FF ở dưới, chỉ chuột vào cột để xem số đếm.
+void Editor::drawChart(int type, const Node& node, float height)
+{
+    ImGui::Spacing();
+    ImGui::TextUnformatted("byte counts");
+    const float labels = ImGui::GetTextLineHeightWithSpacing();
+    const ImVec2 min = ImGui::GetCursorScreenPos();
+    const ImVec2 size(ImGui::GetContentRegionAvail().x,
+                      std::max(height - labels * 2 - ImGui::GetStyle().ItemSpacing.y * 2, 60.0f * scale_));
+    const ImVec2 max(min.x + size.x, min.y + size.y);
+    const float rounding = theme_.rounding * scale_ * 0.5f;
+    const int columns = size.x >= 256 * 2 ? 256 : 128;
+    const std::vector<std::size_t>& counts = node.byteCounts();
+    ImGui::InvisibleButton("##chart", size);
+    drawByteChart(ImGui::GetWindowDrawList(), theme_, min, max, counts, columns, theme_.accent(type), rounding);
+    if (ImGui::IsItemHovered()) {
+        const float inset = std::max(rounding, 2.0f);
+        const float at = (ImGui::GetMousePos().x - min.x - inset) / (size.x - inset * 2);
+        const int span = 256 / columns;
+        const int first = std::clamp(static_cast<int>(at * static_cast<float>(columns)), 0, columns - 1) * span;
+        ImGui::BeginTooltip();
+        for (int byte = first; byte < first + span; ++byte) {
+            const char shown = byte > 0x20 && byte < 0x7F ? static_cast<char>(byte) : ' ';
+            ImGui::Text("%02X %c  %zu", byte, shown, counts[byte]);
+        }
+        ImGui::EndTooltip();
+    }
+    ImGui::TextDisabled("00");
+    ImGui::SameLine(ImGui::GetCursorPosX() + (size.x - ImGui::CalcTextSize("80").x) * 0.5f);
+    ImGui::TextDisabled("80");
+    ImGui::SameLine(ImGui::GetCursorPosX() + size.x - ImGui::CalcTextSize("FF").x);
+    ImGui::TextDisabled("FF");
+}
+
 void Editor::drawProperties()
 {
     if (selection_.size() != 1) {
@@ -308,7 +342,7 @@ void Editor::drawProperties()
                           : 0);
     // Các input hex và text, cùng lưới output, chia đều phần còn trống của panel.
     auto filling = static_cast<int>(std::count_if(in.inputs().begin(), in.inputs().end(), fillsPanel))
-                   + shownOutputs;
+                   + shownOutputs + (node.body() == BodyKind::Chart ? 1 : 0);
     // Chừa chỗ cho các ô một dòng chưa vẽ: tên port và ô nhập.
     auto lines = static_cast<int>(std::count_if(in.inputs().begin(), in.inputs().end(), [](const InputPort& input) {
         return input.visible && input.kind == InputKind::Line;
@@ -340,6 +374,10 @@ void Editor::drawProperties()
             --filling;
         if (input.kind == InputKind::Line)
             --lines;
+    }
+    if (node.body() == BodyKind::Chart) {
+        drawChart(type, node, slotHeight());
+        --filling;
     }
     ImGui::PushID("output");
     for (int i = 0; showsOutput(node) && i < static_cast<int>(out.outputs().size()); ++i) {

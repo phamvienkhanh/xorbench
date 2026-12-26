@@ -6,6 +6,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <numeric>
 #include <random>
 #include <set>
 #include <string>
@@ -2250,6 +2251,39 @@ void testNodeGroups()
     CHECK(used == std::set<std::string>(std::begin(nodeGroups), std::end(nodeGroups)));
 }
 
+void testAnalyze()
+{
+    Graph graph;
+    const NodeId id = add<AnalyzeNode>(graph);
+    Node& node = *graph.find(id);
+    const auto analyze = [&](const Bytes& data) {
+        node.setLocal(0, data);
+        evaluate(graph);
+        CHECK(node.error().empty());
+        return toString(node.outputValue(0)) + " " + toString(node.outputValue(1));
+    };
+    CHECK(analyze({}) == " " && !node.status().empty());
+    CHECK(analyze(Bytes(5, 'a')) == "0.0000 0" && node.byteCounts()['a'] == 5 && node.byteCounts()['b'] == 0);
+    CHECK(analyze({0, 1, 2, 3}) == "2.0000 0" && node.status().starts_with("Entropy 2.00 of 2.00"));
+    CHECK(analyze({0, 0, 0, 1}) == "0.8113 0");
+    Bytes all(256);
+    std::iota(all.begin(), all.end(), std::uint8_t{0});
+    CHECK(analyze(all) == "8.0000 0" && node.byteCounts()[255] == 1);
+
+    // 5 khối 16 byte: A B A A B, thêm phần lẻ không tính.
+    Bytes blocks;
+    for (const std::uint8_t kind : {1, 2, 1, 1, 2})
+        blocks.insert(blocks.end(), 16, kind);
+    blocks.resize(blocks.size() + 7, 1);
+    CHECK(analyze(blocks).ends_with(" 3") && node.status().ends_with("3 of 5 blocks repeat"));
+    node.setChoice(0, 0);
+    evaluate(graph);
+    CHECK(toString(node.outputValue(1)) == "8");  // 10 khối 8 byte, 2 loại
+    node.setChoice(0, 2);
+    evaluate(graph);
+    CHECK(toString(node.outputValue(1)) == "0");  // AB AA
+}
+
 void testDrafts()
 {
     const fs::path folder = tempDir() / "drafts";
@@ -2949,6 +2983,7 @@ int main()
     testCopyAutoWrite();
     testLibrary();
     testDrafts();
+    testAnalyze();
     testNodeGroups();
     testNote();
     testPackAes();

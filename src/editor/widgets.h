@@ -37,6 +37,10 @@ bool containsIgnoreCase(const std::string& text, const std::string& part);
 std::string shortText(ValueType type, const Bytes& value);
 ImU32 shortColor(const Theme& theme, ValueType type, const Bytes& value);
 
+// Biểu đồ cột của 256 giá trị byte, gộp thành `columns` cột (ước của 256).
+void drawByteChart(ImDrawList* draw, const Theme& theme, ImVec2 min, ImVec2 max, const std::vector<std::size_t>& counts,
+                   int columns, ImU32 color, float rounding);
+
 // Ô vuông màu với biểu tượng của node.
 void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU32 color, NodeIcon icon);
 

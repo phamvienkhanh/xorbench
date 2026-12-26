@@ -530,3 +530,12 @@ Chi tiết đã chốt:
 - Logic: Compare, Branch, Select, Check, Logic.
 - Tools còn lại Random và Note.
 - thứ tự nhóm: Input / Output, Bytes, Convert, Logic, Tools, rồi tới các nhóm mã hóa. Màu node và project cũ không đổi.
+
+## Bước 32: node Analyze
+- biểu đồ tần suất 256 giá trị byte, entropy, số khối bị lặp lại (dấu hiệu của ECB). Entropy ra port để nối tiếp.
+
+Chi tiết đã chốt:
+- nhóm mới Analysis. Input `data`; output `entropy` là text vì là số lẻ (ví dụ `7.9981`), `repeated blocks` là number.
+- entropy tính theo bit trên mỗi byte. Dữ liệu ngắn không thể đạt 8, nên node ghi kèm mức cao nhất có thể, ví dụ `Entropy 3.91 of 4.00`.
+- chọn cỡ khối 8, 16 (mặc định) hoặc 32 byte. Đếm những khối giống một khối đứng trước; phần lẻ ở cuối không tính.
+- dữ liệu lớn: chỉ xem 1 triệu khối đầu, node có ghi rõ. Biểu đồ và entropy luôn tính trên toàn bộ dữ liệu.
