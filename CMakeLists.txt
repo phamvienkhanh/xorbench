@@ -61,6 +61,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/note.cpp
     src/nodes/analyze.cpp
     src/nodes/xor_crack.cpp
+    src/nodes/flip.cpp
     src/nodes/group.cpp
     src/nodes/hash.cpp
     src/nodes/aes.cpp

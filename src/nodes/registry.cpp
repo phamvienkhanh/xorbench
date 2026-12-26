@@ -68,6 +68,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Note", "Text and a colored frame", "Tools", NodeIcon::Note, make<NoteNode>},
         {"Analyze", "Entropy, byte counts, repeats", "Analysis", NodeIcon::Analyze, make<AnalyzeNode>},
         {"XOR Crack", "Guess the key of XORed text", "Analysis", NodeIcon::XorCrack, make<XorCrackNode>},
+        {"Flip Bits", "Change one bit or byte", "Bytes", NodeIcon::FlipBits, make<FlipBitsNode>},
     };
     return types;
 }

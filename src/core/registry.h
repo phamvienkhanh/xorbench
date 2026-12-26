@@ -41,6 +41,7 @@ enum class NodeIcon {
     Note,
     Analyze,
     XorCrack,
+    FlipBits,
     Group,
     GroupInputs,
     GroupOutputs,

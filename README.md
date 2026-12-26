@@ -70,6 +70,7 @@ ctest --preset debug
 - Node Note (nhóm Tools) là khung ghi chú nằm sau các node: gõ chữ và chọn màu ở panel, kéo góc dưới bên phải để đổi kích thước, kéo phần chữ để di chuyển cùng những node nằm gọn trong khung.
 - Node Analyze (nhóm Analysis): biểu đồ 256 giá trị byte, entropy và số khối lặp lại. Chỉ chuột vào biểu đồ trong panel để xem số đếm.
 - Node XOR Crack (nhóm Analysis) đoán khóa XOR một byte hoặc khóa lặp khi dữ liệu gốc là text. Port `candidates` liệt kê 5 khóa khả dĩ nhất kèm đoạn giải thử; chọn khóa muốn dùng ở `Use candidate`.
+- Node Flip Bits (nhóm Bytes) đảo một bit hoặc cả một byte. Nối dữ liệu gốc và dữ liệu đã sửa qua cùng thuật toán rồi vào Compare để xem khác bao nhiêu bit.
 - `Delete`: xóa các node đang chọn.
 - `Ctrl+Z` hoàn tác, `Ctrl+Shift+Z` hoặc `Ctrl+Y` làm lại; cũng có trong menu click phải vào nền canvas.
 - Ô hex: click rồi gõ 2 ký tự; `Backspace` xóa và lùi; `Esc` thoát ô.

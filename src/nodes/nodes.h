@@ -467,6 +467,16 @@ private:
     Bytes found_;
 };
 
+// Đảo một bit hoặc cả một byte, để thử xem thuật toán phản ứng ra sao với dữ liệu bị sửa.
+class FlipBitsNode : public Node {
+public:
+    FlipBitsNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+};
+
 // Ghi chú trên canvas: một khung màu có chữ, không có port.
 class NoteNode : public Node {
 public:

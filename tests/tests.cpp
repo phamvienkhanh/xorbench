@@ -867,7 +867,8 @@ void testCompare()
     CHECK(compare({}, {}).empty());  // chưa nhập gì
     CHECK(compare({1, 2, 3}, {1, 2, 3}) == "true" && node.status().empty());
     CHECK(compare({1, 2, 3}, {1, 9, 3}) == "false" && statusHas("byte 1") && !statusHas("bytes"));
-    CHECK(compare({1, 2}, {1, 2, 3}) == "false" && statusHas("byte 2") && statusHas("a: 2 bytes, b: 3 bytes"));
+    CHECK(statusHas("3 of 24 bits differ (12.5%)"));  // 2 ^ 9 = 1011
+    CHECK(compare({1, 2}, {1, 2, 3}) == "false" && statusHas("byte 2") && statusHas("a: 2 bytes, b: 3 bytes") && !statusHas("bits"));
     CHECK(compare({}, {1}) == "false" && statusHas("byte 0"));
 
     const NodeId hexId = add<HexNode>(graph);
@@ -2354,6 +2355,56 @@ void testXorCrack()
     CHECK(node.error().empty() && node.status().find("does not look like text") != std::string::npos);
 }
 
+void testFlipBits()
+{
+    Graph graph;
+    const NodeId id = add<FlipBitsNode>(graph);
+    Node& node = *graph.find(id);
+    const auto flip = [&](const char* byte, const char* bit) {
+        node.setLocal(1, toBytes(byte));
+        node.setLocal(2, toBytes(bit));
+        evaluate(graph);
+        return node.error().empty() ? hex(node.outputValue(0)) : node.error();
+    };
+    CHECK(flip("0", "0").empty() && !node.status().empty());  // chưa có dữ liệu
+    node.setLocal(0, {0x00, 0x41, 0xff});
+    CHECK(flip("0", "0") == "0141ff" && flip("1", "7") == "00c1ff");
+    CHECK(flip("-1", "3") == "0041f7" && node.status() == "Byte 2: ff -> f7");
+    CHECK(flip("3", "0") == "Byte 3 is outside the data (3 bytes)" && flip("-4", "0").starts_with("Byte -4 is outside"));
+    CHECK(flip("0", "8") == "bit must be 0 to 7" && flip("0", "") == "bit must be 0 to 7");
+    CHECK(flip("", "0") == "byte must be a whole number");
+    node.setChoice(0, 1);
+    evaluate(graph);
+    CHECK(!node.inputs()[2].visible);
+    CHECK(flip("1", "x") == "00beff");
+
+    // GCM từ chối ciphertext bị sửa một bit; CBC thì vẫn giải mã, hỏng khối đó và một bit của khối sau.
+    node.setChoice(0, 0);
+    const NodeId enc = add<AesEncryptNode>(graph);
+    const NodeId dec = add<AesDecryptNode>(graph);
+    for (const NodeId aes : {enc, dec}) {
+        graph.find(aes)->setLocal(1, Bytes(16, 7));
+        graph.find(aes)->setLocal(2, Bytes(12, 9));
+    }
+    const Bytes plain(48, 'p');
+    graph.find(enc)->setLocal(0, plain);
+    CHECK(graph.connect(enc, 0, id, 0) && graph.connect(id, 0, dec, 0) && graph.connect(enc, 1, dec, 4));
+    flip("2", "4");
+    CHECK(!graph.find(dec)->error().empty());
+    for (const NodeId aes : {enc, dec}) {
+        choose(*graph.find(aes), "CBC");
+        graph.find(aes)->setLocal(2, Bytes(16, 9));
+    }
+    flip("2", "4");
+    Bytes broken = graph.find(dec)->outputValue(0);
+    CHECK(graph.find(dec)->error().empty() && broken.size() == 48);
+    if (broken.size() == 48) {
+        CHECK(!std::equal(plain.begin(), plain.begin() + 16, broken.begin()));
+        broken[16 + 2] ^= 1 << 4;
+        CHECK(std::equal(plain.begin() + 16, plain.end(), broken.begin() + 16));
+    }
+}
+
 void testDrafts()
 {
     const fs::path folder = tempDir() / "drafts";
@@ -3055,6 +3106,7 @@ int main()
     testDrafts();
     testAnalyze();
     testXorCrack();
+    testFlipBits();
     testNodeGroups();
     testNote();
     testPackAes();

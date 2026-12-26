@@ -549,3 +549,12 @@ Chi tiết đã chốt:
 - chỉ đoán được khi dữ liệu gốc là text, tốt nhất là tiếng Anh; tiếng Việt cũng được. Kết quả không giống text thì node nhắc.
 - cần khoảng 20 đến 40 byte dữ liệu cho mỗi byte khóa. Ít hơn thì khóa thường sai vài byte.
 - chỉ dùng 64 KiB đầu để đoán khóa, `result` thì giải toàn bộ dữ liệu.
+
+## Bước 34: node Flip Bits
+- đổi một bit hoặc byte ở vị trí chọn, để xem GCM từ chối dữ liệu bị sửa, CBC hỏng khối nào, hash đổi bao nhiêu bit. Compare hiện thêm số bit khác nhau.
+
+Chi tiết đã chốt:
+- nhóm Bytes. `Flip` chọn `One bit` (mặc định) hoặc `Whole byte` (đảo cả 8 bit).
+- `byte` là vị trí tính từ 0, số âm đếm từ cuối. `bit` từ 0 (thấp nhất) tới 7. Cả hai là number, nhận được dây.
+- node ghi byte trước và sau khi đảo. Vị trí ngoài dữ liệu thì báo lỗi.
+- Compare: khi so Bytes và hai bên dài bằng nhau thì ghi thêm số bit khác nhau, ví dụ `131 of 256 bits differ (51.2%)`.

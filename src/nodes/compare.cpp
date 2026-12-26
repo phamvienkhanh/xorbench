@@ -1,6 +1,8 @@
 #include "nodes/nodes.h"
 
 #include <algorithm>
+#include <bit>
+#include <cstdio>
 
 namespace {
 
@@ -21,6 +23,18 @@ std::string textPosition(const Bytes& text, std::size_t index)
         }
     }
     return "line " + std::to_string(line) + ", column " + std::to_string(column);
+}
+
+// Hai dữ liệu dài bằng nhau khác nhau bao nhiêu bit.
+std::string differentBits(const Bytes& a, const Bytes& b)
+{
+    std::size_t different = 0;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        different += static_cast<std::size_t>(std::popcount(static_cast<unsigned>(a[i] ^ b[i])));
+    const std::size_t total = a.size() * 8;
+    char percent[16];
+    std::snprintf(percent, sizeof percent, "%.1f", static_cast<double>(different) * 100 / static_cast<double>(total));
+    return std::to_string(different) + " of " + std::to_string(total) + " bits differ (" + percent + "%)";
 }
 
 }  // namespace
@@ -64,6 +78,8 @@ std::string CompareNode::compute(const std::vector<bool>& connected, std::vector
                                                        : "byte " + std::to_string(index));
     if (a.size() != b.size())
         status += "\na: " + std::to_string(a.size()) + " bytes, b: " + std::to_string(b.size()) + " bytes";
+    else if (choices()[0].selected == 0)
+        status += "\n" + differentBits(a, b);
     setStatus(status);
     return {};
 }
