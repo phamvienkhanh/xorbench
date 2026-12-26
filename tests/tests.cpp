@@ -21,6 +21,7 @@
 #include "project/history.h"
 #include "project/project.h"
 #include "project/settings.h"
+#include "key_vectors.h"
 
 namespace fs = std::filesystem;
 
@@ -774,6 +775,21 @@ void testRsa()
               {data, toBytes("-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----\n")})
               .error.find("Password")
           != std::string::npos);
+}
+
+// Kết quả của thư viện khác, xem key_vectors.h.
+void testKeyVectors()
+{
+    const Bytes data = toBytes("XorBench");
+    const auto text = [](const char* pem) { return toBytes(pem); };
+    const Run oaep = run(std::make_unique<RsaDecryptNode>(), {unhex(rsaOaep), text(rsaPrivate)}, {0, 0});
+    CHECK(oaep.error.empty() && oaep.out[0] == data);
+    CHECK(run(std::make_unique<RsaVerifyNode>(), {data, unhex(rsaPss), text(rsaPublic)}, {0, 1}).out[0] == yes);
+    CHECK(run(std::make_unique<RsaVerifyNode>(), {data, unhex(rsaPkcs1), text(rsaPublic)}, {1, 2}).out[0] == yes);
+    CHECK(run(std::make_unique<RsaSignNode>(), {data, text(rsaPrivate)}, {1, 2}).out[0] == unhex(rsaPkcs1));
+    CHECK(run(std::make_unique<EcdsaVerifyNode>(), {data, unhex(ecSignature), text(ecPublic)}, {0}).out[0] == yes);
+    const Bytes secret = run(std::make_unique<EcdhNode>(), {text(ecPrivate), text(ecPeerPublic)}).out[0];
+    CHECK(secret.size() == 32 && secret[0] == 0 && secret == unhex(ecSecret));
 }
 
 void testLabels()
@@ -2256,6 +2272,7 @@ int main()
     testCurve25519();
     testEc();
     testRsa();
+    testKeyVectors();
     testLabels();
     testCompare();
     testBool();

@@ -404,3 +404,11 @@ Chi tiết đã chốt:
 - không gom được nếu có dây đi ra khỏi nhóm rồi quay lại nhóm.
 - kiến trúc: mọi node vẫn ở chung một graph. Nhóm gồm một node khung và hai node chuyển tiếp, mỗi node ghi nó nằm trong nhóm nào.
 - unit test gom, lưu, nạp, chép, undo, tách trên nhiều graph ngẫu nhiên: kết quả của mọi node không đổi.
+
+## Bước 20: kiểm chứng chéo RSA và ECC
+- mã hóa, giải mã, ký, xác minh và trao đổi khóa phải khớp với phần mềm khác theo cả hai chiều.
+
+Chi tiết đã chốt:
+- so với lệnh `openssl` và thư viện `cryptography` của Python: RSA 2048, 3072, 4096 bit với OAEP, PSS, PKCS#1 v1.5; ECDSA và ECDH trên cả 8 đường cong. Khóa tạo từ cả ba phía.
+- 3091 phép kiểm tra đều khớp, không phải sửa node nào.
+- unit test giữ lại một bộ khóa và kết quả cố định trong `tests/key_vectors.h`, gồm một khóa chung ECDH bắt đầu bằng byte 0.
