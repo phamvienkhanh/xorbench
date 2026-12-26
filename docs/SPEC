@@ -260,3 +260,15 @@ Quy tắc rẽ nhánh:
 Tiêu chí hoàn thành:
 - build không warning.
 - unit test cho Branch, Select, Check, Logic, Write File ở nhánh tắt, và lưu rồi nạp lại luồng rẽ nhánh.
+
+## Bước 9: undo/redo
+- `Ctrl+Z` để undo, `Ctrl+Shift+Z` hoặc `Ctrl+Y` để redo. Có thêm hai mục này trong menu chuột phải trên nền canvas.
+- áp dụng cho: thêm, xóa, nhân bản, di chuyển node, nối và ngắt dây, giá trị, lựa chọn, công tắc, khóa và byte đã tạo, import. Không áp dụng cho node đang chọn, pan, zoom và settings.
+- một lần kéo hoặc một lần nhập text là một bước. Trong lưới hex, mỗi byte là một bước.
+- đang nhập trong ô text thì `Ctrl+Z` chỉ hoàn tác chữ trong ô đó.
+- giữ tối đa 100 bước, không lưu vào file project.
+- undo không khôi phục file đã ghi. Khôi phục node Write File hoặc công tắc Auto write không tự ghi file. Auto write đang bật mà undo làm đổi dữ liệu thì vẫn ghi như bình thường.
+
+Tiêu chí hoàn thành:
+- build không warning.
+- unit test cho undo/redo từng loại thay đổi, import, giới hạn số bước và Auto write.

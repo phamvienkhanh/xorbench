@@ -1,0 +1,51 @@
+#pragma once
+
+#include <map>
+#include <memory>
+#include <set>
+#include <vector>
+
+#include "core/graph.h"
+#include "core/registry.h"
+#include "project/project.h"
+
+// Undo/redo bằng cách so sánh trạng thái: nơi sửa graph không cần báo gì.
+// Không gồm node đang chọn, thứ tự vẽ, pan và zoom.
+class History {
+public:
+    // Thêm một bước nếu trạng thái khác bước hiện tại. Gọi sau evaluate(), khi người dùng không thao tác dở.
+    void record(const Graph& graph, const std::vector<ProjectNode>& placed);
+
+    bool canUndo() const { return current_ > 0; }
+    bool canRedo() const { return current_ + 1 < steps_.size(); }
+
+    // Đưa graph và placed về bước liền trước hoặc liền sau. Node không đổi thì giữ nguyên đối tượng.
+    void undo(Graph& graph, std::vector<ProjectNode>& placed, const std::vector<NodeType>& types);
+    void redo(Graph& graph, std::vector<ProjectNode>& placed, const std::vector<NodeType>& types);
+
+private:
+    struct NodeState {
+        int type;
+        float x;
+        float y;
+        std::vector<int> choices;
+        std::vector<Bytes> locals;
+        std::vector<bool> toggles;
+        Bytes stored;
+    };
+
+    // Node không đổi giữa hai bước thì dùng chung NodeState, để không chép lại dữ liệu lớn.
+    struct Step {
+        std::map<NodeId, std::shared_ptr<const NodeState>> nodes;
+        std::set<Link> links;
+
+        bool operator==(const Step&) const = default;
+    };
+
+    static bool matches(const NodeState& state, const Node& node, const ProjectNode& placed);
+    static void apply(const Step& step, Graph& graph, std::vector<ProjectNode>& placed,
+                      const std::vector<NodeType>& types);
+
+    std::vector<Step> steps_{Step{}};  // bước đầu là canvas trống
+    std::size_t current_ = 0;
+};

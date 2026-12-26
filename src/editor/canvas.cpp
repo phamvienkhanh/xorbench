@@ -899,6 +899,11 @@ void Editor::drawAddMenu()
             }
             ImGui::EndMenu();
         }
+        ImGui::Separator();
+        if (ImGui::MenuItem("Undo", "Ctrl+Z", false, history_.canUndo()))
+            undo();
+        if (ImGui::MenuItem("Redo", "Ctrl+Shift+Z", false, history_.canRedo()))
+            redo();
         ImGui::EndPopup();
     }
     ImGui::PopStyleVar();
@@ -952,7 +957,7 @@ void Editor::drawImportConfirm()
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f * scale_, 14.0f * scale_));
     if (ImGui::BeginPopupModal("Replace project?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted("Importing removes everything on the canvas.\nThis cannot be undone.");
+        ImGui::TextUnformatted("Importing replaces everything on the canvas.\nUndo (Ctrl+Z) brings it back.");
         ImGui::Spacing();
         const ImVec2 size(140.0f * scale_, 0);
         if (ImGui::Button("Replace", size)) {

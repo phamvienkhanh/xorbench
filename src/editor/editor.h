@@ -14,6 +14,7 @@
 #include "editor/hex_edit.h"
 #include "editor/theme.h"
 #include "imgui.h"
+#include "project/history.h"
 #include "project/project.h"
 #include "project/settings.h"
 
@@ -106,6 +107,11 @@ private:
     int typeOf(NodeId id) const;
     void moveSelected(ImVec2 origin);
     void runAction(NodeId id);
+    std::vector<ProjectNode> projectNodes() const;
+    void recordHistory();
+    void undo();
+    void redo();
+    void restorePlaced(const std::vector<ProjectNode>& nodes);
     void handleKeys();
     void openDialog(NodeId id, int input);
     void pollDialog();
@@ -124,6 +130,7 @@ private:
     Graph graph_;
     std::vector<Placed> placed_;
     std::set<NodeId> selection_;
+    History history_;
     float footerHeight_ = 0;  // phần dưới panel thuộc tính, đo ở frame trước
     HexFocus hex_;
 

@@ -1,5 +1,6 @@
 #pragma once
 
+#include <compare>
 #include <map>
 #include <memory>
 #include <vector>
@@ -13,11 +14,14 @@ struct Link {
     int fromPort;
     NodeId to;
     int toPort;
+
+    auto operator<=>(const Link&) const = default;
 };
 
 class Graph {
 public:
     NodeId add(std::unique_ptr<Node> node);
+    void restore(NodeId id, std::unique_ptr<Node> node);  // thêm lại node với id cũ, đang không dùng
     void remove(NodeId id);
 
     Node* find(NodeId id);

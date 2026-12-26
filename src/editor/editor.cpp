@@ -50,6 +50,7 @@ void Editor::frame(float scale)
     pollDialog();
     handleKeys();
     evaluate(graph_);
+    recordHistory();
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const ImVec2 pos = viewport->WorkPos;
@@ -195,11 +196,67 @@ void Editor::runAction(NodeId id)
     graph_.find(id)->runAction();
 }
 
+std::vector<ProjectNode> Editor::projectNodes() const
+{
+    std::vector<ProjectNode> nodes;
+    for (const Placed& p : placed_)
+        nodes.push_back({p.id, p.type, p.pos.x, p.pos.y});
+    return nodes;
+}
+
+// Một lần kéo hoặc một lần nhập text là một bước, nên chờ thao tác xong mới ghi.
+void Editor::recordHistory()
+{
+    if (dragNode_ != 0 || wireDrag_)
+        return;
+    // Click mới có thể bắt đầu thao tác khác: ghi phần đã nhập trước đó thành bước riêng.
+    if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left)
+        && (ImGui::IsMouseDown(ImGuiMouseButton_Left) || ImGui::IsAnyItemActive()))
+        return;
+    history_.record(graph_, projectNodes());
+}
+
+void Editor::undo()
+{
+    evaluate(graph_);
+    recordHistory();  // thay đổi của frame trước chưa kịp ghi
+    std::vector<ProjectNode> nodes = projectNodes();
+    history_.undo(graph_, nodes, types_);
+    restorePlaced(nodes);
+}
+
+void Editor::redo()
+{
+    evaluate(graph_);
+    recordHistory();
+    std::vector<ProjectNode> nodes = projectNodes();
+    history_.redo(graph_, nodes, types_);
+    restorePlaced(nodes);
+}
+
+void Editor::restorePlaced(const std::vector<ProjectNode>& nodes)
+{
+    placed_.clear();
+    for (const ProjectNode& node : nodes)
+        placed_.push_back({node.id, node.type, ImVec2(node.x, node.y)});
+    std::erase_if(selection_, [this](NodeId id) { return graph_.find(id) == nullptr; });
+    hex_.node = 0;
+    textEdit_ = 0;
+}
+
 void Editor::handleKeys()
 {
     const ImGuiIO& io = ImGui::GetIO();
+    // Đang nhập text thì Ctrl+Z là của ô text.
     if (io.WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
         return;
+
+    if (io.KeyCtrl && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        if (ImGui::IsKeyPressed(ImGuiKey_Y) || (io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z)))
+            redo();
+        else if (ImGui::IsKeyPressed(ImGuiKey_Z))
+            undo();
+    }
 
     Node* node = graph_.find(hex_.node);
     if (node == nullptr || graph_.linkTo(hex_.node, hex_.input) != nullptr) {
@@ -325,8 +382,7 @@ void Editor::exportTo(const std::string& path)
     project.panX = pan_.x;
     project.panY = pan_.y;
     project.zoom = zoom_;
-    for (const Placed& p : placed_)
-        project.nodes.push_back({p.id, p.type, p.pos.x, p.pos.y});
+    project.nodes = projectNodes();
     const std::string text = exportProject(project, types_);
     graph_ = std::move(project.graph);
 
@@ -344,15 +400,11 @@ void Editor::applyProject(Project project)
     graph_ = std::move(project.graph);
     pan_ = ImVec2(project.panX, project.panY);
     zoom_ = project.zoom;
-    placed_.clear();
-    for (const ProjectNode& node : project.nodes)
-        placed_.push_back({node.id, node.type, ImVec2(node.x, node.y)});
     pendingImport_.reset();
 
     // Mọi trạng thái trỏ tới node của project cũ.
     selection_.clear();
-    hex_.node = 0;
-    textEdit_ = 0;
+    restorePlaced(project.nodes);
     dragNode_ = 0;
     wireDrag_.reset();
     marquee_.reset();

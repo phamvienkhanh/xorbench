@@ -61,4 +61,5 @@ ctest --preset debug
 - Nút bánh răng: import/export project (JSON, không mã hóa), hiệu ứng trên dây, FPS.
 - Node Random và Keygen chỉ tạo giá trị mới khi bấm `Generate`.
 - `Delete`: xóa các node đang chọn.
+- `Ctrl+Z` hoàn tác, `Ctrl+Shift+Z` hoặc `Ctrl+Y` làm lại; cũng có trong menu click phải vào nền canvas.
 - Ô hex: click rồi gõ 2 ký tự; `Backspace` xóa và lùi; `Esc` thoát ô.

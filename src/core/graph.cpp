@@ -9,6 +9,12 @@ NodeId Graph::add(std::unique_ptr<Node> node)
     return id;
 }
 
+void Graph::restore(NodeId id, std::unique_ptr<Node> node)
+{
+    nodes_.emplace(id, std::move(node));
+    nextId_ = std::max(nextId_, id + 1);
+}
+
 void Graph::remove(NodeId id)
 {
     for (const Link& link : links_)

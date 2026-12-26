@@ -10,6 +10,7 @@
 #include "core/evaluator.h"
 #include "editor/hex_edit.h"
 #include "nodes/nodes.h"
+#include "project/history.h"
 #include "project/project.h"
 #include "project/settings.h"
 
@@ -1109,6 +1110,184 @@ void testProjectBranch()
     CHECK((loaded.graph.find(loaded.nodes[3].id)->outputValue(0) == Bytes{9}));
 }
 
+// Một graph có lịch sử, thao tác giống như editor.
+struct Bench {
+    Graph graph;
+    std::vector<ProjectNode> placed;
+    History history;
+
+    NodeId add(const std::string& name, float x = 0)
+    {
+        const auto& types = builtinNodes();
+        const auto it = std::find_if(types.begin(), types.end(), [&](const NodeType& t) { return t.name == name; });
+        const NodeId id = graph.add(it->make());
+        placed.push_back({id, static_cast<int>(it - types.begin()), x, 0});
+        return id;
+    }
+    void remove(NodeId id)
+    {
+        graph.remove(id);
+        std::erase_if(placed, [id](const ProjectNode& p) { return p.id == id; });
+    }
+    void record()
+    {
+        evaluate(graph);
+        history.record(graph, placed);
+    }
+    void undo()
+    {
+        history.undo(graph, placed, builtinNodes());
+        evaluate(graph);
+    }
+    void redo()
+    {
+        history.redo(graph, placed, builtinNodes());
+        evaluate(graph);
+    }
+};
+
+void testHistory()
+{
+    Bench bench;
+    bench.record();
+    CHECK(!bench.history.canUndo() && !bench.history.canRedo());
+
+    const NodeId hexId = bench.add("Hex", 10);
+    bench.record();
+    const NodeId aes = bench.add("AES Encrypt");
+    bench.record();
+    bench.graph.find(hexId)->setLocal(0, {1, 2});
+    bench.record();
+    CHECK(bench.graph.connect(hexId, 0, aes, 3));  // aad
+    bench.record();
+    bench.graph.find(aes)->setChoice(0, 3);  // CBC: ẩn aad, dây tự ngắt trong cùng một bước
+    bench.record();
+    CHECK(bench.graph.links().empty());
+    bench.placed[0].x = 50;
+    bench.record();
+
+    // Chọn node đổi thứ tự vẽ và làm vị trí lệch rất ít: không phải là thay đổi.
+    std::swap(bench.placed[0], bench.placed[1]);
+    bench.placed[1].x += 0.0001f;
+    bench.record();
+    bench.undo();
+    CHECK(bench.placed[1].id == hexId && bench.placed[1].x == 10);
+    bench.undo();
+    CHECK(bench.graph.links().size() == 1 && bench.graph.find(aes)->choices()[0].selected == 0);
+    bench.undo();
+    CHECK(bench.graph.links().empty());
+    bench.undo();
+    CHECK(bench.graph.find(hexId)->inputs()[0].local.empty());
+    bench.undo();
+    CHECK(bench.graph.find(aes) == nullptr && bench.placed.size() == 1);
+    bench.undo();
+    CHECK(bench.graph.nodes().empty() && !bench.history.canUndo());
+    bench.undo();  // hết bước: không làm gì
+
+    for (int i = 0; i < 6; ++i) {
+        CHECK(bench.history.canRedo());
+        bench.redo();
+        bench.record();  // ghi lại sau redo không tạo bước mới
+    }
+    CHECK(!bench.history.canRedo());
+    CHECK(bench.graph.find(aes)->choices()[0].selected == 3 && bench.graph.links().empty());
+    CHECK((bench.graph.find(hexId)->inputs()[0].local == Bytes{1, 2}));
+
+    // Sửa sau khi undo thì bỏ nhánh redo; node mới không dùng lại id.
+    bench.undo();
+    const NodeId next = bench.add("Text");
+    CHECK(next > aes);
+    bench.record();
+    CHECK(!bench.history.canRedo());
+}
+
+void testHistoryDelete()
+{
+    Bench bench;
+    const NodeId random = bench.add("Random", 5);
+    const NodeId hash = bench.add("Hash", 7);
+    const NodeId view = bench.add("Hex");
+    CHECK(bench.graph.connect(random, 0, hash, 0));
+    CHECK(bench.graph.connect(hash, 0, view, 0));
+    bench.graph.find(random)->runAction();
+    bench.record();
+    const Bytes made = bench.graph.find(random)->outputValue(0);
+    const Bytes digest = bench.graph.find(view)->outputValue(0);
+    CHECK(!made.empty() && digest.size() == 32);
+
+    bench.remove(random);
+    bench.remove(hash);
+    bench.record();
+    CHECK(bench.graph.find(view)->outputValue(0).empty());
+    bench.undo();
+    CHECK(bench.graph.nodes().size() == 3 && bench.graph.links().size() == 2);
+    CHECK(bench.graph.find(random)->outputValue(0) == made && bench.graph.find(view)->outputValue(0) == digest);
+
+    bench.graph.find(random)->runAction();  // tạo lại giá trị cũng undo được
+    bench.record();
+    bench.undo();
+    CHECK(bench.graph.find(random)->outputValue(0) == made);
+
+    // Import thay cả graph: id trùng nhưng loại node khác.
+    Project other;
+    other.graph.add(builtinNodes()[4].make());
+    bench.graph = std::move(other.graph);
+    bench.placed = {{1, 4, 0, 0}};
+    bench.record();
+    bench.undo();
+    CHECK(bench.graph.nodes().size() == 3 && bench.graph.find(1)->title() == "Random");
+    CHECK(bench.graph.find(view)->outputValue(0) == digest);
+    bench.redo();
+    CHECK(bench.graph.nodes().size() == 1 && bench.graph.find(1)->title() == "Text");
+}
+
+void testHistoryLimit()
+{
+    Bench bench;
+    const NodeId id = bench.add("Hex");
+    for (int i = 0; i < 150; ++i) {
+        bench.graph.find(id)->setLocal(0, {static_cast<std::uint8_t>(i)});
+        bench.record();
+    }
+    int steps = 0;
+    for (; bench.history.canUndo(); ++steps)
+        bench.undo();
+    CHECK(steps == 100);
+    CHECK((bench.graph.find(id)->inputs()[0].local == Bytes{49}));
+}
+
+void testHistoryAutoWrite()
+{
+    const fs::path out = tempDir() / "undo.bin";
+    Bench bench;
+    const NodeId data = bench.add("Hex");
+    const NodeId writer = bench.add("Write File");
+    bench.graph.find(writer)->setLocal(1, toBytes(out.string()));
+    bench.graph.find(data)->setLocal(0, toBytes("one"));
+    CHECK(bench.graph.connect(data, 0, writer, 0));
+    bench.record();
+    bench.graph.find(writer)->setToggle(0, true);
+    bench.record();
+
+    // Khôi phục công tắc hoặc node Write File không ghi file.
+    bench.undo();
+    bench.redo();
+    CHECK(bench.graph.find(writer)->toggles()[0].on && !fs::exists(out));
+    bench.remove(writer);
+    bench.record();
+    bench.undo();
+    bench.record();
+    CHECK(bench.graph.find(writer)->toggles()[0].on && !fs::exists(out));
+    CHECK(bench.history.canRedo());
+
+    // Dữ liệu đổi vì undo thì Auto write vẫn ghi.
+    bench.graph.find(data)->setLocal(0, toBytes("two"));
+    bench.record();
+    CHECK(readFile(out) == "two");
+    bench.undo();
+    CHECK(readFile(out) == "one");
+}
+
 void testBackgroundJob()
 {
     // Xóa node đang tạo khóa thì dừng ngay, không chờ tạo xong.
@@ -1278,6 +1457,10 @@ int main()
     testCheck();
     testLogic();
     testProjectBranch();
+    testHistory();
+    testHistoryDelete();
+    testHistoryLimit();
+    testHistoryAutoWrite();
     testBackgroundJob();
     testSettings();
     testRevision();

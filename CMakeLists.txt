@@ -61,9 +61,10 @@ add_library(xorbench_nodes STATIC
 target_link_libraries(xorbench_nodes PUBLIC xorbench_core PRIVATE OpenSSL::Crypto)
 target_compile_options(xorbench_nodes PRIVATE ${WARNINGS})
 
-# Lưu và nạp project, settings. Không phụ thuộc ImGui.
+# Lưu và nạp project, undo/redo, settings. Không phụ thuộc ImGui.
 add_library(xorbench_project STATIC
     src/project/project.cpp
+    src/project/history.cpp
     src/project/settings.cpp
 )
 target_include_directories(xorbench_project SYSTEM PRIVATE ${JSON_DIR})
