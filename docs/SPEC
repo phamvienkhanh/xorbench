@@ -649,3 +649,10 @@ Chi tiết đã chốt:
 - giá trị trên dây không đổi sau khi tạo ra, nên các node và các luồng dùng chung một bản thay vì chép. Hex, Text, Branch, Select và ranh giới nhóm đưa thẳng input ra output.
 - ô text trong panel chỉ hiện 64 KB đầu khi dữ liệu đến từ dây.
 - đo lại: chuỗi sáu node với 100 MB còn 0,06 giây và 200 MB bộ nhớ; chọn node Text còn 1 ms mỗi khung hình.
+
+## Bước 45: Tính dữ liệu dài ở nền
+Chi tiết đã chốt:
+- input từ 1 MB trở lên thì node tính ở luồng khác, trong lúc đó node hiện `Working...` và các node phía sau chờ. Việc xong trong 5 ms thì nhận kết quả ngay, để giao diện không nháy.
+- áp dụng cho Read File, Text, hash, HMAC, AES, ChaCha20, ký và xác minh, các cổng logic, Compare, Check, Length, Concat, Encode, Decode, Pad, Unpad, Analyze, Flip Bits. Write File vẫn ghi trực tiếp.
+- đổi dữ liệu khi đang tính dở thì kết quả cũ bị bỏ và node tính lại.
+- đo lại với 100 MB: khung hình dài nhất còn khoảng 7 ms, riêng Analyze 17 ms.

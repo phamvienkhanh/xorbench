@@ -31,6 +31,14 @@ ReadFileNode::ReadFileNode()
 {
 }
 
+bool ReadFileNode::longInput() const
+{
+    const std::string path = toString(inputValue(0));
+    std::error_code ec;
+    const auto size = validPath(path) ? std::filesystem::file_size(path, ec) : 0;
+    return !ec && size >= std::size_t{1} << 20;
+}
+
 std::string ReadFileNode::compute(const std::vector<bool>&, std::vector<Bytes>& out)
 {
     const std::string path = toString(inputValue(0));
@@ -72,10 +80,8 @@ std::string WriteFileNode::compute(const std::vector<bool>& connected, std::vect
 {
     // Chỉ tự ghi khi dữ liệu từ dây thực sự đổi, để đổi đường dẫn hay bật công tắc không ghi đè file.
     hasData_ = connected[0];
-    std::optional<Bytes> data;
-    if (hasData_)
-        data = inputValue(0);
-    const bool changed = data.has_value() && data != lastData_;
+    SharedBytes data = hasData_ ? sharedInput(0) : nullptr;
+    const bool changed = data && data != lastData_ && (!lastData_ || *data != *lastData_);
     lastData_ = std::move(data);
 
     if (std::exchange(skipNext_, false)) {

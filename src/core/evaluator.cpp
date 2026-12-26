@@ -72,7 +72,7 @@ void evaluate(Graph& graph)
         node.error_.clear();
         node.keyInfo_.clear();
         if (!waiting && !inactive)
-            node.error_ = node.compute(connected, out);
+            node.computeOrStart(connected, out);
         if (!node.inputMoves_.empty()) {
             graph.moveInputs(id, node.inputMoves_);
             node.inputMoves_.clear();

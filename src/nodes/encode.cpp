@@ -66,6 +66,7 @@ std::string EncodeNode::compute(const std::vector<bool>&, std::vector<Bytes>& ou
     const Bytes& data = inputValue(0);
     const int format = choices()[0].selected;
     const std::string_view letters = alphabet(format);
+    out[0].reserve(format == Hex ? data.size() * 2 : (data.size() + 2) / 3 * 4);
     const auto put = [&](unsigned digit) { out[0].push_back(static_cast<std::uint8_t>(letters[digit])); };
     if (format == Hex) {
         for (const std::uint8_t byte : data) {

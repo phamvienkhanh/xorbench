@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <functional>
 #include <future>
+#include <memory>
 #include <optional>
 #include <stop_token>
 #include <string>
@@ -239,6 +240,19 @@ protected:
     virtual std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) = 0;
     virtual std::string act() { return {}; }
 
+    // Node có compute() chỉ phụ thuộc vào thuộc tính và input thì trả về một node mới cùng loại, để dữ liệu dài
+    // được tính ở nền. compute() khi đó không được đổi port hay thuộc tính.
+    virtual std::unique_ptr<Node> makeTwin() const { return nullptr; }
+    virtual bool longInput() const
+    {
+        std::size_t size = 0;
+        for (const SharedBytes& value : inputValues_)
+            size += value->size();
+        return size >= std::size_t{1} << 20;
+    }
+    // Lấy những gì compute() của bản song sinh để lại ngoài output, trạng thái và thông tin khóa.
+    virtual void takeExtras(Node&) {}
+
     // Input không cần thì node vẫn chạy dù node phía trước nó đang chờ hoặc không hoạt động.
     // Được gọi khi inputValue() đã có giá trị mới.
     virtual bool needsInput(int) const { return true; }
@@ -304,12 +318,114 @@ private:
     friend class Graph;
     friend void evaluate(class Graph& graph);
 
+    // Mọi thứ compute() đọc tới. Hai lần tính có cùng request thì cho cùng kết quả.
+    struct Request {
+        std::vector<SharedBytes> inputs;
+        std::vector<OutputState> states;
+        std::vector<bool> connected;
+        std::vector<ValueType> types;
+        std::vector<int> choices;
+        std::vector<bool> toggles;
+        std::vector<std::optional<std::int64_t>> numbers;
+
+        bool operator==(const Request&) const = default;
+    };
+
+    // Một lần tính ở luồng khác, trên bản song sinh của node.
+    struct Away {
+        std::unique_ptr<Node> twin;
+        Request request;
+        std::vector<Bytes> out;
+    };
+
+    Request request(const std::vector<bool>& connected) const
+    {
+        Request r{inputValues_, inputStates_, connected, {}, {}, {}, {}};
+        for (const InputPort& input : inputs_)
+            r.types.push_back(input.type);
+        for (const Choice& choice : choices_)
+            r.choices.push_back(choice.selected);
+        for (const Toggle& toggle : toggles_)
+            r.toggles.push_back(toggle.on);
+        for (const Number& number : numbers_)
+            r.numbers.push_back(number.value);
+        return r;
+    }
+
+    // compute(), nhưng dữ liệu dài thì tính ở nền: output chờ, và node được tính lại khi xong.
+    void computeOrStart(const std::vector<bool>& connected, std::vector<Bytes>& out)
+    {
+        std::unique_ptr<Node> twin = !away_ && !ready_ && !longInput() ? nullptr : makeTwin();
+        if (twin == nullptr) {
+            error_ = compute(connected, out);
+            return;
+        }
+        Request wanted = request(connected);
+        if (!ready_ && !away_) {
+            twin->copySetup(*this);
+            away_ = std::make_shared<Away>(Away{std::move(twin), std::move(wanted), std::vector<Bytes>(out.size())});
+            startJob([away = away_](const std::stop_token&) {
+                away->twin->error_ = away->twin->compute(away->request.connected, away->out);
+                return JobResult{};
+            });
+            // Phần lớn xong ngay, chờ một chút để giao diện không nháy.
+            if (job_.wait_for(std::chrono::milliseconds(5)) == std::future_status::ready) {
+                job_.get();
+                ready_ = std::move(away_);
+            }
+            wanted = request(connected);
+        }
+        const std::shared_ptr<Away> ready = std::move(ready_);
+        if (ready && ready->request == wanted) {
+            out = std::move(ready->out);
+            takeResult(*ready->twin);
+            return;
+        }
+        if (!away_) {  // kết quả vừa xong là của dữ liệu cũ
+            computeOrStart(connected, out);
+            return;
+        }
+        status_ = "Working...";
+        outputStates_.assign(outputStates_.size(), OutputState::Waiting);
+    }
+
+    void copySetup(const Node& node)
+    {
+        for (std::size_t i = 0; i < inputs_.size(); ++i) {
+            const InputPort& from = node.inputs_[i];
+            inputs_[i] = {from.name, from.type, from.kind, {}, from.visible, from.renamable, from.label, from.nextRound};
+        }
+        outputs_ = node.outputs_;
+        toggles_ = node.toggles_;
+        choices_ = node.choices_;
+        numbers_ = node.numbers_;
+        stored_ = node.stored_;
+        inputValues_ = node.inputValues_;
+        inputStates_ = node.inputStates_;
+        outputStates_ = node.outputStates_;
+    }
+
+    void takeResult(Node& twin)
+    {
+        error_ = std::move(twin.error_);
+        status_ = std::move(twin.status_);
+        keyInfo_ = std::move(twin.keyInfo_);
+        outputStates_ = std::move(twin.outputStates_);
+        passed_ = std::move(twin.passed_);
+        takeExtras(twin);
+    }
+
     // Nhận kết quả nếu việc chạy nền đã xong.
     void pollJob()
     {
         if (!job_.valid() || job_.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
             return;
         JobResult result = job_.get();
+        if (away_) {
+            ready_ = std::move(away_);
+            dirty_ = true;
+            return;
+        }
         status_.clear();
         jobDone(std::move(result));
     }
@@ -351,4 +467,6 @@ private:
 
     std::stop_source stop_;
     std::future<JobResult> job_;
+    std::shared_ptr<Away> away_;   // đang tính ở nền
+    std::shared_ptr<Away> ready_;  // đã tính xong, chờ evaluate() nhận
 };

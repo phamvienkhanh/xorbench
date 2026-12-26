@@ -15,6 +15,8 @@ public:
     ReadFileNode();
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<ReadFileNode>(); }
+    bool longInput() const override;
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -30,7 +32,7 @@ private:
     // Dữ liệu chưa tới (ví dụ KDF đang tính lại) thì lần tới đầu tiên cũng là do khôi phục.
     void toggleRestored() override { skipNext_ = waiting(); }
 
-    std::optional<Bytes> lastData_;  // dữ liệu từ port data ở lần tính trước
+    SharedBytes lastData_;  // dữ liệu từ port data ở lần tính trước, nullptr = chưa nối dây
     bool skipNext_ = false;
     bool hasData_ = false;
 };
@@ -44,6 +46,7 @@ public:
     bool adaptsType() const override { return true; }
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<GateNode>(gate_); }
     void adoptType(ValueType type, bool fixed) override;
     void choiceChanged() override;
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
@@ -71,6 +74,7 @@ public:
     TextNode();
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<TextNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -91,6 +95,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<HashNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -100,6 +105,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<HmacNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -109,6 +115,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<AesEncryptNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     void choiceChanged() override;
 };
@@ -119,6 +126,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<AesDecryptNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     void choiceChanged() override;
 };
@@ -129,6 +137,7 @@ public:
     ChaChaEncryptNode();
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<ChaChaEncryptNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -137,6 +146,7 @@ public:
     ChaChaDecryptNode();
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<ChaChaDecryptNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -177,6 +187,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<RsaSignNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -186,6 +197,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<RsaVerifyNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -215,6 +227,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<EcdsaSignNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -224,6 +237,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<EcdsaVerifyNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -253,6 +267,7 @@ public:
     Ed25519SignNode();
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<Ed25519SignNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -261,6 +276,7 @@ public:
     Ed25519VerifyNode();
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<Ed25519VerifyNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -270,6 +286,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<CompareNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     std::string compareNumbers(Bytes& result);
     void choiceChanged() override;
@@ -300,6 +317,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<CheckNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     void choiceChanged() override;
 };
@@ -311,6 +329,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<ConcatNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     void choiceChanged() override;
 };
@@ -360,6 +379,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<LengthNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     void choiceChanged() override;
     bool countsCharacters() const { return choices()[1].visible && choices()[1].selected == 1; }
@@ -410,6 +430,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<EncodeNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -419,6 +440,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<DecodeNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -460,6 +482,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<PadNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -469,6 +492,7 @@ public:
     std::string label() const override;
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<UnpadNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
@@ -479,6 +503,8 @@ public:
     const std::vector<std::size_t>& byteCounts() const override { return counts_; }
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<AnalyzeNode>(); }
+    void takeExtras(Node& twin) override { counts_ = std::move(static_cast<AnalyzeNode&>(twin).counts_); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 
     std::vector<std::size_t> counts_ = std::vector<std::size_t>(256);
@@ -507,6 +533,7 @@ public:
     FlipBitsNode();
 
 private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<FlipBitsNode>(); }
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     void choiceChanged() override;
 };

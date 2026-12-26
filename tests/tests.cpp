@@ -18,6 +18,7 @@
 #include <unistd.h>
 
 #include <nlohmann/json.hpp>
+#include <openssl/sha.h>
 
 #include "core/evaluator.h"
 #include "core/round.h"
@@ -2199,6 +2200,59 @@ void testSharedValues()
     CHECK(isUtf8(toBytes("ti\u1EBFng Vi\u1EC7t")) && isUtf8({}) && !isUtf8({0xC3}) && !isUtf8({'a', 0, 'b'}) && !isUtf8({0xED, 0xA0, 0x80}));
 }
 
+void testLongData()
+{
+    const auto settle = [](Graph& graph) {
+        for (bool busy = true; busy;) {
+            evaluate(graph);
+            busy = std::any_of(graph.nodes().begin(), graph.nodes().end(), [](const auto& n) { return n.second->busy(); });
+        }
+    };
+    Bytes data(20'000'000);
+    for (std::size_t i = 0; i < data.size(); ++i)
+        data[i] = static_cast<std::uint8_t>(i * 31 + (i >> 9));
+
+    // Dữ liệu dài đi qua nhiều node, mã hóa rồi giải mã, ra đúng như cũ.
+    Graph graph;
+    const NodeId hex = add<HexNode>(graph), encode = add<EncodeNode>(graph), decode = add<DecodeNode>(graph);
+    const NodeId gate = graph.add(std::make_unique<GateNode>(Gate::Not)), back = graph.add(std::make_unique<GateNode>(Gate::Not));
+    const NodeId analyze = add<AnalyzeNode>(graph), compare = add<CompareNode>(graph), hash = add<HashNode>(graph);
+    CHECK(graph.connect(hex, 0, encode, 0) && graph.connect(encode, 0, decode, 0) && graph.connect(decode, 0, gate, 0));
+    CHECK(graph.connect(gate, 0, back, 0) && graph.connect(back, 0, analyze, 0) && graph.connect(back, 0, compare, 0));
+    CHECK(graph.connect(hex, 0, compare, 1) && graph.connect(back, 0, hash, 0));
+    graph.find(hex)->setLocal(0, data);
+    evaluate(graph);
+    CHECK(graph.find(encode)->busy() && graph.find(encode)->outputState(0) == OutputState::Waiting && graph.find(decode)->waiting());
+    settle(graph);
+    CHECK(graph.find(back)->outputValue(0) == data && graph.find(compare)->outputValue(0) == boolBytes(true));
+    const auto& counts = graph.find(analyze)->byteCounts();
+    CHECK(std::accumulate(counts.begin(), counts.end(), std::size_t{0}) == data.size());
+    unsigned char digest[32];
+    SHA256(data.data(), data.size(), digest);
+    CHECK(graph.find(hash)->outputValue(0) == Bytes(digest, digest + 32));
+
+    // Đổi dữ liệu khi đang tính: chỉ kết quả của dữ liệu mới được nhận.
+    data[0] ^= 1;
+    graph.find(hex)->setLocal(0, data);
+    evaluate(graph);
+    graph.find(hex)->setLocal(0, toBytes("abc"));
+    settle(graph);
+    CHECK(toString(graph.find(encode)->outputValue(0)) == "YWJj" && graph.find(back)->outputValue(0) == toBytes("abc"));
+
+    // Lỗi của bản song sinh cũng được báo, và xóa node đang tính thì không sao.
+    graph.disconnect(decode, 0);
+    data[5'000'000] = '!';
+    std::fill(data.begin(), data.begin() + 5'000'000, std::uint8_t{'A'});
+    graph.find(decode)->setLocal(0, data);
+    settle(graph);
+    CHECK(graph.find(decode)->error() == "Bad character '!' at position 5000001" && graph.find(gate)->waiting());
+    graph.find(hex)->setLocal(0, data);
+    evaluate(graph);
+    CHECK(graph.find(encode)->busy());
+    graph.remove(encode);
+    settle(graph);
+}
+
 void testGateTypes()
 {
     Graph graph;
@@ -4133,6 +4187,7 @@ int main()
     testCheck();
     testGates();
     testSharedValues();
+    testLongData();
     testGateTypes();
     testProjectBranch();
     testConcat();
