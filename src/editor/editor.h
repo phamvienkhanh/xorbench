@@ -1,6 +1,7 @@
 #pragma once
 
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -16,6 +17,7 @@
 #include "editor/wire.h"
 #include "imgui.h"
 #include "project/history.h"
+#include "project/library.h"
 #include "project/project.h"
 #include "project/settings.h"
 
@@ -92,6 +94,13 @@ private:
         double start;
     };
 
+    // Câu hỏi trước khi làm một việc không hoàn tác được.
+    struct Question {
+        std::string text;
+        const char* button;
+        std::function<void()> action;
+    };
+
     enum class DialogPurpose {
         NodePath,
         OpenProject,
@@ -114,6 +123,7 @@ private:
     void drawChoices(Node& node);
     void drawNumbers(Node& node, int output);
     void drawLibraryCard(int type);
+    void drawSavedGroups();
     void drawNodeFooter(NodeId id, Node& node);
     void drawGroupPorts(NodeId id, Node& end);
     void drawHexGrid(NodeId id, int input, const Bytes& data, bool editable, float height);
@@ -128,6 +138,7 @@ private:
     void drawSettings();
     void applyTheme();
     void drawProjectPrompt();
+    void drawQuestion();
     void drawNotice(ImVec2 canvasMin, ImVec2 size);
     void drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends);
     void toggleLibrary();
@@ -159,6 +170,9 @@ private:
     void duplicateSelected();
     void copySelected();
     void paste();
+    void insertNodes(const Project& source, const std::set<NodeId>& ids, ImVec2 move);
+    void saveSelectedGroup();
+    void insertGroup(const std::filesystem::path& file, ImVec2 pos);
     void selectAll();
     void disconnectSelected();
     int typeOf(NodeId id) const;
@@ -178,6 +192,7 @@ private:
     std::string projectName() const;
     bool isModified() const { return !history_.isSaved(graph_, projectNodes()); }
     void runCommand(ProjectCommand command);
+    std::optional<Project> readProject(const std::filesystem::path& path);
     void openFrom(const std::string& path);
     bool saveTo(const std::filesystem::path& path);
     void leaveProject(ProjectCommand command);
@@ -234,6 +249,9 @@ private:
     std::vector<std::string> groups_;  // theo thứ tự xuất hiện trong types_
 
     std::filesystem::path settingsFile_;
+    std::filesystem::path groupsFolder_;
+    std::vector<SavedGroup> savedGroups_;
+    std::optional<Question> question_;
     Settings settings_;
     std::map<std::pair<NodeId, int>, Flow> flows_;  // theo node và port nhận
 

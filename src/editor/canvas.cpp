@@ -568,12 +568,13 @@ void Editor::drawCanvas()
     ImGui::SetCursorScreenPos(canvasMin);
     ImGui::Dummy(size);
     if (ImGui::BeginDragDropTarget()) {
-        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("XB_NODE_TYPE")) {
-            const int type = *static_cast<const int*>(payload->Data);
-            const ImVec2 mouse = ImGui::GetMousePos();
-            addNode(type, ImVec2((mouse.x - origin.x) / worldScale() - theme_.nodeWidth * 0.5f,
-                                 (mouse.y - origin.y) / worldScale() - theme_.headerHeight * 0.5f));
-        }
+        const ImVec2 mouse = ImGui::GetMousePos();
+        const ImVec2 pos((mouse.x - origin.x) / worldScale() - theme_.nodeWidth * 0.5f,
+                         (mouse.y - origin.y) / worldScale() - theme_.headerHeight * 0.5f);
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("XB_NODE_TYPE"))
+            addNode(*static_cast<const int*>(payload->Data), pos);
+        if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("XB_GROUP"))
+            insertGroup(savedGroups_[static_cast<std::size_t>(*static_cast<const int*>(payload->Data))].file, pos);
         ImGui::EndDragDropTarget();
     }
 
@@ -996,8 +997,12 @@ void Editor::drawContextMenu()
             return graph_.find(id)->groupRole() == GroupRole::Shell;
         });
         const bool removable = canGroup();  // node Inputs và Outputs luôn đi cùng nhóm của nó
-        if (shell && selection_.size() == 1 && ImGui::MenuItem("Open group"))
-            openGroup_ = *selection_.begin();
+        if (shell && selection_.size() == 1) {
+            if (ImGui::MenuItem("Open group"))
+                openGroup_ = *selection_.begin();
+            if (ImGui::MenuItem("Save to library"))
+                saveSelectedGroup();
+        }
         if (ImGui::MenuItem("Group", "Ctrl+G", false, removable))
             groupSelected();
         if (ImGui::MenuItem("Ungroup", "Ctrl+Shift+G", false, shell))

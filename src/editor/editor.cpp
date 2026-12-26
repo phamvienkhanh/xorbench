@@ -28,6 +28,8 @@ std::string suggestedSavePath(const std::string& current, const char* name)
 Editor::Editor(const std::vector<NodeType>& types, std::filesystem::path settingsFile)
     : types_(types), settingsFile_(std::move(settingsFile)), settings_(loadSettings(settingsFile_))
 {
+    groupsFolder_ = settingsFile_.parent_path() / "groups";
+    savedGroups_ = listGroups(groupsFolder_);
     applyTheme();
     for (const NodeType& type : types_)
         if (!type.group.empty() && std::find(groups_.begin(), groups_.end(), type.group) == groups_.end())
@@ -342,8 +344,14 @@ void Editor::paste()
     while (taken())
         move = ImVec2(move.x + 24.0f, move.y + 24.0f);
 
+    insertNodes(clipboard_, clipboardIds_, move);
+}
+
+// Chép ids từ source vào nhóm đang mở, dời đi một khoảng, rồi chọn chúng.
+void Editor::insertNodes(const Project& source, const std::set<NodeId>& ids, ImVec2 move)
+{
     std::vector<ProjectNode> nodes = projectNodes();
-    selection_ = copyNodes(clipboard_.graph, clipboard_.nodes, clipboardIds_, true, graph_, nodes, view_, 0.0f, types_);
+    selection_ = copyNodes(source.graph, source.nodes, ids, true, graph_, nodes, view_, 0.0f, types_);
     for (ProjectNode& p : nodes) {
         if (selection_.contains(p.id)) {
             p.x += move.x;
@@ -351,6 +359,46 @@ void Editor::paste()
         }
     }
     restorePlaced(nodes);
+}
+
+// Lưu nhóm đang chọn thành một file trong thư viện.
+void Editor::saveSelectedGroup()
+{
+    const NodeId shell = *selection_.begin();
+    const std::filesystem::path file = groupFile(groupsFolder_, graph_.find(shell)->label());
+    Project project;
+    copyNodes(graph_, projectNodes(), {shell}, false, project.graph, project.nodes, 0, 0.0f, types_);
+    const auto save = [this, file, text = exportProject(project, types_)] {
+        std::error_code ec;
+        std::filesystem::create_directories(groupsFolder_, ec);
+        if (replaceFile(file, text))
+            notify("Saved \"" + file.stem().string() + "\" to the library", false);
+        else
+            notify("Cannot write " + file.string(), true);
+        savedGroups_ = listGroups(groupsFolder_);
+    };
+    if (std::filesystem::exists(file))
+        question_ = Question{"Replace \"" + file.stem().string() + "\" in the library?", "Replace", save};
+    else
+        save();
+}
+
+// Mỗi lần kéo ra là một bản sao độc lập với file trong thư viện.
+void Editor::insertGroup(const std::filesystem::path& file, ImVec2 pos)
+{
+    const std::optional<Project> project = readProject(file);
+    if (!project)
+        return;
+    std::set<NodeId> ids;
+    ImVec2 first;
+    for (const ProjectNode& p : project->nodes) {
+        if (p.group != 0)
+            continue;
+        if (ids.empty())
+            first = ImVec2(p.x, p.y);
+        ids.insert(p.id);
+    }
+    insertNodes(*project, ids, ImVec2(pos.x - first.x, pos.y - first.y));
 }
 
 void Editor::selectAll()
@@ -600,20 +648,29 @@ void Editor::runCommand(ProjectCommand command)
     }
 }
 
-void Editor::openFrom(const std::string& path)
+// Không có giá trị nếu không đọc được; người dùng đã được báo.
+std::optional<Project> Editor::readProject(const std::filesystem::path& path)
 {
     std::ifstream in(path, std::ios::binary);
     const std::string text{std::istreambuf_iterator<char>(in), {}};
     if (!in) {
-        notify("Cannot read " + path, true);
-        return;
+        notify("Cannot read " + path.string(), true);
+        return std::nullopt;
     }
     try {
-        pendingProject_ = importProject(text, types_);
+        return importProject(text, types_);
     } catch (const std::exception& e) {
-        notify(std::string("Cannot open project: ") + e.what(), true);
-        return;
+        notify("Cannot open " + path.filename().string() + ": " + e.what(), true);
+        return std::nullopt;
     }
+}
+
+void Editor::openFrom(const std::string& path)
+{
+    std::optional<Project> project = readProject(path);
+    if (!project)
+        return;
+    pendingProject_ = std::move(project);
     pendingFile_ = path;
     leaveProject(ProjectCommand::Open);
 }

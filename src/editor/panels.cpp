@@ -108,6 +108,42 @@ bool showsOutput(const Node& node)
            || (!node.outputs().empty() && (node.body() == BodyKind::Preview || node.body() == BodyKind::Path));
 }
 
+// Một thẻ trong thư viện, kéo được vào canvas. index là dữ liệu của lần kéo.
+void libraryCard(const Theme& theme, const std::string& name, const std::string& description, ImU32 accent, NodeIcon icon,
+                 const char* payload, int index, float scale)
+{
+    const float height = 46.0f * scale;
+    const float pad = 8.0f * scale;
+    const float badge = height - pad * 2;
+    const float rounding = theme.rounding * scale;
+
+    const ImVec2 min = ImGui::GetCursorScreenPos();
+    const ImVec2 max(min.x + ImGui::GetContentRegionAvail().x, min.y + height);
+    ImGui::InvisibleButton(name.c_str(), ImVec2(max.x - min.x, height));
+    const bool hovered = ImGui::IsItemHovered() || ImGui::IsItemActive();
+    if (ImGui::BeginDragDropSource()) {
+        ImGui::SetDragDropPayload(payload, &index, sizeof index);
+        const float size = ImGui::GetTextLineHeight();
+        drawBadge(ImGui::GetWindowDrawList(), theme, ImGui::GetCursorScreenPos(), size, accent, icon);
+        ImGui::Dummy(ImVec2(size, size));
+        ImGui::SameLine();
+        ImGui::TextUnformatted(name.c_str());
+        ImGui::EndDragDropSource();
+    }
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(min, max, hovered ? theme.headerBg : theme.nodeBg, rounding);
+    draw->AddRect(min, max, hovered ? accent : theme.border, rounding, scale);
+    drawBadge(draw, theme, ImVec2(min.x + pad, min.y + pad), badge, accent, icon);
+    const float textX = min.x + pad * 2 + badge;
+    const float line = ImGui::GetFontSize();
+    const float textY = min.y + (height - line * 2 - 3.0f * scale) * 0.5f;
+    draw->PushClipRect(min, ImVec2(max.x - pad * 0.5f, max.y), true);
+    draw->AddText(ImVec2(textX, textY), theme.titleText, name.c_str());
+    draw->AddText(ImVec2(textX, textY + line + 3.0f * scale), theme.previewText, description.c_str());
+    draw->PopClipRect();
+}
+
 }  // namespace
 
 void Editor::drawLibrary()
@@ -117,6 +153,7 @@ void Editor::drawLibrary()
     ImGui::InputTextWithHint("##search", "Search nodes", &search_);
     ImGui::Spacing();
 
+    drawSavedGroups();
     bool any = false;
     for (const std::string& group : groups_) {
         std::vector<int> members;
@@ -148,36 +185,48 @@ void Editor::drawLibrary()
 void Editor::drawLibraryCard(int i)
 {
     const NodeType& type = types_[i];
-    const float height = 46.0f * scale_;
-    const float pad = 8.0f * scale_;
-    const float badge = height - pad * 2;
-    const float rounding = theme_.rounding * scale_;
+    libraryCard(theme_, type.name, type.description, theme_.accent(i), type.icon, "XB_NODE_TYPE", i, scale_);
+}
 
-    const ImVec2 min = ImGui::GetCursorScreenPos();
-    const ImVec2 max(min.x + ImGui::GetContentRegionAvail().x, min.y + height);
-    ImGui::InvisibleButton(type.name.c_str(), ImVec2(max.x - min.x, height));
-    const bool hovered = ImGui::IsItemHovered() || ImGui::IsItemActive();
-    if (ImGui::BeginDragDropSource()) {
-        ImGui::SetDragDropPayload("XB_NODE_TYPE", &i, sizeof i);
-        const float size = ImGui::GetTextLineHeight();
-        drawBadge(ImGui::GetWindowDrawList(), theme_, ImGui::GetCursorScreenPos(), size, theme_.accent(i), type.icon);
-        ImGui::Dummy(ImVec2(size, size));
-        ImGui::SameLine();
-        ImGui::TextUnformatted(type.name.c_str());
-        ImGui::EndDragDropSource();
+// Các nhóm người dùng đã lưu.
+void Editor::drawSavedGroups()
+{
+    std::vector<int> members;
+    for (int i = 0; i < static_cast<int>(savedGroups_.size()); ++i)
+        if (containsIgnoreCase(savedGroups_[static_cast<std::size_t>(i)].name, search_))
+            members.push_back(i);
+    if (members.empty())
+        return;
+    const std::string title = "My groups";
+    const bool open = !search_.empty() || !collapsedGroups_.contains(title);
+    if (groupHeader(theme_, title, members.size(), open, scale_)) {
+        if (open)
+            collapsedGroups_.insert(title);
+        else
+            collapsedGroups_.erase(title);
     }
-
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(min, max, hovered ? theme_.headerBg : theme_.nodeBg, rounding);
-    draw->AddRect(min, max, hovered ? theme_.accent(i) : theme_.border, rounding, scale_);
-    drawBadge(draw, theme_, ImVec2(min.x + pad, min.y + pad), badge, theme_.accent(i), type.icon);
-    const float textX = min.x + pad * 2 + badge;
-    const float line = ImGui::GetFontSize();
-    const float textY = min.y + (height - line * 2 - 3.0f * scale_) * 0.5f;
-    draw->PushClipRect(min, ImVec2(max.x - pad * 0.5f, max.y), true);
-    draw->AddText(ImVec2(textX, textY), theme_.titleText, type.name.c_str());
-    draw->AddText(ImVec2(textX, textY + line + 3.0f * scale_), theme_.previewText, type.description.c_str());
-    draw->PopClipRect();
+    if (!open)
+        return;
+    const auto shell = static_cast<int>(
+        std::find_if(types_.begin(), types_.end(), [](const NodeType& t) { return t.icon == NodeIcon::Group; })
+        - types_.begin());
+    ImGui::PushID("saved");
+    for (const int i : members) {
+        const SavedGroup& group = savedGroups_[static_cast<std::size_t>(i)];
+        libraryCard(theme_, toUtf8(toBytes(group.name)), "Saved group", theme_.accent(shell), NodeIcon::Group, "XB_GROUP",
+                    i, scale_);
+        if (ImGui::BeginPopupContextItem()) {
+            if (ImGui::MenuItem("Remove from library"))
+                question_ = Question{"Remove \"" + group.name + "\" from the library?", "Remove", [this, file = group.file] {
+                                         std::error_code ec;
+                                         if (!std::filesystem::remove(file, ec))
+                                             notify("Cannot remove " + file.string(), true);
+                                         savedGroups_ = listGroups(groupsFolder_);
+                                     }};
+            ImGui::EndPopup();
+        }
+    }
+    ImGui::PopID();
 }
 
 void Editor::drawPanelHeader(int type, const std::string& title)

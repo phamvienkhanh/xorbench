@@ -2,6 +2,7 @@
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
+#include <functional>
 #include <string>
 
 #include "editor/editor.h"
@@ -184,6 +185,7 @@ void Editor::drawFooter()
     drawProjectMenu(ImVec2(menuX, min.y));
     drawSettings();
     drawProjectPrompt();
+    drawQuestion();
 }
 
 // corner: góc dưới bên trái của menu.
@@ -331,4 +333,35 @@ void Editor::drawProjectPrompt()
         cancelPending();
     else if (answer == Save)
         savePending();
+}
+
+// Hỏi trước khi thay hoặc xóa một nhóm trong thư viện.
+void Editor::drawQuestion()
+{
+    if (!question_)
+        return;
+    constexpr const char* title = "Group library";  // phải khác tên panel "Library"
+    if (!ImGui::IsPopupOpen(title))
+        ImGui::OpenPopup(title);
+    std::function<void()> action;
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f * scale_, 14.0f * scale_));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f * scale_);
+    if (ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        ImGui::TextUnformatted(toUtf8(toBytes(question_->text)).c_str());
+        ImGui::Spacing();
+        const ImVec2 size(140.0f * scale_, 0);
+        const bool yes = ImGui::Button(question_->button, size);
+        ImGui::SameLine();
+        if (yes || ImGui::Button("Cancel", size) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+            if (yes)
+                action = question_->action;
+            question_.reset();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar(2);
+    if (action)
+        action();
 }

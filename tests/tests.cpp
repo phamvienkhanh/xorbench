@@ -19,6 +19,7 @@
 #include "nodes/nodes.h"
 #include "project/group.h"
 #include "project/history.h"
+#include "project/library.h"
 #include "project/project.h"
 #include "project/settings.h"
 #include "key_vectors.h"
@@ -2118,6 +2119,28 @@ void testGroupRandom()
     CHECK(grouped > 150);
 }
 
+void testLibrary()
+{
+    const fs::path folder = tempDir() / "groups";
+    CHECK(listGroups(folder).empty());  // chưa có thư mục
+    fs::create_directories(folder / "folder.json");
+    CHECK(groupFile(folder, "a/b\\c\n") == folder / "a-b-c-.json");
+    CHECK(groupFile(folder, "../x").parent_path() == folder && groupFile(folder, ".x").filename() == "-x.json");
+    std::string longName;
+    for (int i = 0; i < 100; ++i)
+        longName += "ệ";
+    const std::string cut = groupFile(folder, longName).stem().string();
+    CHECK(cut.size() <= 200 && cut.size() > 190 && toUtf8(toBytes(cut)) == cut);
+
+    writeFile(groupFile(folder, "Mã hóa"), "x");
+    writeFile(groupFile(folder, "B"), "x");
+    writeFile(folder / "note.txt", "x");
+    writeFile(folder / "B.json.xorbench-tmp", "x");
+    const std::vector<SavedGroup> groups = listGroups(folder);
+    CHECK(groups.size() == 2 && groups[0].name == "B" && groups[1].name == "Mã hóa");
+    CHECK(groups[1].file == groupFile(folder, "Mã hóa"));
+}
+
 // Bản sao của Write File không tự ghi file.
 void testCopyAutoWrite()
 {
@@ -2736,6 +2759,7 @@ int main()
     testGroupRandom();
     testGroupFiles();
     testCopyAutoWrite();
+    testLibrary();
     testPackAes();
     testHistory();
     testHistoryDelete();

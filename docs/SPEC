@@ -476,3 +476,14 @@ Chi tiết đã chốt:
 - trường có kích thước cố định phải đủ đúng số byte; số không vừa kiểu thì báo lỗi, không tự cắt.
 - đổi layout: dây và giá trị đã nhập đi theo tên trường, đổi tên tại chỗ thì giữ. Layout sai hoặc đang gõ dở thì giữ nguyên port và dây cũ.
 - unit test cho các lỗi, đổi layout khi đang nối dây, undo, lưu và nạp, và 200 layout ngẫu nhiên ghép rồi tách.
+
+## Bước 27: lưu nhóm vào thư viện
+- lưu một nhóm để dùng lại trong mọi project, kéo ra từ panel trái.
+
+Chi tiết đã chốt:
+- click phải vào nhóm, chọn Save to library. Tên trong thư viện là tên của nhóm; trùng tên thì hỏi trước khi thay.
+- nhóm đã lưu hiện ở mục My groups, trên cùng của panel trái, tìm được bằng ô tìm kiếm.
+- kéo ra là một bản sao độc lập: sửa bản sao không đổi thư viện, thay trong thư viện không đổi các bản đã kéo ra.
+- click phải vào thẻ để xóa khỏi thư viện, có hỏi lại.
+- mỗi nhóm là một file project trong `~/.config/xorbench/groups`, chép sang máy khác được. File hỏng thì báo lỗi khi kéo ra.
+- giá trị đã nhập trong nhóm được lưu cùng. Auto write luôn tắt.
