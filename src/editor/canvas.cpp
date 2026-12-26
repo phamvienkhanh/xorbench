@@ -57,6 +57,18 @@ std::string messageText(const Node& node)
     return node.waiting() ? "Waiting for input" : node.status();
 }
 
+// Bỏ bớt phần cuối cho vừa bề ngang.
+std::string ellipsizeEnd(const std::string& text, float fontSize, float width)
+{
+    ImFont* font = ImGui::GetFont();
+    if (font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, text.c_str()).x <= width)
+        return text;
+    const float dots = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, "...").x;
+    const char* cut = nullptr;
+    font->CalcTextSizeA(fontSize, width - dots, 0.0f, text.c_str(), nullptr, &cut);
+    return std::string(text.c_str(), cut) + "...";
+}
+
 // Output để xem trước: cái đầu tiên không nằm ở nhánh bị tắt.
 int previewOutput(const Node& node)
 {
@@ -312,27 +324,6 @@ Box panelButtonBox(ImVec2 canvasMin, ImVec2 size, bool leftSide, float scale)
     return {min, offset(min, 20.0f * scale, 44.0f * scale)};
 }
 
-Box settingsButtonBox(ImVec2 canvasMin, ImVec2 size, float scale)
-{
-    const ImVec2 min(canvasMin.x + size.x - 60.0f * scale, canvasMin.y + 14.0f * scale);
-    return {min, offset(min, 32.0f * scale, 32.0f * scale)};
-}
-
-void drawSettingsButton(ImDrawList* draw, const Theme& theme, const Box& box, float scale)
-{
-    const bool hovered = ImGui::IsWindowHovered() && box.contains(ImGui::GetMousePos());
-    draw->AddRectFilled(box.min, box.max, hovered ? theme.headerBg : theme.panelBg, theme.rounding * scale);
-    draw->AddRect(box.min, box.max, hovered ? theme.borderSelected : theme.border, theme.rounding * scale, scale);
-    const ImVec2 c((box.min.x + box.max.x) * 0.5f, (box.min.y + box.max.y) * 0.5f);
-    for (int i = 0; i < 8; ++i) {
-        const float angle = static_cast<float>(i) * 0.785398f;
-        const float x = std::cos(angle) * scale;
-        const float y = std::sin(angle) * scale;
-        draw->AddLine(offset(c, x * 6.0f, y * 6.0f), offset(c, x * 9.5f, y * 9.5f), theme.titleText, 3.0f * scale);
-    }
-    draw->AddCircle(c, 5.5f * scale, theme.titleText, 0, 2.5f * scale);
-}
-
 void drawPanelButton(ImDrawList* draw, const Theme& theme, const Box& box, bool leftSide, bool open,
                      float scale)
 {
@@ -496,8 +487,13 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, NodeId i
     drawBody(draw, theme, graph, id, node, layout, state, scale);
 
     // Port và tên port
+    const auto rows = [](const auto& ports) {
+        return std::count_if(ports.begin(), ports.end(), [](const auto& port) { return port.visible; });
+    };
     for (const bool isInput : {true, false}) {
         const auto count = static_cast<int>(isInput ? node.inputs().size() : node.outputs().size());
+        const auto otherRows = isInput ? rows(node.outputs()) : rows(node.inputs());
+        int row = 0;
         for (int p = 0; p < count; ++p) {
             if (!portVisible(node, isInput, p))
                 continue;
@@ -505,9 +501,12 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, NodeId i
                 return isInput ? l.to == id && l.toPort == p : l.from == id && l.fromPort == p;
             });
             const ImVec2 c = portPos(layout, isInput, p);
-            const std::string& name = isInput ? node.inputs()[p].name : node.outputs()[p].name;
-            const float width = font->CalcTextSizeA(textSize, FLT_MAX, 0.0f, name.c_str()).x;
             const float inset = theme.portRadius * scale + pad;
+            // Tên người dùng đặt chỉ được dùng nửa bề ngang khi phía bên kia cũng có port ở hàng này.
+            const float room = theme.nodeWidth * scale * (row++ < otherRows ? 0.5f : 1.0f) - inset - pad * 0.5f;
+            const std::string name = ellipsizeEnd(
+                isInput ? node.inputs()[p].shownName() : node.outputs()[p].shownName(), textSize, room);
+            const float width = font->CalcTextSizeA(textSize, FLT_MAX, 0.0f, name.c_str()).x;
             draw->AddText(font, textSize, offset(c, isInput ? inset : -inset - width, -textSize * 0.5f),
                           theme.labelText, name.c_str());
             drawPort(draw, theme, c, isInput ? node.inputs()[p].type : node.outputs()[p].type, connected, scale);
@@ -558,13 +557,11 @@ void Editor::drawCanvas()
 
     const Box panelButton = panelButtonBox(canvasMin, size, false, scale_);
     const Box libraryButton = panelButtonBox(canvasMin, size, true, scale_);
-    const Box settingsButton = settingsButtonBox(canvasMin, size, scale_);
     const Box zoomBar = zoomBarBox(theme_, canvasMin, size, scale_);
     const bool clicked = hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
     const bool overPanelButton = !selection_.empty() && panelButton.contains(mousePos);
     const bool overZoomBar = zoomBar.contains(mousePos);
     const bool overLibraryButton = libraryButton.contains(mousePos);
-    const bool overSettings = settingsButton.contains(mousePos);
     const bool panReady = hovered && !ImGui::GetIO().WantTextInput && ImGui::IsKeyDown(ImGuiKey_Space);
 
     if (panReady || wasPanning)
@@ -576,8 +573,6 @@ void Editor::drawCanvas()
             propertiesCollapsed_ = !propertiesCollapsed_;
         else if (overLibraryButton)
             toggleLibrary();
-        else if (overSettings)
-            ImGui::OpenPopup("settings");
         else if (overZoomBar) {
             const int part = zoomBarPart(zoomBar, mousePos);
             setZoom(part == 0 ? zoom_ / 1.2f : part == 2 ? zoom_ * 1.2f : 1.0f, ImVec2(size.x * 0.5f, size.y * 0.5f));
@@ -590,7 +585,7 @@ void Editor::drawCanvas()
     if (contextClick_) {
         contextClick_ = false;
         handleContextClick(origin);
-    } else if (hovered && !overPanelButton && !overLibraryButton && !overSettings && !overMinimap && !overZoomBar
+    } else if (hovered && !overPanelButton && !overLibraryButton && !overMinimap && !overZoomBar
                && ImGui::IsMouseClicked(ImGuiMouseButton_Right)
                && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
         ImGui::SetWindowFocus();
@@ -732,30 +727,13 @@ void Editor::drawCanvas()
     if (!selection_.empty())
         drawPanelButton(draw, theme_, panelButton, false, !propertiesCollapsed_, scale_);
     drawPanelButton(draw, theme_, libraryButton, true, !libraryCollapsed_, scale_);
-    drawSettingsButton(draw, theme_, settingsButton, scale_);
     drawZoomBar(draw, theme_, zoomBar, zoom_, scale_);
 
-    if (settings_.showFps) {
-        const float fps = ImGui::GetIO().Framerate;
-        char text[48];
-        std::snprintf(text, sizeof text, "%.0f FPS  %.1f ms", fps, fps > 0 ? 1000.0f / fps : 0.0f);
-        const ImVec2 extent = ImGui::CalcTextSize(text);
-        const float pad = 7.0f * scale_;
-        const ImVec2 min(canvasMin.x + 14.0f * scale_, canvasMin.y + size.y - 14.0f * scale_ - extent.y - pad * 2);
-        const ImVec2 max = offset(min, extent.x + pad * 2, extent.y + pad * 2);
-        draw->AddRectFilled(min, max, withAlpha(theme_.panelBg, 235), 6.0f * scale_);
-        draw->AddRect(min, max, theme_.border, 6.0f * scale_, scale_);
-        draw->AddText(offset(min, pad, pad), theme_.labelText, text);
-    }
     drawNotice(canvasMin, size);
 
     // Các menu ở sau cùng, vì có thể thêm, xóa hoặc thay toàn bộ node.
     drawContextMenu();
     drawAddMenu();
-    ImGui::SetNextWindowPos(ImVec2(settingsButton.max.x, settingsButton.max.y + 6.0f * scale_), ImGuiCond_Always,
-                            ImVec2(1, 0));
-    drawSettings();
-    drawImportConfirm();
 }
 
 // ends: hai đầu dây trên màn hình, theo node và port nhận.
@@ -956,94 +934,6 @@ void Editor::drawAddMenu()
                 addNode(first, addPos_);
                 ImGui::CloseCurrentPopup();
             }
-        }
-        ImGui::EndPopup();
-    }
-    ImGui::PopStyleVar();
-}
-
-void Editor::drawSettings()
-{
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f * scale_, 14.0f * scale_));
-    ImGui::SetNextWindowSize(ImVec2(260.0f * scale_, 0));
-    if (ImGui::BeginPopup("settings")) {
-        ImGui::TextDisabled("PROJECT");
-        const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
-        if (ImGui::Button("Import...", ImVec2(half, 0))) {
-            openProjectDialog(DialogPurpose::Import);
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Export...", ImVec2(half, 0))) {
-            openProjectDialog(DialogPurpose::Export);
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
-        ImGui::TextWrapped("Project files are not encrypted. Keys and data, typed or generated, are saved as is.");
-        ImGui::PopStyleColor();
-
-        ImGui::Spacing();
-        ImGui::TextDisabled("WIRE STYLE");
-        bool changed = false;
-        int wire = static_cast<int>(settings_.wire);
-        changed |= ImGui::RadioButton("Curved", &wire, static_cast<int>(WireStyle::Curved));
-        ImGui::SameLine(half + ImGui::GetStyle().WindowPadding.x);
-        changed |= ImGui::RadioButton("Straight", &wire, static_cast<int>(WireStyle::Straight));
-        changed |= ImGui::RadioButton("Angled", &wire, static_cast<int>(WireStyle::Angled));
-        ImGui::SameLine(half + ImGui::GetStyle().WindowPadding.x);
-        changed |= ImGui::RadioButton("Stepped", &wire, static_cast<int>(WireStyle::Stepped));
-        settings_.wire = static_cast<WireStyle>(wire);
-
-        ImGui::Spacing();
-        ImGui::TextDisabled("DATA FLOW ON WIRES");
-        int flow = static_cast<int>(settings_.flow);
-        changed |= ImGui::RadioButton("Off", &flow, static_cast<int>(FlowMode::Off));
-        changed |= ImGui::RadioButton("When data changes", &flow, static_cast<int>(FlowMode::OnChange));
-        changed |= ImGui::RadioButton("Always", &flow, static_cast<int>(FlowMode::Always));
-        settings_.flow = static_cast<FlowMode>(flow);
-
-        ImGui::Spacing();
-        ImGui::TextDisabled("DISPLAY");
-        changed |= toggleSwitch("Show FPS", &settings_.showFps);
-        if (changed && !saveSettings(settingsFile_, settings_))
-            notify("Cannot save settings to " + settingsFile_.string(), true);
-        ImGui::EndPopup();
-    }
-    ImGui::PopStyleVar();
-}
-
-void Editor::drawImportConfirm()
-{
-    if (!pendingImport_)
-        return;
-    if (!ImGui::IsPopupOpen("Import project?"))
-        ImGui::OpenPopup("Import project?");
-    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f * scale_, 14.0f * scale_));
-    if (ImGui::BeginPopupModal("Import project?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        const bool replaces = !placed_.empty();
-        if (replaces)
-            ImGui::TextUnformatted("Importing replaces everything on the canvas.\nUndo (Ctrl+Z) brings it back.");
-        if (otherWires(*pendingImport_)) {
-            constexpr const char* styles[] = {"Curved", "Straight", "Angled", "Stepped"};
-            constexpr const char* flows[] = {"off", "when data changes", "always"};
-            if (replaces)
-                ImGui::Spacing();
-            ImGui::TextUnformatted("This project was saved with other wire settings:");
-            ImGui::TextDisabled("%s wires, data flow %s", styles[static_cast<int>(pendingImport_->wires->style)],
-                                flows[static_cast<int>(pendingImport_->wires->flow)]);
-            ImGui::Checkbox("Use these settings", &importWires_);
-        }
-        ImGui::Spacing();
-        const ImVec2 size(140.0f * scale_, 0);
-        if (ImGui::Button(replaces ? "Replace" : "Import", size)) {
-            applyProject(std::move(*pendingImport_));
-            ImGui::CloseCurrentPopup();
-        }
-        ImGui::SameLine();
-        if (ImGui::Button("Cancel", size)) {
-            pendingImport_.reset();
-            ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
     }

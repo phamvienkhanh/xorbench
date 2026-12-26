@@ -3,9 +3,11 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <fstream>
 #include <map>
 #include <stdexcept>
 
+#include "core/parse.h"
 #include "nlohmann/json.hpp"
 
 namespace {
@@ -72,6 +74,14 @@ float loadCoordinate(const json& value)
     return static_cast<float>(number);
 }
 
+// Bản cũ lưu start và length của Slice như input text; giờ chúng là thuộc tính số. Trả về -1 nếu không phải.
+int numberInput(const Node& node, const std::string& name)
+{
+    const auto it = std::find_if(node.numbers().begin(), node.numbers().end(),
+                                 [&](const Number& number) { return number.label == name; });
+    return it == node.numbers().end() ? -1 : static_cast<int>(it - node.numbers().begin());
+}
+
 // Vị trí của phần tử có tên cho trước (port hoặc công tắc).
 template <class Items, class Name>
 int indexOf(const Items& items, const std::string& wanted, Name name)
@@ -98,6 +108,18 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
         json choices = json::object();
         for (const Choice& choice : node.choices())
             choices[choice.label] = choice.value();
+        json numbers = json::object();
+        for (const Number& number : node.numbers())
+            if (number.value)
+                numbers[number.label] = *number.value;
+        json inputLabels = json::object();
+        for (const InputPort& input : node.inputs())
+            if (!input.label.empty())
+                inputLabels[input.name] = input.label;
+        json labels = json::object();
+        for (const OutputPort& output : node.outputs())
+            if (!output.label.empty())
+                labels[output.name] = output.label;
         nodes.push_back({{"id", placed.id},
                          {"type", types[placed.type].name},
                          {"x", placed.x},
@@ -105,6 +127,9 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
                          {"inputs", inputs},
                          {"toggles", toggles},
                          {"choices", choices},
+                         {"numbers", numbers},
+                         {"inputLabels", inputLabels},
+                         {"labels", labels},
                          {"stored", toHex(node.stored())}});
     }
 
@@ -160,7 +185,7 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
 
         Node& node = *project.graph.find(id);
         // Lựa chọn quyết định kiểu của port nên phải nạp trước giá trị input.
-        // choices và stored không có trong file lưu bởi bản cũ.
+        // choices, numbers, inputLabels, labels và stored không có trong file lưu bởi bản cũ.
         const json choices = item.value("choices", json::object());
         for (const auto& [name, value] : choices.items()) {
             const int choice = indexOf(node.choices(), name, &Choice::label);
@@ -170,7 +195,20 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
                 fail("unknown " + name + " \"" + value.get<std::string>() + "\"");
             node.setChoice(choice, static_cast<int>(option - options.begin()));
         }
+        const json inputLabels = item.value("inputLabels", json::object());
+        for (const auto& [name, value] : inputLabels.items())
+            node.setInputLabel(indexOf(node.inputs(), name, &InputPort::name), value.get<std::string>());
+        const json labels = item.value("labels", json::object());
+        for (const auto& [name, value] : labels.items())
+            node.setOutputLabel(indexOf(node.outputs(), name, &OutputPort::name), value.get<std::string>());
+        const json numbers = item.value("numbers", json::object());
+        for (const auto& [name, value] : numbers.items())
+            node.setNumber(indexOf(node.numbers(), name, &Number::label), value.get<std::int64_t>());
         for (const auto& [name, value] : item.at("inputs").items()) {
+            if (const int number = numberInput(node, name); number >= 0) {
+                node.setNumber(number, parseNumber(loadValue(ValueType::Text, value)).value);
+                continue;
+            }
             const int input = indexOf(node.inputs(), name, &InputPort::name);
             node.setLocal(input, loadValue(node.inputs()[input].type, value));
         }
@@ -184,6 +222,8 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
     for (const json& item : root.at("links")) {
         const NodeId from = ids.at(item.at("from").get<int>());
         const NodeId to = ids.at(item.at("to").get<int>());
+        if (numberInput(*project.graph.find(to), item.at("input").get<std::string>()) >= 0)
+            continue;
         const int output =
             indexOf(project.graph.find(from)->outputs(), item.at("output").get<std::string>(), &OutputPort::name);
         const int input =
@@ -192,4 +232,32 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
             fail("invalid link");
     }
     return project;
+}
+
+bool replaceFile(const std::filesystem::path& path, const std::string& text)
+{
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    fs::path target = path;
+    if (fs::is_symlink(path, ec))
+        target = fs::weakly_canonical(path, ec);  // thay file thật, không thay symlink trỏ tới nó
+    if (target.empty())
+        return false;
+    fs::path temporary = target;
+    temporary += ".xorbench-tmp";
+
+    std::ofstream out(temporary, std::ios::binary);
+    out << text;
+    out.close();
+    bool done = !out.fail();
+    if (done) {
+        const fs::file_status old = fs::status(target, ec);
+        if (fs::is_regular_file(old))
+            fs::permissions(temporary, old.permissions(), ec);
+        fs::rename(temporary, target, ec);
+        done = !ec;
+    }
+    if (!done)
+        fs::remove(temporary, ec);
+    return done;
 }

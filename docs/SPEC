@@ -169,12 +169,12 @@ Việc cần làm:
 Chi tiết đã chốt:
 - XOR: panel có lưới hex chỉ đọc cho result, chia đều chiều cao với a và b. Read File cũng có lưới tương tự cho nội dung file.
 - icon vẽ bằng code: Read File là trang giấy với mũi tên đi ra, Write File là mũi tên đi vào, XOR là ⊕, Hex là lưới ô byte, Text là chữ T.
-- fps ở góc dưới bên trái canvas, kèm số ms mỗi khung hình, bật tắt được trong settings.
+- fps kèm số ms mỗi khung hình, bật tắt được trong settings (vị trí: xem bước 13).
 - khi panel trái đóng vẫn thêm được node: click phải vào nền canvas để mở menu thêm node.
 - hiệu ứng trên dây có ba chế độ: tắt, khi dữ liệu đổi (mặc định), luôn chạy. Dây từ node đang lỗi thì mờ đi và không chạy.
-- settings mở bằng nút bánh răng ở góc trên canvas. Lựa chọn hiệu ứng và fps lưu ở `~/.config/xorbench/`, tách khỏi file project.
+- settings mở bằng nút bánh răng (vị trí: xem bước 13). Lựa chọn hiệu ứng và fps lưu ở `~/.config/xorbench/`, tách khỏi file project.
 - project lưu dạng JSON có số phiên bản: node, vị trí, giá trị, công tắc, dây. Dùng nlohmann/json (submodule trong `3rd/`). File không mã hóa.
-- import thay project hiện tại, hỏi xác nhận nếu canvas đang có node. File hỏng thì báo lỗi và giữ nguyên project cũ.
+- mở project thay project hiện tại (xem bước 13). File hỏng thì báo lỗi và giữ nguyên project cũ.
 - import luôn tắt Auto write.
 - zoom canvas từ 25% đến 300%: lăn chuột (zoom quanh con trỏ) hoặc thanh `- 100% +` phía trên minimap. Mức zoom được lưu trong project.
 - undo/redo để bước sau.
@@ -263,7 +263,7 @@ Tiêu chí hoàn thành:
 
 ## Bước 9: undo/redo
 - `Ctrl+Z` để undo, `Ctrl+Shift+Z` hoặc `Ctrl+Y` để redo. Có thêm hai mục này trong menu chuột phải trên nền canvas.
-- áp dụng cho: thêm, xóa, nhân bản, di chuyển node, nối và ngắt dây, giá trị, lựa chọn, công tắc, khóa và byte đã tạo, import. Không áp dụng cho node đang chọn, pan, zoom và settings.
+- áp dụng cho: thêm, xóa, nhân bản, di chuyển node, nối và ngắt dây, giá trị, lựa chọn, công tắc, khóa và byte đã tạo. Không áp dụng cho node đang chọn, pan, zoom, settings, tạo mới và mở project.
 - một lần kéo hoặc một lần nhập text là một bước. Trong lưới hex, mỗi byte là một bước.
 - đang nhập trong ô text thì `Ctrl+Z` chỉ hoàn tác chữ trong ô đó.
 - giữ tối đa 100 bước, không lưu vào file project.
@@ -295,15 +295,76 @@ Chi tiết đã chốt:
 - chọn nhiều node thì dây của mọi node đang chọn đều sáng. Không chọn node nào thì mọi dây như bình thường.
 - dây của nhánh không hoạt động vẫn mờ, chỉ sáng hơn một chút khi thuộc node đang chọn.
 - Concat (nhóm Tools): nối 2 đến 8 input theo thứ tự port, chọn số input bằng dropdown. `separator` để trống thì nối liền. Input rỗng vẫn được tính, nên separator quanh nó vẫn có.
-- Slice (nhóm Tools): lấy một đoạn của `data`. `start` trống là từ đầu, số âm thì đếm từ cuối. `length` trống là lấy tới hết. Vượt quá dữ liệu thì báo lỗi, không tự cắt ngắn.
+- Slice (nhóm Tools, sửa lại ở Bước 15): lấy một đoạn của `data`. `start` trống là từ đầu, số âm thì đếm từ cuối. `length` trống là lấy tới hết. Vượt quá dữ liệu thì báo lỗi, không tự cắt ngắn.
 - Concat và Slice chọn Bytes hoặc Text bằng dropdown. Ở Text, Slice đếm theo ký tự UTF-8.
 - unit test cho Concat, Slice, và ghép rồi tách IV, ciphertext, tag để giải mã AES-GCM.
 
 ## Bước 12: lưu settings vào file project
 - file project khi export lưu thêm kiểu dây và hiệu ứng dữ liệu trên dây. Không lưu lựa chọn hiện fps, vì đó là ý thích riêng của từng máy.
 - khi import, nếu hai lựa chọn này khác settings hiện tại thì hỏi có dùng không, mặc định là không. Giống nhau thì không hỏi.
-- chọn dùng thì settings của app đổi theo và được lưu lại. Undo sau khi import không trả lại settings cũ.
+- chọn dùng thì settings của app đổi theo và được lưu lại.
 - file project cũ chưa có phần này vẫn import được.
 - unit test cho lưu và đọc lại, file cũ, và giá trị lạ.
 
+## Bước 13: footbar, lưu project, cửa sổ settings
+- thêm footbar, đưa fps vào footbar.
+- thêm thông tin tên project vào footbar. Cho phép save project hiện tại bằng `Ctrl+S`. Có dấu hiệu nhận biết project đang chỉnh sửa và chưa save.
+- đưa button settings vào footbar, ngoài cùng bên trái. Menu settings làm lớn hơn, hiện ở giữa màn hình.
 
+Chi tiết đã chốt:
+- footbar từ trái sang: nút settings, tên project (kèm chấm tròn khi chưa lưu), rồi bên phải là số node, số node đang chọn, fps.
+- project mới tên là "Untitled", `Ctrl+S` hỏi chỗ lưu. Từ lần sau ghi đè vào file đó. Dùng được cả khi đang gõ trong ô text.
+- New, Open, Save, Save As thay cho Import và Export, mở bằng cách click tên project. Phím tắt: `Ctrl+N`, `Ctrl+O`, `Ctrl+S`, `Ctrl+Shift+S`. Định dạng file không đổi.
+- dấu chưa lưu so với lần lưu gần nhất, nên undo về đúng trạng thái đó thì dấu mất. Pan, zoom, chọn node và đổi settings không tính là chỉnh sửa.
+- New, Open hoặc đóng app khi chưa lưu thì hỏi Save / Don't save / Cancel. Lưu không được hoặc hủy thì ở lại project hiện tại.
+- New và Open xóa lịch sử undo, để `Ctrl+S` không ghi nhầm nội dung project cũ vào file mới.
+- ghi ra file tạm rồi mới thay file cũ.
+- settings chia mục bên trái: Theme, Wires, Display. `Esc` hoặc click ra ngoài để đóng.
+- tiêu đề cửa sổ hiện tên project và dấu chưa lưu.
+- app dùng để nghiên cứu, tạm thời không cần bảo mật khóa trong file project.
+
+Tiêu chí hoàn thành:
+- build không warning.
+- unit test cho ghi file an toàn và dấu chưa lưu.
+
+## Bước 14: giao diện settings và themes
+- cửa sổ settings bo góc.
+- các mục bên trái: text canh giữa theo chiều dọc, có padding để text không sát cạnh khi highlight.
+- thêm setting themes.
+- thêm một số themes.
+
+Chi tiết đã chốt:
+- các theme: Dark (mặc định), Midnight, Nord, Dracula, Gruvbox, Light. Mỗi theme có ô xem trước vẽ bằng màu của chính nó.
+- chọn theme thì đổi ngay và được lưu cùng settings của app, không lưu trong file project.
+- hộp thoại hỏi lưu project bo góc giống cửa sổ settings.
+
+Tiêu chí hoàn thành:
+- build không warning.
+- unit test cho lưu và đọc lại theme, file settings cũ, và giá trị lạ.
+- chữ trên mọi theme đủ tương phản với nền.
+
+## Bước 15: sửa node Slice
+- input chỉ nhận `data`.
+- cho phép thêm output, mỗi output có thể set `start` và `length`.
+- `start` và `length` phải là kiểu number.
+
+Chi tiết đã chốt:
+- chọn 1 đến 8 output bằng dropdown, giống số input của Concat. Giảm số output thì dây ở port bị ẩn tự ngắt.
+- `start` và `length` là thuộc tính số nguyên trong panel, nằm ngay trên kết quả của từng output, không còn là port.
+- `start` trống là từ đầu, số âm thì đếm từ cuối. `length` trống là lấy tới hết.
+- phía dưới node không ghi vị trí cắt và độ dài của các output, chỉ hiện khi có lỗi hoặc chưa có dữ liệu.
+- một output vượt quá dữ liệu thì node báo lỗi, ghi rõ output nào, và không output nào có dữ liệu.
+- file project cũ vẫn mở được: `start` và `length` đã gõ được giữ lại, dây nối vào hai port đó thì bỏ.
+- unit test cho nhiều output, undo, lưu và đọc lại, và file cũ.
+
+## Bước 16: đặt tên port của Concat và Slice
+- cho phép đổi tên các output của Concat và Slice trong panel.
+- input của Concat cũng cho phép đổi tên.
+- khung nhập tên không cần để loại dữ liệu bytes.
+- các ô nhập `start` và `length` trong panel của Slice phải thẳng hàng.
+
+Chi tiết đã chốt:
+- sửa ngay ở dòng tên port trong panel. Để trống thì trở về tên mặc định (`a`, `separator`, `result`, `result 2`, ...).
+- cạnh ô tên chỉ ghi "connected" khi port đang nối dây.
+- tên mới hiện trên node và trong thông báo lỗi. Trên node, tên quá dài thì cắt bớt phần cuối.
+- đổi tên không làm ngắt dây và không tính lại dữ liệu. Tên được lưu vào file project, giữ khi nhân bản, và undo được.

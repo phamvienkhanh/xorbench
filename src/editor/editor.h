@@ -24,14 +24,19 @@ class open_file;
 class save_file;
 }  // namespace pfd
 
-// Toàn bộ giao diện: panel thư viện (trái), canvas (giữa), panel thuộc tính (phải).
+// Toàn bộ giao diện: panel thư viện (trái), canvas (giữa), panel thuộc tính (phải), footbar (dưới).
 class Editor {
 public:
-    Editor(const Theme& theme, const std::vector<NodeType>& types, std::filesystem::path settingsFile);
+    Editor(const std::vector<NodeType>& types, std::filesystem::path settingsFile);
     ~Editor();
 
     // Gọi một lần mỗi frame, giữa ImGui::NewFrame() và ImGui::Render().
     void frame(float scale);
+
+    // Người dùng muốn đóng cửa sổ. closed() thành true khi không còn gì để hỏi.
+    void requestClose() { command_ = ProjectCommand::Quit; }
+    bool closed() const { return closed_; }
+    std::string windowTitle() const;
 
 private:
     // Editor giữ vị trí; thứ tự trong vector là thứ tự vẽ (cuối = trên cùng).
@@ -70,8 +75,16 @@ private:
 
     enum class DialogPurpose {
         NodePath,
-        Import,
-        Export,
+        OpenProject,
+        SaveProject,
+    };
+
+    enum class ProjectCommand {
+        New,
+        Open,
+        Save,
+        SaveAs,
+        Quit,
     };
 
     void drawLibrary();
@@ -80,6 +93,7 @@ private:
     void drawPanelHeader(int type, const std::string& title);
     void drawInput(NodeId id, Node& node, int input, float height);
     void drawChoices(Node& node);
+    void drawNumbers(Node& node, int output);
     void drawLibraryCard(int type);
     void drawNodeFooter(NodeId id, Node& node);
     void drawHexGrid(NodeId id, int input, const Bytes& data, bool editable, float height);
@@ -89,8 +103,11 @@ private:
     void drawContextMenu();
     void drawAddMenu();
     bool addMenuItem(int type, const char* shortcut);
+    void drawFooter();
+    void drawProjectMenu(ImVec2 corner);
     void drawSettings();
-    void drawImportConfirm();
+    void applyTheme();
+    void drawProjectPrompt();
     void drawNotice(ImVec2 canvasMin, ImVec2 size);
     void drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends);
     void toggleLibrary();
@@ -118,15 +135,23 @@ private:
     void openDialog(NodeId id, int input);
     void pollDialog();
     void setPath(const std::string& path);
-    void openProjectDialog(DialogPurpose purpose);
+    bool openProjectDialog(DialogPurpose purpose);
     void finishDialog(const std::string& path);
-    void importFrom(const std::string& path);
-    void exportTo(const std::string& path);
+    std::string projectName() const;
+    bool isModified() const { return !history_.isSaved(graph_, projectNodes()); }
+    void runCommand(ProjectCommand command);
+    void openFrom(const std::string& path);
+    bool saveTo(const std::filesystem::path& path);
+    void leaveProject(ProjectCommand command);
+    bool needsPrompt() const;
+    void savePending();
+    void finishPending();
+    void cancelPending();
     bool otherWires(const Project& project) const;
     void applyProject(Project project);
     void notify(std::string text, bool failed);
 
-    Theme theme_;
+    Theme theme_{};
     const std::vector<NodeType>& types_;
     float scale_ = 1.0f;
 
@@ -165,8 +190,16 @@ private:
     Settings settings_;
     std::map<std::pair<NodeId, int>, Flow> flows_;  // theo node và port nhận
 
-    std::optional<Project> pendingImport_;  // chờ người dùng xác nhận
-    bool importWires_ = false;              // dùng cả cách hiện dây lưu trong project đó
+    std::filesystem::path projectFile_;  // rỗng = chưa lưu lần nào
+    bool modified_ = false;              // tính một lần mỗi frame, để hiển thị
+    std::optional<ProjectCommand> command_;  // chạy ở cuối frame, khi ô đang nhập đã kịp ghi giá trị
+    std::optional<ProjectCommand> pending_;  // New, Open hoặc Quit, chờ người dùng trả lời
+    bool savingPending_ = false;             // đang chọn chỗ lưu trước khi làm tiếp pending_
+    std::optional<Project> pendingProject_;  // project sắp mở
+    std::filesystem::path pendingFile_;
+    bool importWires_ = false;  // dùng cả cách hiện dây lưu trong project đó
+    bool closed_ = false;
+    int settingsPage_ = 0;
     std::string notice_;
     bool noticeFailed_ = false;
     double noticeUntil_ = 0;

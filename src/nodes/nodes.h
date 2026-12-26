@@ -286,7 +286,7 @@ private:
     void choiceChanged() override;
 };
 
-// Lấy một đoạn của data. Vượt quá dữ liệu là lỗi, không tự cắt ngắn.
+// Lấy 1 đến 8 đoạn của data, mỗi output một đoạn. Vượt quá dữ liệu là lỗi, không tự cắt ngắn.
 class SliceNode : public Node {
 public:
     SliceNode();

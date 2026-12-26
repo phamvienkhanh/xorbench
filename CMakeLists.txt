@@ -76,6 +76,7 @@ add_executable(xorbench
     src/app/main.cpp
     src/editor/editor.cpp
     src/editor/canvas.cpp
+    src/editor/footer.cpp
     src/editor/panels.cpp
     src/editor/widgets.cpp
 )

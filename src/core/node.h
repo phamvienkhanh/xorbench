@@ -1,8 +1,10 @@
 #pragma once
 
 #include <chrono>
+#include <cstdint>
 #include <functional>
 #include <future>
+#include <optional>
 #include <stop_token>
 #include <string>
 #include <utility>
@@ -29,11 +31,15 @@ enum class BodyKind {
 };
 
 struct InputPort {
-    std::string name;
+    std::string name;  // cố định, dùng để lưu giá trị và dây trong file project
     ValueType type;
     InputKind kind;
     Bytes local{};  // giá trị dùng khi port chưa nối
     bool visible = true;  // port không dùng với lựa chọn hiện tại thì ẩn
+    bool renamable = false;
+    std::string label{};  // tên người dùng đặt; rỗng thì hiện name
+
+    const std::string& shownName() const { return label.empty() ? name : label; }
 };
 
 // Node phía sau có dùng được output này không.
@@ -44,9 +50,13 @@ enum class OutputState {
 };
 
 struct OutputPort {
-    std::string name;
+    std::string name;  // cố định, dùng để lưu dây trong file project
     ValueType type;
     bool visible = true;
+    bool renamable = false;
+    std::string label{};  // tên người dùng đặt; rỗng thì hiện name
+
+    const std::string& shownName() const { return label.empty() ? name : label; }
 };
 
 struct Toggle {
@@ -64,6 +74,14 @@ struct Choice {
     bool visible = true;
 
     const std::string& value() const { return options[selected]; }
+};
+
+// Thuộc tính kiểu số nguyên của một output, chỉ sửa trong panel. Output ẩn thì số cũng ẩn.
+struct Number {
+    std::string label;
+    int output;
+    std::string hint;  // nghĩa của việc để trống
+    std::optional<std::int64_t> value{};
 };
 
 // Lớp cha của mọi node: giữ port, giá trị, lỗi. Lớp con chỉ viết logic.
@@ -87,6 +105,7 @@ public:
     const std::vector<OutputPort>& outputs() const { return outputs_; }
     const std::vector<Toggle>& toggles() const { return toggles_; }
     const std::vector<Choice>& choices() const { return choices_; }
+    const std::vector<Number>& numbers() const { return numbers_; }
 
     // Giá trị do nút hành động tạo ra (ví dụ byte ngẫu nhiên), được lưu cùng project.
     const Bytes& stored() const { return stored_; }
@@ -122,6 +141,20 @@ public:
         dirty_ = true;
     }
 
+    void setInputLabel(int i, std::string label) { inputs_[i].label = std::move(label); }
+    void setOutputLabel(int i, std::string label)
+    {
+        outputs_[i].label = std::move(label);
+        // Tên có trong thông báo lỗi. Không lỗi thì không cần tính lại, để node phía sau (ví dụ RSA) giữ kết quả.
+        dirty_ = dirty_ || !error_.empty();
+    }
+
+    void setNumber(int i, std::optional<std::int64_t> value)
+    {
+        numbers_[i].value = value;
+        dirty_ = true;
+    }
+
     void setStored(Bytes value)
     {
         stored_ = std::move(value);
@@ -141,9 +174,9 @@ public:
 
 protected:
     Node(std::string title, BodyKind body, std::vector<InputPort> inputs, std::vector<OutputPort> outputs,
-         std::vector<Toggle> toggles = {}, std::vector<Choice> choices = {})
+         std::vector<Toggle> toggles = {}, std::vector<Choice> choices = {}, std::vector<Number> numbers = {})
         : title_(std::move(title)), body_(body), inputs_(std::move(inputs)), outputs_(std::move(outputs)),
-          toggles_(std::move(toggles)), choices_(std::move(choices)), inputValues_(inputs_.size()), outputValues_(outputs_.size()),
+          toggles_(std::move(toggles)), choices_(std::move(choices)), numbers_(std::move(numbers)), inputValues_(inputs_.size()), outputValues_(outputs_.size()),
           outputStates_(outputs_.size())
     {
     }
@@ -207,6 +240,7 @@ private:
     std::vector<OutputPort> outputs_;
     std::vector<Toggle> toggles_;
     std::vector<Choice> choices_;
+    std::vector<Number> numbers_;
     Bytes stored_;
 
     std::vector<Bytes> inputValues_;

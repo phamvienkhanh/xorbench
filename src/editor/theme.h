@@ -1,11 +1,14 @@
 #pragma once
 
 #include <array>
+#include <iterator>
 
 #include "core/value.h"
 #include "imgui.h"
+#include "project/settings.h"
 
-// Toàn bộ màu và kích thước của giao diện. Thêm theme mới = thêm một hàm trả về Theme.
+// Toàn bộ màu và kích thước của giao diện. Thêm theme mới = thêm một hàm trả về Theme,
+// một dòng trong `themes` và một giá trị cuối ThemeId.
 struct Theme {
     ImU32 panelBg;
     ImU32 canvasBg;
@@ -58,6 +61,7 @@ struct Theme {
     float glowRadius;  // port nhận được dây bắt đầu phát sáng
     float minimapWidth;
     float minimapHeight;
+    float footerHeight;
 
     ImU32 portColor(ValueType type) const
     {
@@ -145,16 +149,153 @@ inline Theme darkTheme()
         .glowRadius = 80.0f,
         .minimapWidth = 180.0f,
         .minimapHeight = 120.0f,
+        .footerHeight = 28.0f,
     };
 }
+
+inline Theme midnightTheme()
+{
+    Theme t = darkTheme();
+    t.panelBg = IM_COL32(17, 20, 32, 255);
+    t.canvasBg = IM_COL32(11, 13, 22, 255);
+    t.nodeBg = IM_COL32(24, 28, 44, 255);
+    t.headerBg = IM_COL32(34, 40, 62, 255);
+    t.border = IM_COL32(58, 67, 98, 255);
+    t.borderSelected = IM_COL32(90, 200, 250, 255);
+    t.glowSelected = IM_COL32(90, 200, 250, 60);
+    t.titleText = IM_COL32(230, 235, 248, 255);
+    t.labelText = IM_COL32(160, 170, 198, 255);
+    t.previewBg = IM_COL32(15, 18, 29, 255);
+    t.previewText = IM_COL32(128, 139, 170, 255);
+    return t;
+}
+
+inline Theme nordTheme()
+{
+    Theme t = darkTheme();
+    t.panelBg = IM_COL32(46, 52, 64, 255);
+    t.canvasBg = IM_COL32(39, 44, 54, 255);
+    t.nodeBg = IM_COL32(59, 66, 82, 255);
+    t.headerBg = IM_COL32(67, 76, 94, 255);
+    t.border = IM_COL32(90, 101, 124, 255);
+    t.borderSelected = IM_COL32(136, 192, 208, 255);
+    t.glowSelected = IM_COL32(136, 192, 208, 60);
+    t.titleText = IM_COL32(236, 239, 244, 255);
+    t.labelText = IM_COL32(200, 207, 220, 255);
+    t.previewBg = IM_COL32(46, 52, 64, 255);
+    t.previewText = IM_COL32(170, 180, 200, 255);
+    t.error = IM_COL32(224, 120, 130, 255);
+    t.errorBg = IM_COL32(224, 120, 130, 36);
+    t.errorText = IM_COL32(245, 175, 180, 255);
+    t.portBytes = IM_COL32(143, 188, 187, 255);
+    t.portText = IM_COL32(235, 203, 139, 255);
+    t.portBool = IM_COL32(200, 160, 195, 255);
+    t.valueTrue = IM_COL32(163, 190, 140, 255);
+    t.valueFalse = IM_COL32(230, 135, 145, 255);
+    return t;
+}
+
+inline Theme draculaTheme()
+{
+    Theme t = darkTheme();
+    t.panelBg = IM_COL32(40, 42, 54, 255);
+    t.canvasBg = IM_COL32(30, 31, 41, 255);
+    t.nodeBg = IM_COL32(52, 55, 70, 255);
+    t.headerBg = IM_COL32(68, 71, 90, 255);
+    t.border = IM_COL32(88, 94, 126, 255);
+    t.borderSelected = IM_COL32(189, 147, 249, 255);
+    t.glowSelected = IM_COL32(189, 147, 249, 60);
+    t.titleText = IM_COL32(248, 248, 242, 255);
+    t.labelText = IM_COL32(200, 202, 216, 255);
+    t.previewBg = IM_COL32(36, 38, 49, 255);
+    t.previewText = IM_COL32(154, 162, 194, 255);
+    t.error = IM_COL32(255, 95, 95, 255);
+    t.errorBg = IM_COL32(255, 95, 95, 36);
+    t.errorText = IM_COL32(255, 165, 165, 255);
+    t.portBytes = IM_COL32(139, 233, 253, 255);
+    t.portText = IM_COL32(255, 184, 108, 255);
+    t.portBool = IM_COL32(255, 121, 198, 255);
+    t.valueTrue = IM_COL32(80, 250, 123, 255);
+    t.valueFalse = IM_COL32(255, 120, 120, 255);
+    return t;
+}
+
+inline Theme gruvboxTheme()
+{
+    Theme t = darkTheme();
+    t.panelBg = IM_COL32(40, 40, 40, 255);
+    t.canvasBg = IM_COL32(29, 32, 33, 255);
+    t.nodeBg = IM_COL32(60, 56, 54, 255);
+    t.headerBg = IM_COL32(80, 73, 69, 255);
+    t.border = IM_COL32(102, 92, 84, 255);
+    t.borderSelected = IM_COL32(250, 189, 47, 255);
+    t.glowSelected = IM_COL32(250, 189, 47, 60);
+    t.titleText = IM_COL32(235, 219, 178, 255);
+    t.labelText = IM_COL32(213, 196, 161, 255);
+    t.previewBg = IM_COL32(40, 40, 40, 255);
+    t.previewText = IM_COL32(180, 165, 144, 255);
+    t.error = IM_COL32(251, 90, 70, 255);
+    t.errorBg = IM_COL32(251, 90, 70, 36);
+    t.errorText = IM_COL32(255, 165, 145, 255);
+    t.portBytes = IM_COL32(142, 192, 124, 255);
+    t.portText = IM_COL32(254, 140, 50, 255);
+    t.portBool = IM_COL32(211, 134, 155, 255);
+    t.valueTrue = IM_COL32(184, 187, 38, 255);
+    t.valueFalse = IM_COL32(251, 115, 95, 255);
+    return t;
+}
+
+inline Theme lightTheme()
+{
+    Theme t = darkTheme();
+    t.panelBg = IM_COL32(244, 245, 248, 255);
+    t.canvasBg = IM_COL32(232, 234, 239, 255);
+    t.gridLine = IM_COL32(0, 0, 0, 16);
+    t.nodeBg = IM_COL32(255, 255, 255, 255);
+    t.headerBg = IM_COL32(224, 228, 237, 255);
+    t.border = IM_COL32(186, 192, 205, 255);
+    t.borderSelected = IM_COL32(45, 110, 230, 255);
+    t.glowSelected = IM_COL32(45, 110, 230, 60);
+    t.shadow = IM_COL32(0, 0, 0, 12);
+    t.titleText = IM_COL32(30, 33, 41, 255);
+    t.labelText = IM_COL32(78, 85, 100, 255);
+    t.previewBg = IM_COL32(238, 240, 245, 255);
+    t.previewText = IM_COL32(94, 101, 116, 255);
+    t.error = IM_COL32(215, 50, 50, 255);
+    t.errorBg = IM_COL32(215, 50, 50, 28);
+    t.errorText = IM_COL32(165, 30, 30, 255);
+    t.portBytes = IM_COL32(10, 140, 122, 255);
+    t.portText = IM_COL32(180, 110, 0, 255);
+    t.portBool = IM_COL32(138, 70, 215, 255);
+    t.valueTrue = IM_COL32(20, 125, 55, 255);
+    t.valueFalse = IM_COL32(200, 45, 45, 255);
+    // Màu node vốn chọn cho nền tối, nên làm đậm lại để nổi trên nền sáng.
+    for (ImU32& color : t.accents) {
+        ImVec4 c = ImGui::ColorConvertU32ToFloat4(color);
+        c.x *= 0.6f;
+        c.y *= 0.6f;
+        c.z *= 0.6f;
+        color = ImGui::ColorConvertFloat4ToU32(c);
+    }
+    return t;
+}
+
+// Theo thứ tự của ThemeId.
+struct ThemeEntry {
+    const char* name;
+    Theme (*make)();
+};
+inline constexpr ThemeEntry themes[] = {{"Dark", darkTheme},       {"Midnight", midnightTheme}, {"Nord", nordTheme},
+                                        {"Dracula", draculaTheme}, {"Gruvbox", gruvboxTheme},   {"Light", lightTheme}};
+static_assert(std::size(themes) == static_cast<std::size_t>(ThemeId::Light) + 1);
 
 inline ImU32 withAlpha(ImU32 color, int alpha)
 {
     return (color & ~IM_COL32_A_MASK) | (static_cast<ImU32>(alpha) << IM_COL32_A_SHIFT);
 }
 
-// Áp theme cho các widget của ImGui. Gọi một lần, trước ScaleAllSizes().
-inline void applyStyle(const Theme& theme)
+// Kích thước của các widget ImGui. Gọi một lần, trước ScaleAllSizes().
+inline void applyStyle()
 {
     ImGuiStyle& style = ImGui::GetStyle();
     style.WindowPadding = ImVec2(14, 14);
@@ -166,7 +307,12 @@ inline void applyStyle(const Theme& theme)
     style.ScrollbarRounding = 5.0f;
     style.ScrollbarSize = 10.0f;
     style.FrameBorderSize = 1.0f;
+}
 
+// Màu của các widget ImGui. Gọi lại mỗi khi đổi theme.
+inline void applyColors(const Theme& theme)
+{
+    ImGuiStyle& style = ImGui::GetStyle();
     const auto set = [&](ImGuiCol slot, ImU32 color) { style.Colors[slot] = ImGui::ColorConvertU32ToFloat4(color); };
     set(ImGuiCol_Text, theme.titleText);
     set(ImGuiCol_TextDisabled, theme.previewText);
@@ -182,8 +328,14 @@ inline void applyStyle(const Theme& theme)
     set(ImGuiCol_Header, theme.headerBg);
     set(ImGuiCol_HeaderHovered, theme.headerBg);
     set(ImGuiCol_HeaderActive, theme.border);
+    set(ImGuiCol_TitleBg, theme.headerBg);
     set(ImGuiCol_TitleBgActive, theme.headerBg);
+    set(ImGuiCol_Separator, theme.border);
+    set(ImGuiCol_InputTextCursor, theme.titleText);
+    set(ImGuiCol_NavCursor, theme.borderSelected);
+    set(ImGuiCol_ModalWindowDimBg, IM_COL32(0, 0, 0, 110));
     set(ImGuiCol_CheckMark, theme.borderSelected);
+    set(ImGuiCol_CheckboxSelectedBg, theme.previewBg);
     set(ImGuiCol_TextSelectedBg, withAlpha(theme.borderSelected, 90));
     set(ImGuiCol_DragDropTarget, theme.borderSelected);
     set(ImGuiCol_ScrollbarBg, withAlpha(theme.panelBg, 0));

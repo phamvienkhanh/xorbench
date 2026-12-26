@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <utility>
 
 #include "core/evaluator.h"
 #include "portable-file-dialogs.h"
@@ -23,9 +24,10 @@ std::string suggestedSavePath(const std::string& current, const char* name)
 
 }  // namespace
 
-Editor::Editor(const Theme& theme, const std::vector<NodeType>& types, std::filesystem::path settingsFile)
-    : theme_(theme), types_(types), settingsFile_(std::move(settingsFile)), settings_(loadSettings(settingsFile_))
+Editor::Editor(const std::vector<NodeType>& types, std::filesystem::path settingsFile)
+    : types_(types), settingsFile_(std::move(settingsFile)), settings_(loadSettings(settingsFile_))
 {
+    applyTheme();
     for (const NodeType& type : types_)
         if (std::find(groups_.begin(), groups_.end(), type.group) == groups_.end())
             groups_.push_back(type.group);
@@ -38,6 +40,12 @@ Editor::~Editor()
         openFile_->kill();
     if (saveFile_)
         saveFile_->kill();
+}
+
+void Editor::applyTheme()
+{
+    theme_ = themes[static_cast<std::size_t>(settings_.theme)].make();
+    applyColors(theme_);
 }
 
 void Editor::frame(float scale)
@@ -54,7 +62,8 @@ void Editor::frame(float scale)
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     const ImVec2 pos = viewport->WorkPos;
-    const ImVec2 size = viewport->WorkSize;
+    const float footer = theme_.footerHeight * scale;
+    const ImVec2 size(viewport->WorkSize.x, std::max(viewport->WorkSize.y - footer, 1.0f));
     const float left = libraryCollapsed_ ? 0.0f : theme_.libraryWidth * scale;
     const float fullRight = theme_.propertiesWidth * scale;
     constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove
@@ -89,6 +98,19 @@ void Editor::frame(float scale)
     ImGui::PopStyleVar(2);
     drawCanvas();
     ImGui::End();
+
+    ImGui::SetNextWindowPos(ImVec2(pos.x, pos.y + size.y));
+    ImGui::SetNextWindowSize(ImVec2(size.x, footer));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1, 1));
+    ImGui::Begin("Footer", nullptr, flags | ImGuiWindowFlags_NoFocusOnAppearing);
+    ImGui::PopStyleVar(3);
+    drawFooter();
+    ImGui::End();
+
+    if (command_)
+        runCommand(*std::exchange(command_, std::nullopt));
 }
 
 // Panel thuộc tính chỉ hiện khi có node được chọn và người dùng không đóng nó.
@@ -170,12 +192,18 @@ void Editor::duplicateSelected()
         addNode(p.type, ImVec2(p.pos.x + 24.0f, p.pos.y + 24.0f));
         const NodeId copyId = placed_.back().id;
         Node& copy = *graph_.find(copyId);
-        for (int i = 0; i < static_cast<int>(source.inputs().size()); ++i)
+        for (int i = 0; i < static_cast<int>(source.inputs().size()); ++i) {
             copy.setLocal(i, source.inputs()[i].local);
+            copy.setInputLabel(i, source.inputs()[i].label);
+        }
         for (int i = 0; i < static_cast<int>(source.toggles().size()); ++i)
             copy.setToggle(i, source.toggles()[i].on);
         for (int i = 0; i < static_cast<int>(source.choices().size()); ++i)
             copy.setChoice(i, source.choices()[i].selected);
+        for (int i = 0; i < static_cast<int>(source.numbers().size()); ++i)
+            copy.setNumber(i, source.numbers()[i].value);
+        for (int i = 0; i < static_cast<int>(source.outputs().size()); ++i)
+            copy.setOutputLabel(i, source.outputs()[i].label);
         copy.setStored(source.stored());
         copies.insert(copyId);
     }
@@ -247,11 +275,22 @@ void Editor::restorePlaced(const std::vector<ProjectNode>& nodes)
 void Editor::handleKeys()
 {
     const ImGuiIO& io = ImGui::GetIO();
+    if (ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
+        return;
+    const bool dragging = ImGui::IsMouseDown(ImGuiMouseButton_Left) || dragNode_ != 0 || wireDrag_;
+    if (io.KeyCtrl && !dragging) {
+        if (ImGui::IsKeyPressed(ImGuiKey_S, false))
+            command_ = io.KeyShift ? ProjectCommand::SaveAs : ProjectCommand::Save;
+        else if (ImGui::IsKeyPressed(ImGuiKey_O, false))
+            command_ = ProjectCommand::Open;
+        else if (ImGui::IsKeyPressed(ImGuiKey_N, false))
+            command_ = ProjectCommand::New;
+    }
     // Đang nhập text thì Ctrl+Z là của ô text.
-    if (io.WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
+    if (io.WantTextInput)
         return;
 
-    if (io.KeyCtrl && !ImGui::IsMouseDown(ImGuiMouseButton_Left) && dragNode_ == 0 && !wireDrag_) {
+    if (io.KeyCtrl && !dragging) {
         if (ImGui::IsKeyPressed(ImGuiKey_Y) || (io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z)))
             redo();
         else if (ImGui::IsKeyPressed(ImGuiKey_Z))
@@ -308,20 +347,25 @@ void Editor::openDialog(NodeId id, int input)
         openFile_ = std::make_unique<pfd::open_file>("Open file", current);
 }
 
-void Editor::openProjectDialog(DialogPurpose purpose)
+// Trả về false nếu không mở được dialog.
+bool Editor::openProjectDialog(DialogPurpose purpose)
 {
-    if (openFile_ || saveFile_)
-        return;
+    if (openFile_ || saveFile_) {
+        notify("Close the open file dialog first", true);
+        return false;
+    }
     if (!pfd::settings::available()) {
         notify("No file dialog found: install zenity", true);
-        return;
+        return false;
     }
     dialogPurpose_ = purpose;
     const std::vector<std::string> filters = {"XorBench project", "*.json", "All files", "*"};
-    if (purpose == DialogPurpose::Import)
-        openFile_ = std::make_unique<pfd::open_file>("Import project", "", filters);
+    if (purpose == DialogPurpose::OpenProject)
+        openFile_ = std::make_unique<pfd::open_file>("Open project", projectFile_.string(), filters);
     else
-        saveFile_ = std::make_unique<pfd::save_file>("Export project", suggestedSavePath("", "project.json"), filters);
+        saveFile_ = std::make_unique<pfd::save_file>("Save project",
+                                                     suggestedSavePath(projectFile_.string(), "project.json"), filters);
+    return true;
 }
 
 void Editor::pollDialog()
@@ -337,6 +381,8 @@ void Editor::pollDialog()
         saveFile_.reset();
         if (!path.empty())
             finishDialog(path);
+        else if (savingPending_)
+            cancelPending();
     }
 }
 
@@ -346,16 +392,41 @@ void Editor::finishDialog(const std::string& path)
     case DialogPurpose::NodePath:
         setPath(path);
         break;
-    case DialogPurpose::Import:
-        importFrom(path);
+    case DialogPurpose::OpenProject:
+        openFrom(path);
         break;
-    case DialogPurpose::Export:
-        exportTo(path);
+    case DialogPurpose::SaveProject: {
+        const bool saved = saveTo(path);
+        if (savingPending_)
+            saved ? finishPending() : cancelPending();
+        break;
+    }
+    }
+}
+
+void Editor::runCommand(ProjectCommand command)
+{
+    switch (command) {
+    case ProjectCommand::Open:
+        openProjectDialog(DialogPurpose::OpenProject);
+        break;
+    case ProjectCommand::Save:
+        if (!projectFile_.empty()) {
+            saveTo(projectFile_);
+            break;
+        }
+        [[fallthrough]];
+    case ProjectCommand::SaveAs:
+        openProjectDialog(DialogPurpose::SaveProject);
+        break;
+    case ProjectCommand::New:
+    case ProjectCommand::Quit:
+        leaveProject(command);
         break;
     }
 }
 
-void Editor::importFrom(const std::string& path)
+void Editor::openFrom(const std::string& path)
 {
     std::ifstream in(path, std::ios::binary);
     const std::string text{std::istreambuf_iterator<char>(in), {}};
@@ -364,23 +435,16 @@ void Editor::importFrom(const std::string& path)
         return;
     }
     try {
-        pendingImport_ = importProject(text, types_);
+        pendingProject_ = importProject(text, types_);
     } catch (const std::exception& e) {
-        notify(std::string("Import failed: ") + e.what(), true);
+        notify(std::string("Cannot open project: ") + e.what(), true);
         return;
     }
-    importWires_ = false;
-    if (placed_.empty() && !otherWires(*pendingImport_))
-        applyProject(std::move(*pendingImport_));  // không có gì để mất hay để chọn, khỏi hỏi
+    pendingFile_ = path;
+    leaveProject(ProjectCommand::Open);
 }
 
-// Project lưu cách hiện dây khác với settings hiện tại.
-bool Editor::otherWires(const Project& project) const
-{
-    return project.wires && *project.wires != WireSettings{settings_.wire, settings_.flow};
-}
-
-void Editor::exportTo(const std::string& path)
+bool Editor::saveTo(const std::filesystem::path& path)
 {
     evaluate(graph_);  // ngắt các dây ở port vừa bị ẩn
     // Project cần sở hữu graph, nên mượn graph hiện tại trong lúc xuất.
@@ -394,13 +458,72 @@ void Editor::exportTo(const std::string& path)
     const std::string text = exportProject(project, types_);
     graph_ = std::move(project.graph);
 
-    std::ofstream out(path, std::ios::binary);
-    out << text;
-    out.close();
-    if (out.fail())
-        notify("Cannot write " + path, true);
+    if (!replaceFile(path, text)) {
+        notify("Cannot write " + path.string(), true);
+        return false;
+    }
+    projectFile_ = path;
+    history_.markSaved(graph_, projectNodes());
+    notify("Saved " + path.string(), false);
+    return true;
+}
+
+// Project lưu cách hiện dây khác với settings hiện tại.
+bool Editor::otherWires(const Project& project) const
+{
+    return project.wires && *project.wires != WireSettings{settings_.wire, settings_.flow};
+}
+
+// Rời project hiện tại để New, Open hoặc Quit; drawProjectPrompt() hỏi nếu cần.
+void Editor::leaveProject(ProjectCommand command)
+{
+    if (command != ProjectCommand::Open)
+        pendingProject_.reset();
+    pending_ = command;
+    savingPending_ = false;
+    importWires_ = false;
+    if (!needsPrompt())
+        finishPending();
+}
+
+bool Editor::needsPrompt() const
+{
+    return isModified() || (pendingProject_ && otherWires(*pendingProject_));
+}
+
+// Lưu rồi mới làm tiếp. Lưu không được thì ở lại project hiện tại.
+void Editor::savePending()
+{
+    if (!projectFile_.empty())
+        saveTo(projectFile_) ? finishPending() : cancelPending();
+    else if (openProjectDialog(DialogPurpose::SaveProject))
+        savingPending_ = true;
     else
-        notify("Exported to " + path, false);
+        cancelPending();
+}
+
+void Editor::finishPending()
+{
+    const ProjectCommand command = *pending_;
+    std::optional<Project> project = std::move(pendingProject_);
+    cancelPending();
+    if (command == ProjectCommand::Quit) {
+        closed_ = true;
+    } else if (command == ProjectCommand::New) {
+        projectFile_.clear();
+        applyProject(Project{});
+    } else {
+        projectFile_ = pendingFile_;
+        applyProject(std::move(*project));
+        notify("Opened " + projectFile_.string(), false);
+    }
+}
+
+void Editor::cancelPending()
+{
+    pending_.reset();
+    pendingProject_.reset();
+    savingPending_ = false;
 }
 
 void Editor::applyProject(Project project)
@@ -408,7 +531,6 @@ void Editor::applyProject(Project project)
     graph_ = std::move(project.graph);
     pan_ = ImVec2(project.panX, project.panY);
     zoom_ = project.zoom;
-    pendingImport_.reset();
 
     // Mọi trạng thái trỏ tới node của project cũ.
     selection_.clear();
@@ -418,9 +540,11 @@ void Editor::applyProject(Project project)
     marquee_.reset();
     minimapDrag_.reset();
     flows_.clear();
+    dialogNode_ = 0;
     dialogMessage_.clear();
     evaluate(graph_);
-    notify("Project imported", false);
+    // Không undo ngược về project cũ, nếu không Ctrl+S sẽ ghi nội dung cũ vào file mới.
+    history_.reset(graph_, projectNodes());
 
     if (importWires_ && project.wires) {
         settings_.wire = project.wires->style;

@@ -1,0 +1,332 @@
+#include <algorithm>
+#include <cfloat>
+#include <cmath>
+#include <cstdio>
+#include <string>
+
+#include "editor/editor.h"
+#include "editor/widgets.h"
+
+// Footbar, menu project, cửa sổ settings và hộp thoại hỏi trước khi rời project.
+
+namespace {
+
+constexpr const char* wireNames[] = {"Curved", "Straight", "Angled", "Stepped"};
+constexpr const char* flowNames[] = {"Off", "When data changes", "Always"};
+
+void drawGear(ImDrawList* draw, ImVec2 c, ImU32 color, float scale)
+{
+    for (int i = 0; i < 8; ++i) {
+        const float angle = static_cast<float>(i) * 0.785398f;
+        const float x = std::cos(angle) * scale;
+        const float y = std::sin(angle) * scale;
+        draw->AddLine(ImVec2(c.x + x * 5.0f, c.y + y * 5.0f), ImVec2(c.x + x * 8.0f, c.y + y * 8.0f), color,
+                      2.5f * scale);
+    }
+    draw->AddCircle(c, 4.5f * scale, color, 0, 2.2f * scale);
+}
+
+// Khung chung của các ô chọn có hình minh họa. Trả về true khi được click.
+bool card(const Theme& theme, const char* name, bool selected, ImVec2 size, ImU32 fill, ImU32 text, float scale)
+{
+    const bool clicked = ImGui::InvisibleButton(name, size);
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(min, max, fill, 6.0f * scale);
+    draw->AddRect(min, max, selected || ImGui::IsItemHovered() ? theme.borderSelected : theme.border, 6.0f * scale,
+                  (selected ? 2.0f : 1.0f) * scale);
+    const float width = ImGui::CalcTextSize(name).x;
+    draw->AddText(ImVec2((min.x + max.x - width) * 0.5f, max.y - ImGui::GetTextLineHeight() - 10.0f * scale), text, name);
+    return clicked;
+}
+
+bool wireCard(const Theme& theme, WireStyle style, bool selected, ImVec2 size, float scale)
+{
+    const bool clicked = card(theme, wireNames[static_cast<int>(style)], selected, size,
+                              selected ? theme.headerBg : theme.previewBg, theme.titleText, scale);
+    const ImVec2 min = ImGui::GetItemRectMin();
+    const ImVec2 max = ImGui::GetItemRectMax();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const float labelHeight = ImGui::GetTextLineHeight() + 10.0f * scale;
+    const WirePoint from{min.x + 24.0f * scale, min.y + 18.0f * scale};
+    const WirePoint to{max.x - 24.0f * scale, max.y - labelHeight - 8.0f * scale};
+    std::vector<ImVec2> points;
+    for (const WirePoint p : wirePath(style, {from, to, from.y, from.y, to.y, to.y}, scale))
+        points.emplace_back(p.x, p.y);
+    draw->AddPolyline(points.data(), static_cast<int>(points.size()), theme.portBytes, theme.wireThickness * scale);
+    for (const WirePoint p : {from, to})
+        draw->AddCircleFilled(ImVec2(p.x, p.y), 5.0f * scale, theme.portBytes);
+    return clicked;
+}
+
+// Hai node nhỏ nối nhau, vẽ bằng màu của chính theme đó.
+bool themeCard(const Theme& theme, const ThemeEntry& entry, bool selected, ImVec2 size, float scale)
+{
+    const Theme shown = entry.make();
+    const bool clicked = card(theme, entry.name, selected, size, shown.canvasBg, shown.titleText, scale);
+    const ImVec2 min = ImGui::GetItemRectMin();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 node(size.x * 0.3f, 38.0f * scale);
+    const float top = min.y + 14.0f * scale;
+    const float left[] = {min.x + size.x * 0.12f, min.x + size.x * 0.58f};
+    for (int i = 0; i < 2; ++i) {
+        const ImVec2 a(left[i], top);
+        const ImVec2 b(a.x + node.x, a.y + node.y);
+        const ImU32 accent = shown.accent(i * 2);
+        draw->AddRectFilled(a, b, shown.nodeBg, 4.0f * scale);
+        draw->AddRectFilled(a, ImVec2(b.x, a.y + 12.0f * scale), accent, 4.0f * scale, ImDrawFlags_RoundCornersTop);
+        draw->AddRect(a, b, i == 0 ? shown.border : shown.borderSelected, 4.0f * scale, scale);
+        draw->AddLine(ImVec2(a.x + 8.0f * scale, a.y + 20.0f * scale), ImVec2(b.x - 12.0f * scale, a.y + 20.0f * scale),
+                      shown.labelText, 2.0f * scale);
+    }
+    const ImVec2 from(left[0] + node.x, top + 28.0f * scale);
+    const ImVec2 to(left[1], from.y);
+    draw->AddLine(from, to, shown.portBytes, 2.0f * scale);
+    for (const ImVec2 p : {from, to})
+        draw->AddCircleFilled(p, 3.5f * scale, shown.portBytes);
+    return clicked;
+}
+
+// Một mục trong danh sách bên trái của settings.
+bool pageButton(const Theme& theme, const char* name, bool selected, float scale)
+{
+    const ImVec2 size(ImGui::GetContentRegionAvail().x, 34.0f * scale);
+    const bool clicked = ImGui::InvisibleButton(name, size);
+    const ImVec2 min = ImGui::GetItemRectMin();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    if (selected || ImGui::IsItemHovered())
+        draw->AddRectFilled(min, ImGui::GetItemRectMax(), selected ? theme.headerBg : theme.nodeBg, 6.0f * scale);
+    draw->AddText(ImVec2(min.x + 12.0f * scale, min.y + (size.y - ImGui::GetTextLineHeight()) * 0.5f),
+                  selected ? theme.titleText : theme.labelText, name);
+    return clicked;
+}
+
+}  // namespace
+
+std::string Editor::projectName() const
+{
+    return projectFile_.empty() ? "Untitled" : toUtf8(toBytes(projectFile_.stem().string()));
+}
+
+std::string Editor::windowTitle() const
+{
+    return (modified_ ? "\xE2\x97\x8F " : "") + projectName() + " - XorBench";
+}
+
+void Editor::drawFooter()
+{
+    modified_ = isModified();
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 min = ImGui::GetWindowPos();
+    const ImVec2 size = ImGui::GetWindowSize();
+    const float pad = 12.0f * scale_;
+    const float textY = min.y + (size.y - ImGui::GetTextLineHeight()) * 0.5f;
+    const auto separator = [&](float x) {
+        draw->AddLine(ImVec2(x, min.y + 6.0f * scale_), ImVec2(x, min.y + size.y - 6.0f * scale_), theme_.border, scale_);
+    };
+    const auto button = [&](const char* id, float x, float width) {
+        ImGui::SetCursorScreenPos(ImVec2(x, min.y));
+        const bool clicked = ImGui::InvisibleButton(id, ImVec2(width, size.y));
+        if (ImGui::IsItemHovered())
+            draw->AddRectFilled(ImVec2(x, min.y), ImVec2(x + width, min.y + size.y), theme_.headerBg);
+        return clicked;
+    };
+    draw->AddLine(min, ImVec2(min.x + size.x, min.y), theme_.border, scale_);
+
+    float x = min.x;
+    const float gearWidth = 40.0f * scale_;
+    if (button("##gear", x, gearWidth))
+        ImGui::OpenPopup("Settings");
+    drawGear(draw, ImVec2(x + gearWidth * 0.5f, min.y + size.y * 0.5f), theme_.titleText, scale_);
+    x += gearWidth;
+    separator(x);
+
+    // Tên project, kèm chấm tròn khi có thay đổi chưa lưu.
+    const std::string name = ellipsizeStart(projectName(), ImGui::GetFontSize(), 320.0f * scale_);
+    const float nameWidth = ImGui::CalcTextSize(name.c_str()).x;
+    const float buttonWidth = nameWidth + pad * 2 + (modified_ ? 16.0f * scale_ : 0.0f);
+    if (button("##project", x, buttonWidth))
+        ImGui::OpenPopup("project_menu");
+    if (ImGui::IsItemHovered() && !projectFile_.empty())
+        ImGui::SetTooltip("%s", toUtf8(toBytes(projectFile_.string())).c_str());
+    draw->AddText(ImVec2(x + pad, textY), theme_.titleText, name.c_str());
+    if (modified_)
+        draw->AddCircleFilled(ImVec2(x + pad + nameWidth + 11.0f * scale_, min.y + size.y * 0.5f), 4.0f * scale_,
+                              theme_.portText);
+    const float menuX = x;
+    x += buttonWidth;
+    separator(x);
+
+    // Từ mép phải sang: FPS, số node.
+    float right = min.x + size.x;
+    const auto label = [&](const char* text) {
+        right -= ImGui::CalcTextSize(text).x + pad;
+        draw->AddText(ImVec2(right, textY), theme_.labelText, text);
+        right -= pad;
+        separator(right);
+    };
+    char text[64];
+    if (settings_.showFps) {
+        const float fps = ImGui::GetIO().Framerate;
+        std::snprintf(text, sizeof text, "%.0f FPS  %.1f ms", fps, fps > 0 ? 1000.0f / fps : 0.0f);
+        label(text);
+    }
+    if (selection_.empty())
+        std::snprintf(text, sizeof text, "%zu nodes", placed_.size());
+    else
+        std::snprintf(text, sizeof text, "%zu nodes, %zu selected", placed_.size(), selection_.size());
+    label(text);
+
+    drawProjectMenu(ImVec2(menuX, min.y));
+    drawSettings();
+    drawProjectPrompt();
+}
+
+// corner: góc dưới bên trái của menu.
+void Editor::drawProjectMenu(ImVec2 corner)
+{
+    ImGui::SetNextWindowPos(corner, ImGuiCond_Always, ImVec2(0, 1));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
+    if (ImGui::BeginPopup("project_menu")) {
+        if (ImGui::MenuItem("New", "Ctrl+N"))
+            command_ = ProjectCommand::New;
+        if (ImGui::MenuItem("Open...", "Ctrl+O"))
+            command_ = ProjectCommand::Open;
+        ImGui::Separator();
+        if (ImGui::MenuItem("Save", "Ctrl+S"))
+            command_ = ProjectCommand::Save;
+        if (ImGui::MenuItem("Save As...", "Ctrl+Shift+S"))
+            command_ = ProjectCommand::SaveAs;
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
+}
+
+void Editor::drawSettings()
+{
+    const ImGuiViewport* viewport = ImGui::GetMainViewport();
+    const ImVec2 size(std::min(640.0f * scale_, viewport->WorkSize.x * 0.95f),
+                      std::min(440.0f * scale_, viewport->WorkSize.y * 0.95f));
+    ImGui::SetNextWindowPos(viewport->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(size);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f * scale_, 14.0f * scale_));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f * scale_);
+    bool open = true;
+    if (ImGui::BeginPopupModal("Settings", &open,
+                               ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse)) {
+        const bool outside = ImGui::IsMouseClicked(ImGuiMouseButton_Left)
+                             && !ImGui::IsWindowHovered(ImGuiHoveredFlags_RootAndChildWindows
+                                                      | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+        if (outside || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+
+        // Danh mục bên trái, nội dung bên phải.
+        constexpr const char* pages[] = {"Theme", "Wires", "Display"};
+        ImGui::BeginChild("pages", ImVec2(140.0f * scale_, 0));
+        for (int i = 0; i < 3; ++i)
+            if (pageButton(theme_, pages[i], settingsPage_ == i, scale_))
+                settingsPage_ = i;
+        ImGui::EndChild();
+        ImGui::SameLine();
+
+        ImGui::BeginChild("page", ImVec2(0, 0), ImGuiChildFlags_AlwaysUseWindowPadding);
+        bool changed = false;
+        const float spacing = ImGui::GetStyle().ItemSpacing.x;
+        const ImVec2 cardSize((ImGui::GetContentRegionAvail().x - spacing) * 0.5f, 92.0f * scale_);
+        if (settingsPage_ == 0) {
+            ImGui::TextDisabled("THEME");
+            for (int i = 0; i < static_cast<int>(std::size(themes)); ++i) {
+                if (i % 2 == 1)
+                    ImGui::SameLine();
+                const auto id = static_cast<ThemeId>(i);
+                if (themeCard(theme_, themes[i], settings_.theme == id, cardSize, scale_)) {
+                    settings_.theme = id;
+                    applyTheme();
+                    changed = true;
+                }
+            }
+        } else if (settingsPage_ == 1) {
+            ImGui::TextDisabled("WIRE STYLE");
+            for (int i = 0; i < 4; ++i) {
+                if (i % 2 == 1)
+                    ImGui::SameLine();
+                const auto style = static_cast<WireStyle>(i);
+                if (wireCard(theme_, style, settings_.wire == style, cardSize, scale_)) {
+                    settings_.wire = style;
+                    changed = true;
+                }
+            }
+            ImGui::Spacing();
+            ImGui::TextDisabled("DATA FLOW ON WIRES");
+            int flow = static_cast<int>(settings_.flow);
+            for (int i = 0; i < 3; ++i)
+                changed |= ImGui::RadioButton(flowNames[i], &flow, i);
+            settings_.flow = static_cast<FlowMode>(flow);
+        } else {
+            ImGui::TextDisabled("FOOTER");
+            changed |= toggleSwitch("Show FPS", &settings_.showFps);
+        }
+        if (changed && !saveSettings(settingsFile_, settings_))
+            notify("Cannot save settings to " + settingsFile_.string(), true);
+        ImGui::EndChild();
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar(2);
+}
+
+// Hỏi trước khi New, Open hoặc đóng app: thay đổi chưa lưu, và cách hiện dây của project sắp mở.
+void Editor::drawProjectPrompt()
+{
+    if (!pending_ || savingPending_)
+        return;
+    if (!needsPrompt()) {
+        finishPending();
+        return;
+    }
+    constexpr const char* title = "Project";
+    if (!ImGui::IsPopupOpen(title))
+        ImGui::OpenPopup(title);
+
+    enum { Wait, Save, Continue, Cancel } answer = Wait;
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f * scale_, 14.0f * scale_));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f * scale_);
+    if (ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        const bool unsaved = isModified();
+        if (unsaved)
+            ImGui::Text("Save changes to \"%s\"?", projectName().c_str());
+        if (pendingProject_ && otherWires(*pendingProject_)) {
+            if (unsaved)
+                ImGui::Spacing();
+            ImGui::TextUnformatted("The project to open was saved with other wire settings:");
+            ImGui::TextDisabled("Wire style: %s.  Data flow: %s.", wireNames[static_cast<int>(pendingProject_->wires->style)],
+                                flowNames[static_cast<int>(pendingProject_->wires->flow)]);
+            ImGui::Checkbox("Use these settings", &importWires_);
+        }
+        ImGui::Spacing();
+        const ImVec2 size(140.0f * scale_, 0);
+        if (unsaved) {
+            if (ImGui::Button("Save", size))
+                answer = Save;
+            ImGui::SameLine();
+        }
+        if (ImGui::Button(unsaved ? "Don't save" : "Open", size))
+            answer = Continue;
+        ImGui::SameLine();
+        if (ImGui::Button("Cancel", size) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            answer = Cancel;
+        if (answer != Wait)
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar(2);
+
+    if (answer == Continue)
+        finishPending();
+    else if (answer == Cancel)
+        cancelPending();
+    else if (answer == Save)
+        savePending();
+}

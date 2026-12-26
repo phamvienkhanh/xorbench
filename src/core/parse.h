@@ -7,7 +7,7 @@
 
 #include "core/value.h"
 
-// Số người dùng gõ vào một port text, đã bỏ khoảng trắng ở hai đầu.
+// Số người dùng gõ dạng text, đã bỏ khoảng trắng ở hai đầu.
 struct NumberInput {
     bool empty;
     std::optional<std::int64_t> value;  // không có nếu không phải số nguyên

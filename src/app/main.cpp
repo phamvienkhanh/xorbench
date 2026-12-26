@@ -1,5 +1,6 @@
 #include <cstdio>
 #include <filesystem>
+#include <string>
 
 #include <GLFW/glfw3.h>
 
@@ -55,8 +56,7 @@ int main()
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
     ImGui::StyleColorsDark();
-    const Theme theme = darkTheme();
-    applyStyle(theme);
+    applyStyle();
     ImGui::GetStyle().ScaleAllSizes(scale);
     ImGui::GetStyle().FontScaleDpi = scale;
     loadFonts();
@@ -65,10 +65,18 @@ int main()
     ImGui_ImplOpenGL3_Init();
 
     {
-        Editor editor(theme, builtinNodes(), settingsPath());
+        Editor editor(builtinNodes(), settingsPath());
 
-        while (!glfwWindowShouldClose(window)) {
+        std::string title;
+        while (!editor.closed()) {
             glfwPollEvents();
+            if (glfwWindowShouldClose(window)) {
+                // Editor hỏi về thay đổi chưa lưu trước khi đóng thật.
+                glfwSetWindowShouldClose(window, GLFW_FALSE);
+                if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) != 0)
+                    glfwRestoreWindow(window);
+                editor.requestClose();
+            }
             if (glfwGetWindowAttrib(window, GLFW_ICONIFIED) != 0) {
                 ImGui_ImplGlfw_Sleep(10);
                 continue;
@@ -79,6 +87,10 @@ int main()
             ImGui::NewFrame();
 
             editor.frame(scale);
+            if (editor.windowTitle() != title) {
+                title = editor.windowTitle();
+                glfwSetWindowTitle(window, title.c_str());
+            }
 
             ImGui::Render();
             int width = 0;

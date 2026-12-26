@@ -31,6 +31,9 @@ Settings loadSettings(const std::filesystem::path& path)
         const int wire = root.value("wire", 0);  // file lưu bởi bản cũ không có trường này
         if (wire >= 0 && wire <= static_cast<int>(WireStyle::Stepped))
             settings.wire = static_cast<WireStyle>(wire);
+        const int theme = root.value("theme", 0);
+        if (theme >= 0 && theme <= static_cast<int>(ThemeId::Light))
+            settings.theme = static_cast<ThemeId>(theme);
         return settings;
     } catch (const json::exception&) {
         return {};
@@ -44,7 +47,8 @@ bool saveSettings(const std::filesystem::path& path, const Settings& settings)
     std::ofstream out(path);
     out << json{{"flow", static_cast<int>(settings.flow)},
                 {"showFps", settings.showFps},
-                {"wire", static_cast<int>(settings.wire)}}
+                {"wire", static_cast<int>(settings.wire)},
+                {"theme", static_cast<int>(settings.theme)}}
                .dump(2)
         << '\n';
     out.close();

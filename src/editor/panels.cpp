@@ -3,6 +3,7 @@
 #include <cfloat>
 #include <cstdio>
 
+#include "core/parse.h"
 #include "editor/editor.h"
 #include "editor/widgets.h"
 #include "misc/cpp/imgui_stdlib.h"
@@ -16,23 +17,42 @@ void sectionLabel(const char* text)
     ImGui::TextDisabled("%s", text);
 }
 
+// Nhãn nhỏ sát mép phải của dòng hiện tại. Trả về bề ngang.
+float rightTag(const std::string& tag, ImU32 color, float height, float scale)
+{
+    const ImVec2 size = ImGui::CalcTextSize(tag.c_str());
+    const float pad = 7.0f * scale;
+    const ImVec2 pos = ImGui::GetCursorScreenPos();
+    const float right = pos.x + ImGui::GetContentRegionAvail().x;
+    const float top = pos.y + (height - size.y) * 0.5f;
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(ImVec2(right - size.x - pad * 2, top - 2.0f * scale), ImVec2(right, top + size.y + 2.0f * scale),
+                        withAlpha(color, 38), size.y);
+    draw->AddText(ImVec2(right - size.x - pad, top), color, tag.c_str());
+    return size.x + pad * 2;
+}
+
 // Tên port bên trái, nhãn kiểu dữ liệu (màu của port) bên phải, kèm ghi chú nếu có.
 void portLabel(const Theme& theme, const std::string& name, ValueType valueType, const char* note, float scale)
 {
-    ImGui::Spacing();
-    const ImVec2 pos = ImGui::GetCursorScreenPos();
-    const float right = pos.x + ImGui::GetContentRegionAvail().x;
-    ImGui::TextUnformatted(name.c_str());
-
     const char* type = valueType == ValueType::Text ? "text" : valueType == ValueType::Bool ? "bool" : "bytes";
-    const std::string tag = note != nullptr ? std::string(type) + " - " + note : type;
-    const ImU32 color = theme.portColor(valueType);
-    const ImVec2 size = ImGui::CalcTextSize(tag.c_str());
-    const float pad = 7.0f * scale;
-    ImDrawList* draw = ImGui::GetWindowDrawList();
-    draw->AddRectFilled(ImVec2(right - size.x - pad * 2, pos.y - 2.0f * scale),
-                        ImVec2(right, pos.y + size.y + 2.0f * scale), withAlpha(color, 38), size.y);
-    draw->AddText(ImVec2(right - size.x - pad, pos.y), color, tag.c_str());
+    ImGui::Spacing();
+    rightTag(note != nullptr ? std::string(type) + " - " + note : type, theme.portColor(valueType),
+             ImGui::GetTextLineHeight(), scale);
+    ImGui::TextUnformatted(name.c_str());
+}
+
+// Ô sửa tên port; để trống thì trở về tên mặc định. Chỉ có ghi chú, không có kiểu dữ liệu.
+// Trả về true khi label đổi.
+bool editableLabel(const Theme& theme, const std::string& name, ValueType type, const char* note, float scale,
+                   std::string& label)
+{
+    ImGui::Spacing();
+    float width = ImGui::GetContentRegionAvail().x;
+    if (note != nullptr)
+        width -= rightTag(note, theme.portColor(type), ImGui::GetFrameHeight(), scale) + ImGui::GetStyle().ItemSpacing.x;
+    ImGui::SetNextItemWidth(width);
+    return ImGui::InputTextWithHint("##label", name.c_str(), &label);
 }
 
 // Giá trị của một port Bool, trên một dòng.
@@ -228,9 +248,15 @@ void Editor::drawProperties()
             continue;
         const float slot = slotHeight();
         const float top = ImGui::GetCursorPosY();
-        portLabel(theme_, input.name, input.type, graph_.linkTo(id, i) != nullptr ? "connected" : nullptr,
-                  scale_);
+        const char* note = graph_.linkTo(id, i) != nullptr ? "connected" : nullptr;
         ImGui::PushID(i);
+        if (input.renamable) {
+            std::string label = input.label;
+            if (editableLabel(theme_, input.name, input.type, note, scale_, label))
+                node.setInputLabel(i, label);
+        } else {
+            portLabel(theme_, input.name, input.type, note, scale_);
+        }
         drawInput(id, node, i, slot - (ImGui::GetCursorPosY() - top));
         ImGui::PopID();
         if (fillsPanel(input))
@@ -245,9 +271,16 @@ void Editor::drawProperties()
             continue;
         const float slot = slotHeight();
         const float top = ImGui::GetCursorPosY();
-        portLabel(theme_, output.name, output.type,
-                  node.outputState(i) == OutputState::Inactive ? "inactive" : nullptr, scale_);
+        const char* note = node.outputState(i) == OutputState::Inactive ? "inactive" : nullptr;
         ImGui::PushID(i);
+        if (output.renamable) {
+            std::string label = output.label;
+            if (editableLabel(theme_, output.name, output.type, note, scale_, label))
+                node.setOutputLabel(i, label);
+        } else {
+            portLabel(theme_, output.name, output.type, note, scale_);
+        }
+        drawNumbers(node, i);
         const float height = slot - (ImGui::GetCursorPosY() - top);
         if (output.type == ValueType::Text) {
             std::string text = toUtf8(node.outputValue(i));
@@ -299,6 +332,47 @@ void Editor::drawChoices(Node& node)
     }
 }
 
+// Các thuộc tính số của một output, chia đều bề ngang trên một hàng.
+void Editor::drawNumbers(Node& node, int output)
+{
+    const auto count = std::count_if(node.numbers().begin(), node.numbers().end(),
+                                     [&](const Number& number) { return number.output == output; });
+    const float spacing = ImGui::GetStyle().ItemSpacing.x;
+    const float step = (ImGui::GetContentRegionAvail().x + spacing) / static_cast<float>(std::max<std::ptrdiff_t>(count, 1));
+    const float left = ImGui::GetCursorPosX();
+    // Vẽ hàng tên rồi tới hàng ô nhập, để các ô thẳng hàng.
+    for (const bool names : {true, false}) {
+        int column = 0;
+        for (int i = 0; i < static_cast<int>(node.numbers().size()); ++i) {
+            const Number& number = node.numbers()[i];
+            if (number.output != output)
+                continue;
+            if (column > 0)
+                ImGui::SameLine(left + step * static_cast<float>(column));
+            ++column;
+            if (names) {
+                ImGui::TextDisabled("%s", number.label.c_str());
+                continue;
+            }
+            char text[19] = "";  // tối đa 18 ký tự nên luôn vừa int64
+            if (number.value)
+                std::snprintf(text, sizeof text, "%lld", static_cast<long long>(*number.value));
+            const auto digitsOnly = [](ImGuiInputTextCallbackData* data) {
+                return (data->EventChar >= '0' && data->EventChar <= '9') || data->EventChar == '-' ? 0 : 1;
+            };
+            ImGui::PushID(i);
+            ImGui::SetNextItemWidth(step - spacing);
+            if (ImGui::InputTextWithHint("##number", number.hint.c_str(), text, sizeof text,
+                                         ImGuiInputTextFlags_CallbackCharFilter, digitsOnly)) {
+                const NumberInput input = parseNumber(toBytes(text));
+                if (input.empty || input.value)  // đang gõ dở như "-" thì giữ số cũ
+                    node.setNumber(i, input.value);
+            }
+            ImGui::PopID();
+        }
+    }
+}
+
 // height: chiều cao dành cho input hex và text, tính cả khoảng cách phía dưới.
 void Editor::drawInput(NodeId id, Node& node, int i, float height)
 {
@@ -344,8 +418,8 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
         std::string path = toUtf8(linked ? node.inputValue(i) : input.local);
         ImGui::SetNextItemWidth(-FLT_MIN);
         ImGui::InputTextWithHint("##path", "No file selected", &path);
-        // Chỉ áp dụng khi nhập xong, không đọc/ghi file theo từng phím.
-        if (ImGui::IsItemDeactivatedAfterEdit() && !linked)
+        // Chỉ áp dụng khi nhập xong, không đọc/ghi file theo từng phím. Lệnh lưu cũng tính là nhập xong.
+        if ((ImGui::IsItemDeactivatedAfterEdit() || (command_ && ImGui::IsItemActive())) && !linked)
             node.setLocal(i, toBytes(path));
         if (ImGui::Button("Browse...", ImVec2(-FLT_MIN, 0)))
             openDialog(id, i);

@@ -1163,45 +1163,85 @@ void testConcat()
     CHECK(result() == toBytes("xin chào"));
 }
 
+using Number64 = std::optional<std::int64_t>;
+
 void testSlice()
 {
     Graph graph;
     const NodeId id = add<SliceNode>(graph);
     Node& node = *graph.find(id);
-    const auto slice = [&](const char* start, const char* length) {
-        node.setLocal(1, toBytes(start));
-        node.setLocal(2, toBytes(length));
+    CHECK(node.inputs().size() == 1);
+    const auto slice = [&](Number64 start, Number64 length) {
+        node.setNumber(0, start);
+        node.setNumber(1, length);
         evaluate(graph);
         return node.outputValue(0);
     };
-    const auto fails = [&](const char* start, const char* length) {
+    const auto fails = [&](Number64 start, Number64 length) {
         return slice(start, length).empty() && !node.error().empty();
     };
-    CHECK(slice("-16", "16").empty() && node.error().empty());  // chưa có dữ liệu
+    CHECK(slice(-16, 16).empty() && node.error().empty());  // chưa có dữ liệu
 
     node.setLocal(0, {0, 1, 2, 3, 4});
-    CHECK((slice("", "") == Bytes{0, 1, 2, 3, 4}));
-    CHECK((slice(" 1\n", "2") == Bytes{1, 2}) && node.status() == "2 of 5 bytes, from 1");
-    CHECK((slice("3", "") == Bytes{3, 4}));
-    CHECK((slice("-2", "") == Bytes{3, 4}) && (slice("-5", "1") == Bytes{0}));
-    CHECK(slice("5", "").empty() && node.error().empty());  // ngay cuối: đoạn rỗng
-    CHECK(slice("2", "0").empty() && node.error().empty());
-    CHECK(fails("6", "") && fails("-6", "") && fails("3", "3") && fails("-1", "2"));
-    CHECK(fails("x", "") && fails("", "-1") && fails("1.5", "") && fails("", "9223372036854775807"));
-    CHECK(fails("-9223372036854775808", "") && fails("99999999999999999999", ""));
+    CHECK((slice({}, {}) == Bytes{0, 1, 2, 3, 4}));
+    CHECK((slice(1, 2) == Bytes{1, 2}) && node.status().empty());
+    CHECK((slice(3, {}) == Bytes{3, 4}));
+    CHECK((slice(-2, {}) == Bytes{3, 4}) && (slice(-5, 1) == Bytes{0}));
+    CHECK(slice(5, {}).empty() && node.error().empty());  // ngay cuối: đoạn rỗng
+    CHECK(slice(2, 0).empty() && node.error().empty());
+    CHECK(fails(6, {}) && fails(-6, {}) && fails(3, 3) && fails(-1, 2) && fails({}, -1));
+    CHECK(fails({}, INT64_MAX) && fails(INT64_MIN, {}) && fails(INT64_MAX, {}));
 
-    node.setChoice(0, 1);
+    node.setChoice(1, 1);
     node.setLocal(0, toBytes("chào bạn"));
-    CHECK(node.outputs()[0].type == ValueType::Text);
-    CHECK(slice("0", "4") == toBytes("chào") && slice("-3", "") == toBytes("bạn"));
-    CHECK(node.status() == "3 of 8 characters, from 5");
-    CHECK(fails("0", "9"));
+    CHECK(node.outputs()[0].type == ValueType::Text && node.outputs()[7].type == ValueType::Text);
+    CHECK(slice(0, 4) == toBytes("chào") && slice(-3, {}) == toBytes("bạn"));
+    CHECK(fails(0, 9));
 
     // Dữ liệu rỗng từ dây: thiếu byte vẫn phải báo lỗi.
     const NodeId source = add<HexNode>(graph);
     CHECK(graph.connect(source, 0, id, 0));
-    CHECK(fails("-16", ""));
-    CHECK(slice("", "").empty() && node.error().empty());
+    CHECK(fails(-16, {}));
+    CHECK(slice({}, {}).empty() && node.error().empty());
+}
+
+void testSliceOutputs()
+{
+    Graph graph;
+    const NodeId id = add<SliceNode>(graph);
+    Node& node = *graph.find(id);
+    node.setLocal(0, {0, 1, 2, 3, 4});
+    node.setNumber(1, 2);
+    node.setNumber(2, 9);  // start của output 2 đang ẩn: không ảnh hưởng
+    evaluate(graph);
+    CHECK(!node.outputs()[1].visible && node.error().empty() && (node.outputValue(0) == Bytes{0, 1}));
+
+    node.setChoice(0, 2);
+    evaluate(graph);
+    CHECK(node.outputs()[2].visible && !node.outputs()[3].visible);
+    CHECK(node.error().starts_with("result 2: ") && node.outputValue(0).empty());
+    node.setOutputLabel(1, "IV");
+    evaluate(graph);
+    CHECK(node.error().starts_with("IV: ") && node.outputs()[1].shownName() == "IV");
+    node.setOutputLabel(1, "");
+    CHECK(node.outputs()[1].shownName() == "result 2");
+    node.setNumber(2, 2);
+    node.setNumber(3, 1);
+    node.setNumber(4, -2);
+    evaluate(graph);
+    CHECK(node.error().empty() && (node.outputValue(0) == Bytes{0, 1}));
+    CHECK((node.outputValue(1) == Bytes{2}) && (node.outputValue(2) == Bytes{3, 4}));
+    CHECK(node.status().empty());
+
+    // Giảm số output thì dây ở port bị ẩn tự ngắt.
+    const NodeId first = add<HexNode>(graph);
+    const NodeId last = add<HexNode>(graph);
+    CHECK(graph.connect(id, 0, first, 0) && graph.connect(id, 2, last, 0));
+    evaluate(graph);
+    CHECK((graph.find(last)->outputValue(0) == Bytes{3, 4}));
+    node.setChoice(0, 0);
+    evaluate(graph);
+    CHECK(graph.links().size() == 1 && graph.linkTo(first, 0) != nullptr);
 }
 
 // Ghép IV, ciphertext và tag thành một khối rồi tách ra để giải mã.
@@ -1221,16 +1261,17 @@ void testPackAes()
     graph.find(packed)->setLocal(0, iv);
     CHECK(graph.connect(encrypt, 0, packed, 1));
     CHECK(graph.connect(encrypt, 1, packed, 2));
-    const auto cut = [&](const char* start, const char* length, int input) {
-        const NodeId id = add<SliceNode>(graph);
-        graph.find(id)->setLocal(1, toBytes(start));
-        graph.find(id)->setLocal(2, toBytes(length));
-        CHECK(graph.connect(packed, 0, id, 0));
-        CHECK(graph.connect(id, 0, decrypt, input));
+    const NodeId parts = add<SliceNode>(graph);
+    graph.find(parts)->setChoice(0, 2);
+    CHECK(graph.connect(packed, 0, parts, 0));
+    const auto cut = [&](int output, Number64 start, Number64 length, int input) {
+        graph.find(parts)->setNumber(output * 2, start);
+        graph.find(parts)->setNumber(output * 2 + 1, length);
+        CHECK(graph.connect(parts, output, decrypt, input));
     };
-    cut("12", "5", 0);
-    cut("0", "12", 2);
-    cut("-16", "", 4);
+    cut(0, 12, 5, 0);
+    cut(1, 0, 12, 2);
+    cut(2, -16, {}, 4);
     evaluate(graph);
     CHECK(graph.find(packed)->outputValue(0).size() == 12 + 5 + 16);
     CHECK(graph.find(decrypt)->error().empty() && graph.find(decrypt)->outputValue(0) == toBytes("hello"));
@@ -1271,6 +1312,75 @@ struct Bench {
         evaluate(graph);
     }
 };
+
+// Start, length và tên output: undo, lưu file, và file của bản cũ.
+void testNumbersKept()
+{
+    Bench bench;
+    const NodeId id = bench.add("Slice");
+    const auto node = [&]() -> Node& { return *bench.graph.find(id); };
+    bench.record();
+    node().setNumber(0, -4);
+    node().setChoice(0, 1);
+    node().setNumber(3, 7);
+    node().setOutputLabel(1, "chữ ký");
+    bench.record();
+    bench.undo();
+    CHECK(!node().numbers()[0].value && !node().numbers()[3].value && !node().outputs()[1].visible
+          && node().outputs()[1].label.empty());
+    bench.redo();
+    CHECK(node().numbers()[0].value == -4 && node().numbers()[3].value == 7 && node().outputs()[1].visible
+          && node().outputs()[1].label == "chữ ký");
+    const NodeId target = bench.add("Hex");
+    CHECK(bench.graph.connect(id, 1, target, 0));
+
+    Project project;
+    project.graph = std::move(bench.graph);
+    project.nodes = bench.placed;
+    const std::string saved = exportProject(project, builtinNodes());
+    const Project loaded = importProject(saved, builtinNodes());
+    const Node& copy = *loaded.graph.nodes().at(loaded.nodes[0].id);
+    CHECK(copy.numbers()[0].value == -4 && !copy.numbers()[1].value && !copy.numbers()[2].value
+          && copy.numbers()[3].value == 7 && copy.outputs()[1].visible && copy.outputs()[1].label == "chữ ký"
+          && copy.outputs()[0].label.empty() && loaded.graph.links().size() == 1);
+
+    // Bản cũ: start và length là input text, có thể đang nối dây.
+    Project old = importProject(R"({"format": "xorbench", "version": 1, "pan": {"x": 0, "y": 0}, "nodes": [
+        {"id": 1, "type": "Hex", "x": 0, "y": 0, "inputs": {"data": "0001020304"}, "toggles": {}},
+        {"id": 2, "type": "Slice", "x": 0, "y": 0, "toggles": {}, "choices": {"Slice as": "Bytes"},
+         "inputs": {"data": "", "start": " -3", "length": "abc"}},
+        {"id": 3, "type": "Hex", "x": 0, "y": 0, "inputs": {"data": ""}, "toggles": {}}],
+        "links": [{"from": 1, "output": "data", "to": 2, "input": "data"},
+                  {"from": 1, "output": "data", "to": 2, "input": "length"},
+                  {"from": 2, "output": "result", "to": 3, "input": "data"}]})", builtinNodes());
+    evaluate(old.graph);
+    CHECK(old.graph.links().size() == 2 && (old.graph.nodes().at(old.nodes[2].id)->outputValue(0) == Bytes{2, 3, 4}));
+}
+
+// Tên người dùng đặt cho input của Concat.
+void testInputLabels()
+{
+    Bench bench;
+    const NodeId id = bench.add("Concat");
+    const NodeId source = bench.add("Hex");
+    CHECK(bench.graph.connect(source, 0, id, 1));
+    bench.record();
+    bench.graph.find(id)->setInputLabel(1, "tag");
+    bench.record();
+    CHECK(bench.graph.find(id)->inputs()[1].shownName() == "tag");
+    bench.undo();
+    CHECK(bench.graph.find(id)->inputs()[1].shownName() == "b");
+    bench.redo();
+    CHECK(bench.graph.find(id)->inputs()[1].shownName() == "tag");
+
+    Project project;
+    project.graph = std::move(bench.graph);
+    project.nodes = bench.placed;
+    const Project loaded = importProject(exportProject(project, builtinNodes()), builtinNodes());
+    const Node& copy = *loaded.graph.nodes().at(loaded.nodes[0].id);
+    CHECK(copy.inputs()[1].label == "tag" && copy.inputs()[0].label.empty());
+    CHECK(loaded.graph.linkTo(loaded.nodes[0].id, 1) != nullptr);
+}
 
 void testHistory()
 {
@@ -1365,6 +1475,84 @@ void testHistoryDelete()
     CHECK(bench.graph.find(view)->outputValue(0) == digest);
     bench.redo();
     CHECK(bench.graph.nodes().size() == 1 && bench.graph.find(1)->title() == "Text");
+}
+
+void testHistorySaved()
+{
+    Bench bench;
+    const auto saved = [&] {
+        evaluate(bench.graph);
+        return bench.history.isSaved(bench.graph, bench.placed);
+    };
+    CHECK(saved());  // canvas trống, chưa làm gì
+    const NodeId hexId = bench.add("Hex", 10);
+    const NodeId hash = bench.add("Hash");
+    CHECK(!saved());
+    bench.history.markSaved(bench.graph, bench.placed);
+    CHECK(saved());
+
+    // Mỗi loại thay đổi đều tính, và undo thì trở lại đã lưu.
+    const auto changes = [&](const auto& change) {
+        change();
+        CHECK(!saved());  // kể cả khi chưa ghi thành bước
+        bench.record();
+        CHECK(!saved());
+        bench.undo();
+        CHECK(saved());
+    };
+    changes([&] { bench.graph.find(hexId)->setLocal(0, {1}); });
+    changes([&] { bench.graph.find(hash)->setChoice(0, 2); });
+    changes([&] { bench.graph.connect(hexId, 0, hash, 0); });
+    changes([&] { bench.placed[0].x = 99; });
+    changes([&] { bench.remove(hash); });
+    changes([&] { bench.add("Text"); });
+
+    // Sửa tay về giá trị cũ cũng là đã lưu; thứ tự vẽ không tính.
+    bench.graph.find(hexId)->setLocal(0, {1});
+    bench.record();
+    bench.graph.find(hexId)->setLocal(0, {});
+    bench.record();
+    std::swap(bench.placed[0], bench.placed[1]);
+    CHECK(saved());
+
+    // Lưu ở giữa: undo qua điểm đó thì lại thành chưa lưu.
+    bench.graph.find(hexId)->setLocal(0, {2});
+    bench.history.markSaved(bench.graph, bench.placed);
+    bench.undo();
+    CHECK(!saved());
+    bench.redo();
+    CHECK(saved());
+
+    // Mở project: đã lưu, và không undo được về trước đó.
+    bench.graph.find(hexId)->setLocal(0, {3});
+    bench.history.reset(bench.graph, bench.placed);
+    CHECK(saved() && !bench.history.canUndo() && !bench.history.canRedo());
+    changes([&] { bench.graph.find(hexId)->setLocal(0, {4}); });
+    CHECK((bench.graph.find(hexId)->inputs()[0].local == Bytes{3}) && !bench.history.canUndo());
+}
+
+void testReplaceFile()
+{
+    const fs::path dir = tempDir() / "projects";
+    fs::create_directories(dir);
+    const fs::path path = dir / "a.json";
+    const auto files = [&] { return std::distance(fs::directory_iterator(dir), fs::directory_iterator()); };
+    CHECK(replaceFile(path, "one") && readFile(path) == "one");
+    fs::permissions(path, fs::perms::owner_read | fs::perms::owner_write | fs::perms::group_read);
+    CHECK(replaceFile(path, "two") && readFile(path) == "two");
+    CHECK(fs::status(path).permissions() == (fs::perms::owner_read | fs::perms::owner_write | fs::perms::group_read));
+
+    const fs::path link = dir / "link.json";
+    fs::create_symlink(path, link);
+    CHECK(replaceFile(link, "three") && readFile(path) == "three" && fs::is_symlink(link));
+    CHECK(files() == 2);  // không để lại file tạm
+
+    // Không ghi được thì báo lỗi, file cũ còn nguyên.
+    CHECK(!replaceFile(dir / "missing" / "b.json", "x"));
+    CHECK(!replaceFile(dir, "x"));
+    const fs::path blocked = dir / "a.json.xorbench-tmp";
+    fs::create_directories(blocked / "in");
+    CHECK(!replaceFile(path, "four") && readFile(path) == "three");
 }
 
 void testHistoryLimit()
@@ -1504,7 +1692,12 @@ void testSettings()
         CHECK(saveSettings(path, {FlowMode::Off, true, style}));
         CHECK(loadSettings(path).wire == style && loadSettings(path).flow == FlowMode::Off);
     }
+    CHECK(saveSettings(path, {FlowMode::Off, true, WireStyle::Curved, ThemeId::Light}));
+    CHECK(loadSettings(path).theme == ThemeId::Light);
+    writeFile(path, "{\"flow\": 2, \"showFps\": false, \"theme\": 99}");
+    CHECK(loadSettings(path).flow == FlowMode::Always && loadSettings(path).theme == ThemeId::Dark);
     writeFile(path, "{\"flow\": 2, \"showFps\": false}");  // file của bản cũ
+    CHECK(loadSettings(path).theme == ThemeId::Dark);
     CHECK(loadSettings(path).flow == FlowMode::Always && loadSettings(path).wire == WireStyle::Curved);
     writeFile(path, "{\"flow\": 2, \"showFps\": false, \"wire\": 7}");
     CHECK(loadSettings(path).flow == FlowMode::Always && loadSettings(path).wire == WireStyle::Curved);
@@ -1640,9 +1833,14 @@ int main()
     testProjectBranch();
     testConcat();
     testSlice();
+    testSliceOutputs();
+    testNumbersKept();
+    testInputLabels();
     testPackAes();
     testHistory();
     testHistoryDelete();
+    testHistorySaved();
+    testReplaceFile();
     testHistoryLimit();
     testHistoryAutoWrite();
     testBackgroundJob();

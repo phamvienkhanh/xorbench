@@ -21,6 +21,12 @@ bool History::matches(const NodeState& state, const Node& node, const ProjectNod
                       [](int selected, const Choice& choice) { return selected == choice.selected; })
            && std::equal(state.toggles.begin(), state.toggles.end(), node.toggles().begin(),
                          [](bool on, const Toggle& toggle) { return on == toggle.on; })
+           && std::equal(state.numbers.begin(), state.numbers.end(), node.numbers().begin(),
+                         [](const auto& value, const Number& number) { return value == number.value; })
+           && std::equal(state.inputLabels.begin(), state.inputLabels.end(), node.inputs().begin(),
+                         [](const std::string& label, const InputPort& input) { return label == input.label; })
+           && std::equal(state.outputLabels.begin(), state.outputLabels.end(), node.outputs().begin(),
+                         [](const std::string& label, const OutputPort& output) { return label == output.label; })
            && std::equal(state.locals.begin(), state.locals.end(), node.inputs().begin(),
                          [](const Bytes& local, const InputPort& input) { return local == input.local; })
            && state.stored == node.stored();
@@ -37,13 +43,19 @@ void History::record(const Graph& graph, const std::vector<ProjectNode>& placed)
             step.nodes.insert(*old);
             continue;
         }
-        NodeState state{p.type, p.x, p.y, {}, {}, {}, node.stored()};
+        NodeState state{p.type, p.x, p.y, {}, {}, {}, {}, {}, {}, node.stored()};
         for (const Choice& choice : node.choices())
             state.choices.push_back(choice.selected);
-        for (const InputPort& input : node.inputs())
+        for (const InputPort& input : node.inputs()) {
             state.locals.push_back(input.local);
+            state.inputLabels.push_back(input.label);
+        }
         for (const Toggle& toggle : node.toggles())
             state.toggles.push_back(toggle.on);
+        for (const Number& number : node.numbers())
+            state.numbers.push_back(number.value);
+        for (const OutputPort& output : node.outputs())
+            state.outputLabels.push_back(output.label);
         step.nodes.emplace(p.id, std::make_shared<const NodeState>(std::move(state)));
     }
     step.links.insert(graph.links().begin(), graph.links().end());
@@ -55,6 +67,33 @@ void History::record(const Graph& graph, const std::vector<ProjectNode>& placed)
     if (steps_.size() > maxSteps + 1)
         steps_.erase(steps_.begin());
     current_ = steps_.size() - 1;
+}
+
+void History::reset(const Graph& graph, const std::vector<ProjectNode>& placed)
+{
+    record(graph, placed);
+    steps_ = {Step(steps_[current_])};
+    current_ = 0;
+    saved_ = steps_[0];
+}
+
+void History::markSaved(const Graph& graph, const std::vector<ProjectNode>& placed)
+{
+    record(graph, placed);
+    saved_ = steps_[current_];
+}
+
+bool History::isSaved(const Graph& graph, const std::vector<ProjectNode>& placed) const
+{
+    if (placed.size() != saved_.nodes.size() || graph.links().size() != saved_.links.size())
+        return false;
+    return std::all_of(placed.begin(), placed.end(),
+                       [&](const ProjectNode& p) {
+                           const auto it = saved_.nodes.find(p.id);
+                           return it != saved_.nodes.end() && matches(*it->second, *graph.nodes().at(p.id), p);
+                       })
+           && std::all_of(graph.links().begin(), graph.links().end(),
+                          [&](const Link& link) { return saved_.links.contains(link); });
 }
 
 void History::undo(Graph& graph, std::vector<ProjectNode>& placed, const std::vector<NodeType>& types)
@@ -106,6 +145,15 @@ void History::apply(const Step& step, Graph& graph, std::vector<ProjectNode>& pl
             else
                 node.setToggle(i, state->toggles[i]);
         }
+        for (int i = 0; i < static_cast<int>(state->numbers.size()); ++i)
+            if (node.numbers()[i].value != state->numbers[i])
+                node.setNumber(i, state->numbers[i]);
+        for (int i = 0; i < static_cast<int>(state->inputLabels.size()); ++i)
+            if (node.inputs()[i].label != state->inputLabels[i])
+                node.setInputLabel(i, state->inputLabels[i]);
+        for (int i = 0; i < static_cast<int>(state->outputLabels.size()); ++i)
+            if (node.outputs()[i].label != state->outputLabels[i])
+                node.setOutputLabel(i, state->outputLabels[i]);
         if (node.stored() != state->stored)
             node.setStored(state->stored);
     }

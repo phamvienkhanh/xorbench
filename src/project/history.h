@@ -1,8 +1,11 @@
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
+#include <string>
 #include <vector>
 
 #include "core/graph.h"
@@ -15,6 +18,13 @@ class History {
 public:
     // Thêm một bước nếu trạng thái khác bước hiện tại. Gọi sau evaluate(), khi người dùng không thao tác dở.
     void record(const Graph& graph, const std::vector<ProjectNode>& placed);
+
+    // Bắt đầu lại từ một project vừa mở hoặc vừa tạo: không undo được qua điểm này.
+    void reset(const Graph& graph, const std::vector<ProjectNode>& placed);
+
+    // Trạng thái đã lưu ra file. isSaved() so với graph hiện tại, nên undo về đúng chỗ đó cũng tính là đã lưu.
+    void markSaved(const Graph& graph, const std::vector<ProjectNode>& placed);
+    bool isSaved(const Graph& graph, const std::vector<ProjectNode>& placed) const;
 
     bool canUndo() const { return current_ > 0; }
     bool canRedo() const { return current_ + 1 < steps_.size(); }
@@ -31,6 +41,9 @@ private:
         std::vector<int> choices;
         std::vector<Bytes> locals;
         std::vector<bool> toggles;
+        std::vector<std::optional<std::int64_t>> numbers;
+        std::vector<std::string> inputLabels;  // tên người dùng đặt cho port
+        std::vector<std::string> outputLabels;
         Bytes stored;
     };
 
@@ -48,4 +61,5 @@ private:
 
     std::vector<Step> steps_{Step{}};  // bước đầu là canvas trống
     std::size_t current_ = 0;
+    Step saved_;
 };

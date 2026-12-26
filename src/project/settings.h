@@ -17,11 +17,22 @@ enum class WireStyle {
     Stepped,  // chỉ có đoạn ngang và dọc
 };
 
+// Bảng màu của giao diện; màu của từng theme nằm trong editor/theme.h.
+enum class ThemeId {
+    Dark,
+    Midnight,
+    Nord,
+    Dracula,
+    Gruvbox,
+    Light,
+};
+
 // Lựa chọn của người dùng, lưu riêng với file project.
 struct Settings {
     FlowMode flow = FlowMode::OnChange;
     bool showFps = true;
     WireStyle wire = WireStyle::Curved;
+    ThemeId theme = ThemeId::Dark;
 };
 
 // $XDG_CONFIG_HOME/xorbench/settings.json hoặc ~/.config/...; rỗng nếu không xác định được.
