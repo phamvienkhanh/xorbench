@@ -29,8 +29,9 @@ std::vector<Number> repeatNumbers(GroupRole role)
 {
     if (role != GroupRole::Outputs)
         return {};
-    // Hai số sau chỉ dùng khi lặp theo khối; "split" là vị trí của port, trống = port đầu tiên cắt được.
-    return {{"rounds", -1, "", 10}, {"block size", -2, "", 16}, {"split", -3, ""}};
+    // "block size" và "split" chỉ dùng khi lặp theo khối. Ba số cuối là vị trí của port;
+    // "split" trống = port đầu tiên cắt được, hai số kia trống = không dùng.
+    return {{"rounds", -1, "", 10}, {"block size", -2, "", 16}, {"split", -3, ""}, {"rounds from", -3, ""}, {"stop when", -3, ""}};
 }
 
 std::vector<Toggle> joinToggles(GroupRole role)
@@ -138,7 +139,7 @@ std::string GroupEndNode::repeat(std::vector<Bytes>& out)
             out[i] = done_->values[i];
             setOutputState(static_cast<int>(i), done_->states[i]);
         }
-        setStatus("Ran " + std::to_string(next.rounds) + (next.rounds == 1 ? " round" : " rounds"));
+        setStatus(done_->status);
         return done_->error;
     }
     if (busy()) {

@@ -19,6 +19,8 @@ struct RepeatPlan {
     std::int64_t rounds = 0;  // khi cắt khối thì tính theo dữ liệu lúc chạy
     int blockPort = -1;       // input được cắt thành khối, mỗi vòng một khối; -1 = không cắt
     std::size_t blockSize = 0;
+    int roundsPort = -1;      // input cho số vòng, thay cho rounds; -1 = không dùng
+    int stopPort = -1;        // output bool: vòng nào ra true thì dừng ở đó; -1 = chạy đủ số vòng
     bool join = false;    // ghép kết quả của mọi vòng, thay vì lấy của vòng cuối
     bool varies = false;  // bên trong có node Previous Round hoặc Round Number của nhóm này
 
@@ -35,6 +37,7 @@ struct RepeatResult {
     std::string error;
     std::vector<Bytes> values;
     std::vector<OutputState> states;
+    std::string status{};
 };
 
 // Một lần chạy lặp trên bản sao của nhóm. Hai lần có cùng key thì cho cùng kết quả.

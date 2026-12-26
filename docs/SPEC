@@ -576,7 +576,7 @@ Chi tiết đã chốt:
 - `Each block` cắt một input thành khối (mặc định 16 byte, chọn input ở `split`), mỗi vòng một khối. Output được ghép lại từ mọi khối (xem Bước 37); bool và number thì lấy của vòng cuối. Khối cuối có thể ngắn hơn. Dữ liệu rỗng thì chạy 0 vòng.
 - cách đưa kết quả sang vòng sau: xem Bước 37.
 - mở nhóm ra thì bên trong hiện dữ liệu của vòng đầu.
-- chạy nền trên bản sao của nhóm, tối đa 100.000 vòng. Khung nhóm hiện vòng đang chạy và nút `Stop`; đã dừng thì có nút `Run again`. Đổi dữ liệu thì tự chạy lại.
+- chạy nền trên bản sao của nhóm, tối đa 1.000.000 vòng (Bước 39 nâng từ 100.000). Khung nhóm hiện vòng đang chạy và nút `Stop`; đã dừng thì có nút `Run again`. Đổi dữ liệu thì tự chạy lại.
 - vòng nào lỗi thì báo lỗi kèm số vòng. Giá trị giữ cho vòng sau mà ở nhánh tắt thì vòng sau dùng lại giá trị cũ.
 - không lặp được nhóm có Write File. Random và Keygen giữ nguyên giá trị ở mọi vòng. Nhóm lặp nằm trong nhóm lặp được.
 
@@ -599,3 +599,10 @@ Chi tiết đã chốt:
 - số dư luôn từ 0 trở lên, kể cả khi a âm. Thương được làm tròn sao cho a = b * thương + dư.
 - `Compare` có thêm kiểu `Number` với điều kiện `=`, `<`, `>`.
 - node `Number to Text` (nhóm Convert): viết số ở hệ 10 hoặc 16, thêm số 0 ở đầu cho đủ số chữ số, ví dụ 42 thành `0042`.
+
+## Bước 39: Dừng sớm
+Chi tiết đã chốt:
+- `stop when` trong panel của nhóm: chọn một output kiểu bool. Vòng nào output đó ra `true` thì dừng, kết quả là của vòng đó. Dùng được với cả `N times` và `Each block`; có bật ghép kết quả thì ghép tới hết vòng dừng.
+- chạy hết mà không vòng nào ra `true`: output đó ra `false`, các output khác không hoạt động (trừ output đang ghép), để giá trị của vòng cuối không bị hiểu nhầm là kết quả.
+- `rounds from`: lấy số vòng từ một input kiểu number, không chọn thì dùng số trong panel. Port chỉ để nhận số vòng thì không cần nối vào đâu bên trong nhóm.
+- giới hạn số vòng nâng lên 1.000.000. Dò 1.000.000 PIN bằng SHA-256 mất khoảng 7 giây ở bản release.

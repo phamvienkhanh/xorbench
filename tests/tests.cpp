@@ -2611,10 +2611,10 @@ void testRepeat()
     evaluateGroups(graph, bench.placed, types);
     CHECK(out.busy());
 
-    for (const std::int64_t bad : {0, 100001, -1}) {
+    for (const std::int64_t bad : {0, 1000001, -1}) {
         out.setNumber(0, bad);
         finish();
-        CHECK(out.error() == "rounds must be 1 to 100000" && result().empty());
+        CHECK(out.error() == "rounds must be 1 to 1000000" && result().empty());
     }
     out.setNumber(0, 7);
     finish();
@@ -2734,6 +2734,140 @@ void testRepeatText()
 }
 
 // Bộ đếm vòng, lỗi giữa chừng, nhánh tắt và những node không được lặp.
+// Nhóm dò PIN từ SHA-256 của nó: input là hash, output là pin và found.
+struct PinSearch {
+    Bench bench;
+    NodeId target = bench.add("Hex");
+    NodeId count = bench.add("Round Number");
+    NodeId digits = bench.add("Number to Text");
+    NodeId hash = bench.add("Hash");
+    NodeId compare = bench.add("Compare");
+    NodeId pin = bench.add("Text");
+    NodeId group = 0;
+
+    PinSearch()
+    {
+        Graph& graph = bench.graph;
+        graph.find(digits)->setLocal(1, toBytes("4"));
+        CHECK(graph.connect(count, 0, digits, 0) && graph.connect(digits, 0, hash, 0) && graph.connect(hash, 0, compare, 0)
+              && graph.connect(target, 0, compare, 1) && graph.connect(digits, 0, pin, 0));
+        group = makeGroup(graph, bench.placed, {count, digits, hash, compare}, builtinNodes()).id;
+        CHECK(addPort(end(GroupRole::Outputs)) && graph.connect(compare, 0, endOf(graph, bench.placed, group, GroupRole::Outputs), 1));
+        end(GroupRole::Outputs).setOutputLabel(1, "found");
+        end(GroupRole::Outputs).setChoice(0, 1);
+        look("0427");
+    }
+    Node& end(GroupRole role) { return *bench.graph.find(endOf(bench.graph, bench.placed, group, role)); }
+    void look(const std::string& secret)
+    {
+        Graph one;
+        const NodeId id = add<HashNode>(one);
+        one.find(id)->setLocal(0, toBytes(secret));
+        evaluate(one);
+        bench.graph.find(target)->setLocal(0, one.find(id)->outputValue(0));
+    }
+    void finish() { finishRepeats(bench.graph, bench.placed); }
+    std::string found() { return toString(bench.graph.find(pin)->outputValue(0)); }
+};
+
+void testRepeatStop()
+{
+    PinSearch search;
+    Graph& graph = search.bench.graph;
+    Node& out = search.end(GroupRole::Outputs);
+    Node& in = search.end(GroupRole::Inputs);
+    evaluateGroups(graph, search.bench.placed, builtinNodes());
+    CHECK(canStop(out, 1) && !canStop(out, 0) && !canCount(in, 0));
+    out.setNumber(Rounds, 10000);
+    out.setNumber(StopWhen, 1);
+    search.finish();
+    CHECK(search.found() == "0427" && out.status() == "Found in round 428 of 10000" && boolText(out.outputValue(1)) == "true");
+    search.look("0000");  // ngay vòng đầu
+    search.finish();
+    CHECK(search.found() == "0000" && out.status() == "Found in round 1 of 10000");
+
+    // Không tìm thấy thì không đưa ra giá trị của vòng cuối.
+    out.setNumber(Rounds, 300);
+    search.look("0300");
+    search.finish();
+    CHECK(search.found().empty() && graph.find(search.pin)->inactive() && out.error().empty());
+    CHECK(out.status() == "Ran 300 rounds, \"found\" was never true" && boolText(out.outputValue(1)) == "false");
+    search.look("0299");  // vòng cuối
+    search.finish();
+    CHECK(search.found() == "0299" && out.status() == "Found in round 300 of 300");
+    // Ghép các vòng: lấy tới hết vòng dừng.
+    out.setToggle(0, true);
+    search.look("0002");
+    search.finish();
+    CHECK(search.found() == "000000010002");
+    search.look("9999");
+    out.setNumber(Rounds, 2);
+    search.finish();
+    CHECK(search.found() == "00000001" && boolText(out.outputValue(1)) == "false");
+    out.setToggle(0, false);
+
+    // Số vòng lấy từ một input: port mới không cần nối vào đâu bên trong.
+    const NodeId amount = search.bench.add("Math");
+    graph.find(amount)->setLocal(0, toBytes("300"));
+    graph.find(amount)->setLocal(1, toBytes("1"));
+    CHECK(addPort(in) && canCount(in, 1) && graph.connect(amount, 0, endOf(graph, search.bench.placed, search.group, GroupRole::Inputs), 1));
+    in.setInputLabel(1, "limit");
+    out.setNumber(RoundsFrom, 1);
+    search.look("0300");
+    search.finish();
+    CHECK(search.found() == "0300" && out.status() == "Found in round 301 of 301");
+    graph.find(amount)->setLocal(1, toBytes("0"));  // chỉ đổi số vòng
+    search.finish();
+    CHECK(search.found().empty() && out.status().starts_with("Ran 300 rounds"));
+    graph.find(amount)->setLocal(0, toBytes("0"));
+    search.finish();
+    CHECK(out.error() == "\"limit\" must be 1 to 1000000");
+    graph.disconnect(endOf(graph, search.bench.placed, search.group, GroupRole::Inputs), 1);
+    search.finish();
+    CHECK(out.error() == "\"limit\" must be 1 to 1000000");
+    removePort(in, 1);  // mất port thì lại dùng số trong panel
+    search.finish();
+    CHECK(out.error().empty() && out.status().starts_with("Ran 2 rounds"));
+
+    // Lưu và nạp giữ điều kiện dừng. Port dừng không còn là bool thì báo lỗi, bị xóa thì chạy đủ số vòng.
+    out.setNumber(Rounds, 10000);
+    search.look("0042");
+    Project copy;
+    copyNodes(graph, search.bench.placed, {search.target, search.group, search.pin}, true, copy.graph, copy.nodes, 0, 0, builtinNodes());
+    Project again = importProject(exportProject(copy, builtinNodes()), builtinNodes());
+    finishRepeats(again.graph, again.nodes);
+    CHECK(std::any_of(again.graph.nodes().begin(), again.graph.nodes().end(),
+                      [](const auto& n) { return n.second->status() == "Found in round 43 of 10000"; }));
+    out.setNumber(Rounds, 5);
+    const NodeId outId = endOf(graph, search.bench.placed, search.group, GroupRole::Outputs);
+    CHECK(graph.connect(search.digits, 0, outId, 1));
+    search.finish();
+    CHECK(out.error() == "\"found\" must be true or false to stop");
+    removePort(out, 1);
+    search.finish();
+    CHECK(out.error().empty() && out.status() == "Ran 5 rounds" && search.found() == "0004");
+
+    // Lặp theo khối cũng dừng được: ghép tới hết khối có "!".
+    Bench blocks;
+    const NodeId data = blocks.add("Text");
+    const NodeId check = blocks.add("Check");
+    const NodeId pass = blocks.add("Text");
+    const NodeId view = blocks.add("Text");
+    blocks.graph.find(data)->setLocal(0, toBytes("abcd!efg"));
+    blocks.graph.find(check)->setChoice(0, 1);
+    blocks.graph.find(check)->setLocal(1, toBytes("!"));
+    CHECK(blocks.graph.connect(data, 0, pass, 0) && blocks.graph.connect(pass, 0, check, 0) && blocks.graph.connect(pass, 0, view, 0));
+    const NodeId box = makeGroup(blocks.graph, blocks.placed, {pass, check}, builtinNodes()).id;
+    const NodeId boxOut = endOf(blocks.graph, blocks.placed, box, GroupRole::Outputs);
+    Node& ends = *blocks.graph.find(boxOut);
+    CHECK(addPort(ends) && blocks.graph.connect(check, 0, boxOut, 1));
+    ends.setChoice(0, 2);
+    ends.setNumber(BlockSize, 2);
+    ends.setNumber(StopWhen, 1);
+    finishRepeats(blocks.graph, blocks.placed);
+    CHECK(toString(blocks.graph.find(view)->outputValue(0)) == "abcd!e" && ends.status() == "Found in round 3 of 4");
+}
+
 void testRepeatRounds()
 {
     Bench bench;
@@ -2885,13 +3019,13 @@ void testRepeatBlocks()
 
     // Dữ liệu quá nhiều khối, và dữ liệu rỗng.
     out.setNumber(1, 1);
-    graph.find(data)->setLocal(0, Bytes(100'001, 0));
+    graph.find(data)->setLocal(0, Bytes(1'000'001, 0));
     CHECK(graph.connect(data, 0, view, 0));
     choose(*graph.find(ecb), "ECB");
     graph.find(ecb)->setToggle(0, true);
     graph.find(mix)->setToggle(0, true);
     finish();
-    CHECK(out.error() == "100001 blocks, at most 100000: use a larger block size");
+    CHECK(out.error() == "1000001 blocks, at most 1000000: use a larger block size");
     graph.find(data)->setLocal(0, {});
     finish();
     CHECK(out.error().empty() && out.outputValue(0).empty() && out.status() == "Ran 0 rounds");
@@ -3637,6 +3771,7 @@ int main()
     testGroupActions();
     testRepeat();
     testRepeatText();
+    testRepeatStop();
     testRepeatRounds();
     testRepeatBlocks();
     testNodeGroups();

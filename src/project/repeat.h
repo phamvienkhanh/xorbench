@@ -14,6 +14,13 @@
 // Nhóm có khung `group` được lặp ra sao; on = false nếu không lặp.
 RepeatPlan repeatPlan(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId group);
 
+// Các giá trị này nằm trong numbers() của node Outputs.
+enum RepeatNumber { Rounds, BlockSize, Split, RoundsFrom, StopWhen };
+
+// Input này dùng làm số vòng được. Port chỉ để nhận số vòng thì không nối vào đâu bên trong nên không có kiểu.
+bool canCount(const Node& in, int port);
+// Output này dùng làm điều kiện dừng được.
+bool canStop(const Node& out, int port);
 // Input này cắt thành khối được, tức là có dữ liệu bytes hoặc text.
 bool canSplit(const Node& in, int port);
 

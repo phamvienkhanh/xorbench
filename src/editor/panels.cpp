@@ -325,8 +325,9 @@ void Editor::drawProperties()
         if (ImGui::InputTextWithHint("##name", node.title().c_str(), &name))
             node.setName(name);
     }
+    const RepeatPlan plan = node.groupRole() == GroupRole::Shell ? repeatPlan(graph_, projectNodes(), id) : RepeatPlan{};
     if (node.groupRole() == GroupRole::Shell)
-        drawRepeat(repeatPlan(graph_, projectNodes(), id), in, out);
+        drawRepeat(plan, in, out);
     drawChoices(node);
     if (node.body() == BodyKind::Note) {
         ImGui::Spacing();
@@ -361,7 +362,8 @@ void Editor::drawProperties()
             continue;
         const float slot = slotHeight();
         const float top = ImGui::GetCursorPosY();
-        const char* note = graph_.linkTo(view.inputId, i) != nullptr ? "connected" : nullptr;
+        const bool rounds = plan.roundsPort == i;
+        const char* note = rounds ? "number of rounds" : graph_.linkTo(view.inputId, i) != nullptr ? "connected" : nullptr;
         ImGui::PushID(i);
         if (input.renamable) {
             std::string label = input.label;
@@ -370,7 +372,10 @@ void Editor::drawProperties()
         } else {
             portLabel(theme_, input.shownName(), input.type, note, scale_);
         }
-        drawInput(view.inputId, in, i, slot - (ImGui::GetCursorPosY() - top));
+        if (rounds)
+            shortLine(theme_, ValueType::Number, in.inputValue(i));
+        else
+            drawInput(view.inputId, in, i, slot - (ImGui::GetCursorPosY() - top));
         ImGui::PopID();
         if (fillsPanel(input))
             --filling;
@@ -597,22 +602,39 @@ void Editor::drawRepeat(const RepeatPlan& plan, const Node& in, Node& out)
     if (!plan.on)
         return;
     const bool blocks = plan.blockSize > 0;
-    drawNumbers(out, blocks ? -2 : -1);
-    if (plan.blockPort >= 0) {
-        ImGui::TextDisabled("split");
+    // Chọn một port; none là tên của lựa chọn không dùng port nào, nullptr = không có lựa chọn đó.
+    const auto portCombo = [&](RepeatNumber number, int current, const char* none, const auto& ports, const auto& usable) {
+        bool any = current >= 0;
+        for (int i = 0; i < maxGroupPorts; ++i)
+            any = any || usable(i);
+        if (!any)
+            return;
+        const char* label = out.numbers()[number].label.c_str();
+        ImGui::TextDisabled("%s", label);
+        ImGui::PushID(label);
         ImGui::SetNextItemWidth(-FLT_MIN);
-        if (ImGui::BeginCombo("##split", in.inputs()[plan.blockPort].shownName().c_str())) {
+        if (ImGui::BeginCombo("##port", current >= 0 ? ports[current].shownName().c_str() : none)) {
+            if (none != nullptr && ImGui::Selectable(none, current < 0))
+                out.setNumber(number, std::nullopt);
             for (int i = 0; i < maxGroupPorts; ++i) {
-                if (!canSplit(in, i))
+                if (!usable(i))
                     continue;
                 ImGui::PushID(i);
-                if (ImGui::Selectable(in.inputs()[i].shownName().c_str(), i == plan.blockPort))
-                    out.setNumber(2, i);
+                if (ImGui::Selectable(ports[i].shownName().c_str(), i == current))
+                    out.setNumber(number, i);
                 ImGui::PopID();
             }
             ImGui::EndCombo();
         }
-    }
+        ImGui::PopID();
+    };
+    if (plan.roundsPort < 0)
+        drawNumbers(out, blocks ? -2 : -1);
+    if (blocks)
+        portCombo(Split, plan.blockPort, nullptr, in.inputs(), [&](int i) { return canSplit(in, i); });
+    else
+        portCombo(RoundsFrom, plan.roundsPort, "This panel", in.inputs(), [&](int i) { return canCount(in, i); });
+    portCombo(StopWhen, plan.stopPort, "Never", out.outputs(), [&](int i) { return canStop(out, i); });
     for (int i = 0; i < static_cast<int>(out.toggles().size()); ++i) {
         bool on = out.toggles()[i].on;
         if (out.toggles()[i].visible && toggleSwitch(out.toggles()[i].label.c_str(), &on))
