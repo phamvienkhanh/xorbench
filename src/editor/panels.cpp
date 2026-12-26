@@ -276,7 +276,7 @@ void Editor::drawProperties()
             if (editableLabel(theme_, input.name, input.type, note, scale_, label))
                 in.setInputLabel(i, label);
         } else {
-            portLabel(theme_, input.name, input.type, note, scale_);
+            portLabel(theme_, input.shownName(), input.type, note, scale_);
         }
         drawInput(view.inputId, in, i, slot - (ImGui::GetCursorPosY() - top));
         ImGui::PopID();

@@ -224,6 +224,17 @@ void Graph::moveOutputs(NodeId id, const std::vector<int>& moves)
     });
 }
 
+void Graph::moveInputs(NodeId id, const std::vector<int>& moves)
+{
+    std::erase_if(links_, [&](Link& l) {
+        if (l.to != id)
+            return false;
+        l.toPort = moves[l.toPort];
+        return l.toPort < 0;
+    });
+    nodes_.at(id)->dirty_ = true;
+}
+
 const Link* Graph::linkTo(NodeId to, int toPort) const
 {
     const auto it = std::find_if(links_.begin(), links_.end(),

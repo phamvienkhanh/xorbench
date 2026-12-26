@@ -63,6 +63,14 @@ void evaluate(Graph& graph)
         node.keyInfo_.clear();
         if (!waiting && !inactive)
             node.error_ = node.compute(connected, out);
+        if (!node.inputMoves_.empty()) {
+            graph.moveInputs(id, node.inputMoves_);
+            node.inputMoves_.clear();
+            graph.dropHiddenLinks();
+            visited.erase(id);
+            self(self, id);
+            return;
+        }
         if (!node.outputMoves_.empty()) {
             // Sửa dây ngay, trước khi node phía sau đọc nhầm output.
             graph.moveOutputs(id, node.outputMoves_);

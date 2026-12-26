@@ -466,3 +466,13 @@ Chi tiết đã chốt:
 - ký tự được đếm giống Slice ở chế độ Text: mỗi mã Unicode là một ký tự. Chữ có dấu viết dạng tổ hợp (chữ và dấu là hai mã) được đếm là 2.
 - dữ liệu không phải UTF-8 thì vẫn đếm và nhắc trên node.
 - unit test với chữ có dấu, emoji, dữ liệu rỗng, dữ liệu không phải UTF-8.
+
+## Bước 26: node Pack
+- ghép nhiều input thành một gói bytes theo layout, ngược với Unpack.
+
+Chi tiết đã chốt:
+- cú pháp layout giống hệt Unpack, nên dán cùng một layout vào hai node thì tách ra đúng những gì đã ghép. Mỗi trường là một input.
+- trường số mà trường khác lấy làm kích thước (ví dụ `size: u16be` đi với `body: size`) thì tự tính và không có port. Muốn tự nhập độ dài thì ghi `body: *`.
+- trường có kích thước cố định phải đủ đúng số byte; số không vừa kiểu thì báo lỗi, không tự cắt.
+- đổi layout: dây và giá trị đã nhập đi theo tên trường, đổi tên tại chỗ thì giữ. Layout sai hoặc đang gõ dở thì giữ nguyên port và dây cũ.
+- unit test cho các lỗi, đổi layout khi đang nối dây, undo, lưu và nạp, và 200 layout ngẫu nhiên ghép rồi tách.

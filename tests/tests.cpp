@@ -1740,6 +1740,158 @@ void testUnpackWires()
     CHECK((loaded.graph.nodes().at(loaded.nodes[2].id)->outputValue(0) == Bytes{4, 3, 0, 0}));
 }
 
+void testPack()
+{
+    Graph graph;
+    const NodeId id = add<PackNode>(graph);
+    Node& node = *graph.find(id);
+    const auto shown = [&] {
+        std::string names;
+        for (const InputPort& input : node.inputs())
+            if (input.visible)
+                names += input.shownName() + (input.type == ValueType::Number ? "# " : " ");
+        return names;
+    };
+    const auto pack = [&](const char* layout, const std::map<std::string, Bytes>& values) {
+        node.setLocal(0, toBytes(layout));
+        evaluate(graph);
+        for (int i = 1; i < static_cast<int>(node.inputs().size()); ++i)
+            if (const auto it = values.find(node.inputs()[i].label); it != values.end())
+                node.setLocal(i, it->second);
+        evaluate(graph);
+        return node.error();
+    };
+    evaluate(graph);
+    CHECK(shown() == "layout body " && node.error().empty() && node.status() == "Enter data");
+    CHECK(node.outputState(0) == OutputState::Waiting);
+
+    CHECK(pack("magic: 2\nver: u8\nsize: u16be\nbody: size\ntail: *", {{"magic", toBytes("PK")}, {"body", {7, 8, 9}}}).empty());
+    CHECK(shown() == "layout magic ver# body tail " && node.status() == "Enter ver");
+    CHECK(pack("magic: 2\nver: u8\nsize: u16be\nbody: size\ntail: *", {{"ver", toBytes("5")}, {"tail", {1}}}).empty());
+    CHECK(hex(node.outputValue(0)) == "504b05000307080901");
+
+    // Đổi layout: giá trị đã nhập đi theo tên; đổi sang kiểu khác thì bỏ.
+    CHECK(pack("tail: *\nmagic: 2\nver: i16le", {}).empty() && hex(node.outputValue(0)) == "01504b0500");
+    CHECK(pack("tail: *\nMAGIC: 2\nver: i16le", {}).empty() && hex(node.outputValue(0)) == "01504b0500");
+    CHECK(pack("tail: *\nMAGIC: 2\nver: 1", {}).empty() && node.status() == "Enter ver");
+    CHECK(pack("tail: *\nMAGIC: 2\nver", {}).find("line 3") != std::string::npos && shown() == "layout tail MAGIC ver ");
+    CHECK(pack("a: 0\nb: *", {{"b", {4}}}).empty() && hex(node.outputValue(0)) == "04");
+
+    CHECK(pack("a: 2", {{"a", {1, 2, 3}}}) == "a: needs 2 bytes, have 3" && node.outputValue(0).empty());
+    CHECK(pack("a: u8", {{"a", toBytes("256")}}) == "a: 256 does not fit in U8");
+    CHECK(pack("a: u8", {{"a", toBytes("x")}}) == "a: Number must be a whole number");
+    CHECK(pack("n: u8\na: n", {{"a", Bytes(256)}}) == "n: 256 does not fit in U8");
+    CHECK(pack("n: u8\na: n\nb: n", {{"a", {1}}, {"b", {2, 3}}}) == "n is the size of a (1) and b (2): they must be equal");
+    CHECK(pack("n: u8\na: n\nb: n", {{"a", {1, 4}}}).empty() && hex(node.outputValue(0)) == "0201040203");
+    CHECK(pack(" ", {}).empty() && node.status() == "Enter a layout" && shown() == "layout a b ");
+}
+
+// Dây theo trường khi đổi layout, undo, lưu và nạp; và Unpack đọc lại đúng những gì Pack ghi.
+void testPackWires()
+{
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId id = bench.add("Pack");
+    const NodeId a = bench.add("Hex");
+    const NodeId b = bench.add("Hex");
+    const NodeId number = bench.add("Length");
+    const NodeId view = bench.add("Hex");
+    graph.find(a)->setLocal(0, {0xa1, 0xa2});
+    graph.find(b)->setLocal(0, {0xb1});
+    graph.find(number)->setLocal(0, toBytes("12345"));
+    const auto layout = [&](const char* text) {
+        graph.find(id)->setLocal(0, toBytes(text));
+        bench.record();
+        return hex(graph.find(view)->outputValue(0));
+    };
+    layout("n: u8\na: 2\nb: *");
+    CHECK(graph.connect(number, 0, id, 1) && graph.connect(a, 0, id, 2) && graph.connect(b, 0, id, 3));
+    CHECK(graph.connect(id, 0, view, 0));
+    bench.record();
+    CHECK(hex(graph.find(view)->outputValue(0)) == "05a1a2b1");
+    CHECK(layout("b: 1\nn: u16be\na: *") == "b10005a1a2");
+    CHECK(layout("b: 1\nn: u16be\nrenamed: *") == "b10005a1a2" && graph.links().size() == 4);
+    CHECK(layout("b: 1\nn: 2\nrenamed: *").empty() && graph.links().size() == 4);  // number vào bytes vẫn hợp
+    CHECK(graph.find(id)->error() == "n: needs 2 bytes, have 1");
+    CHECK(layout("b: u8\nrenamed: *").empty() && graph.links().size() == 2);  // bytes vào number thì ngắt
+    bench.undo();
+    bench.undo();
+    CHECK(hex(graph.find(view)->outputValue(0)) == "b10005a1a2" && graph.links().size() == 4);
+
+    // Node phía trước đang lỗi thì vẫn đổi được layout.
+    const NodeId bad = bench.add("Decode");
+    graph.find(bad)->setLocal(0, toBytes("!"));
+    CHECK(graph.connect(bad, 0, id, 1));
+    bench.record();
+    CHECK(graph.find(id)->waiting());
+    CHECK(layout("n: u8\nb: *\na: 2").empty() && graph.find(id)->waiting() && graph.linkTo(id, 2)->from == bad);
+    CHECK(graph.linkTo(id, 1)->from == number);
+    graph.find(bad)->setLocal(0, toBytes("AAAA"));
+    bench.record();
+    CHECK(hex(graph.find(view)->outputValue(0)) == "05000000a1a2");
+
+    Project project;
+    project.graph = std::move(bench.graph);
+    project.nodes = bench.placed;
+    project.graph.find(id)->setLocal(1, toBytes("77"));  // giá trị nằm dưới dây, kiểu number
+    const std::string saved = exportProject(project, builtinNodes());
+    Project loaded = importProject(saved, builtinNodes());
+    evaluate(project.graph);
+    evaluate(loaded.graph);
+    const auto dataOf = [](Graph& g, NodeId n) { return g.find(n)->outputValue(0); };
+    CHECK(loaded.graph.links().size() == project.graph.links().size());
+    CHECK(dataOf(loaded.graph, loaded.nodes[0].id) == dataOf(project.graph, id) && !dataOf(project.graph, id).empty());
+    CHECK(loaded.graph.find(loaded.nodes[0].id)->inputs()[1].local == toBytes("77"));
+
+    // Ngẫu nhiên: ghép rồi tách phải ra đúng dữ liệu ban đầu.
+    std::mt19937 random(26);
+    const auto pick = [&](int n) { return static_cast<int>(random() % static_cast<unsigned>(n)); };
+    for (int round = 0; round < 200; ++round) {
+        Graph g;
+        const NodeId packer = add<PackNode>(g);
+        const NodeId unpacker = add<UnpackNode>(g);
+        std::string text;
+        std::vector<Bytes> values;
+        std::string sizeField;
+        bool rest = false;
+        const int count = 1 + pick(10);
+        for (int i = 0; i < count; ++i) {
+            const std::string name = "f" + std::to_string(i);
+            Bytes value(static_cast<std::size_t>(1 + pick(20)));
+            for (std::uint8_t& byte : value)
+                byte = static_cast<std::uint8_t>(random());
+            const int kind = pick(4);
+            if (kind == 0 && !rest) {
+                text += name + ": *\n";
+                rest = true;
+            } else if (kind == 1 && !sizeField.empty()) {
+                text += name + ": " + sizeField + "\n";
+                sizeField.clear();
+            } else if (kind == 2 && sizeField.empty() && !rest && i + 1 < count) {
+                constexpr const char* types[] = {"u8", "i8", "u16le", "u16be", "u32le", "i64be"};
+                text += name + ": " + types[pick(6)] + "\n";
+                sizeField = name;
+                value = toBytes(std::to_string(pick(100)));  // dùng nếu không trường nào lấy nó làm kích thước
+            } else {
+                text += name + ": " + std::to_string(value.size()) + "\n";
+            }
+            values.push_back(value);
+        }
+        g.find(packer)->setLocal(0, toBytes(text));
+        g.find(unpacker)->setLocal(1, toBytes(text));
+        evaluate(g);
+        for (int i = 0; i < count; ++i)
+            if (g.find(packer)->inputs()[i + 1].visible)
+                g.find(packer)->setLocal(i + 1, values[static_cast<std::size_t>(i)]);
+        CHECK(g.connect(packer, 0, unpacker, 0));
+        evaluate(g);
+        CHECK(g.find(packer)->error().empty() && g.find(unpacker)->error().empty());
+        for (int i = 0; i < count; ++i)
+            if (g.find(packer)->inputs()[i + 1].visible)
+                CHECK(g.find(unpacker)->outputValue(i) == values[static_cast<std::size_t>(i)]);
+    }
+}
+
 // Gom Hash và HMAC thành nhóm: port, kiểu, tên, giá trị nhập ở khung, tách ra.
 void testGroup()
 {
@@ -2577,6 +2729,8 @@ int main()
     testKdfAutoWrite();
     testUnpack();
     testUnpackWires();
+    testPack();
+    testPackWires();
     testGroup();
     testGroupTypes();
     testGroupRandom();

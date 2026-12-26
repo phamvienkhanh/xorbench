@@ -353,16 +353,18 @@ private:
 // Đọc 1 đến 8 byte thành chữ số thập phân.
 std::string readNumber(const Bytes& bytes, bool bigEndian, bool isSigned);
 
+// Ghi chữ số thập phân thành size byte. Trả về thông báo lỗi nếu không phải số nguyên hoặc không vừa.
+std::string writeNumber(const std::string& text, std::size_t size, bool bigEndian, bool isSigned, Bytes& bytes);
+
+struct LayoutField;
+
 // Tách data thành nhiều output theo layout nhận từ input. Layout sai thì giữ port và dây cũ.
 class UnpackNode : public Node {
 public:
     UnpackNode();
 
 private:
-    struct Field;
-    static bool parseInteger(std::string spec, Field& field);
-    static std::string parseLayout(const std::string& layout, std::vector<Field>& fields);
-    void applyLayout(const Bytes& layout, const std::vector<Field>& fields);
+    void applyLayout(const Bytes& layout, const std::vector<LayoutField>& fields);
     void storedChanged() override;
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
@@ -403,6 +405,18 @@ private:
     std::unique_ptr<Job> running_;
     std::unique_ptr<Job> done_;  // tham số của result_
     JobResult result_;
+};
+
+// Ghép các input thành data theo layout, ngược với Unpack. Trường độ dài tự tính.
+class PackNode : public Node {
+public:
+    PackNode();
+
+private:
+    void applyLayout(const Bytes& layout, const std::vector<LayoutField>& fields);
+    bool needsInput(int i) const override;
+    void storedChanged() override;
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
 // Khung của một nhóm. Không có port riêng, xem project/group.h.

@@ -54,7 +54,9 @@ add_library(xorbench_nodes STATIC
     src/nodes/number.cpp
     src/nodes/encode.cpp
     src/nodes/kdf.cpp
+    src/nodes/layout.cpp
     src/nodes/unpack.cpp
+    src/nodes/pack.cpp
     src/nodes/group.cpp
     src/nodes/hash.cpp
     src/nodes/aes.cpp

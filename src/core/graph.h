@@ -38,6 +38,7 @@ public:
     void disconnect(NodeId to, int toPort);
     void dropHiddenLinks();  // ngắt dây ở những port đang ẩn hoặc không còn hợp kiểu
     void moveOutputs(NodeId id, const std::vector<int>& moves);  // dây ở output i sang moves[i], -1 = ngắt
+    void moveInputs(NodeId id, const std::vector<int>& moves);
     const Link* linkTo(NodeId to, int toPort) const;
 
 private:

@@ -62,6 +62,7 @@ const std::vector<NodeType>& builtinNodes()
         {"ChaCha20 Encrypt", "ChaCha20-Poly1305", "ChaCha20", NodeIcon::Encrypt, make<ChaChaEncryptNode>},
         {"ChaCha20 Decrypt", "ChaCha20-Poly1305", "ChaCha20", NodeIcon::Decrypt, make<ChaChaDecryptNode>},
         {"Length", "Count bytes or characters", "Tools", NodeIcon::Length, make<LengthNode>},
+        {"Pack", "Build data by a layout", "Tools", NodeIcon::Pack, make<PackNode>},
     };
     return types;
 }

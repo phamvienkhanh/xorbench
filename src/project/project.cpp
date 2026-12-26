@@ -228,6 +228,8 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
                 fail("unknown " + name + " \"" + value.get<std::string>() + "\"");
             node.setChoice(choice, static_cast<int>(option - options.begin()));
         }
+        // stored cũng quyết định port (Pack, Unpack, nhóm).
+        node.setStored(fromHex(item.value("stored", "")));
         const json inputLabels = item.value("inputLabels", json::object());
         for (const auto& [name, value] : inputLabels.items())
             node.setInputLabel(indexOf(node.inputs(), name, &InputPort::name), value.get<std::string>());
@@ -250,7 +252,6 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
             node.setToggle(toggle, value.get<bool>() && !node.toggles()[toggle].actsOutside);
         }
         node.setName(item.value("name", ""));
-        node.setStored(fromHex(item.value("stored", "")));
     }
     for (std::size_t i = 0; i < project.nodes.size(); ++i)
         if (const int group = root.at("nodes")[i].value("group", 0); group != 0)

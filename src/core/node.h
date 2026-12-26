@@ -238,6 +238,8 @@ protected:
     void keepStored(Bytes value) { stored_ = std::move(value); }  // gọi trong compute()
     // Gọi trong compute() khi output đổi chỗ: dây ở output i chuyển sang moves[i], -1 = ngắt.
     void moveOutputs(std::vector<int> moves) { outputMoves_ = std::move(moves); }
+    // Như trên với input. Node được tính lại ngay với dây ở chỗ mới, kết quả của lần này bị bỏ.
+    void moveInputs(std::vector<int> moves) { inputMoves_ = std::move(moves); }
     void setInputType(int i, ValueType type, InputKind kind)
     {
         inputs_[i].type = type;
@@ -310,6 +312,7 @@ private:
     std::vector<OutputState> inputStates_;
     std::vector<OutputState> outputStates_;
     std::vector<int> outputMoves_;
+    std::vector<int> inputMoves_;
     std::string error_;
     std::string status_;
     std::string keyInfo_;

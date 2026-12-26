@@ -38,7 +38,7 @@ struct Theme {
     ImU32 valueTrue;
     ImU32 valueFalse;
 
-    std::array<ImU32, 43> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
+    std::array<ImU32, 44> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
 
     // Kích thước tính bằng pixel ở scale 1.
     float nodeWidth;
@@ -146,7 +146,9 @@ inline Theme darkTheme()
                     // ChaCha20 Encrypt, ChaCha20 Decrypt
                     IM_COL32(245, 130, 95, 255), IM_COL32(100, 205, 220, 255),
                     // Length
-                    IM_COL32(185, 205, 125, 255)},
+                    IM_COL32(185, 205, 125, 255),
+                    // Pack
+                    IM_COL32(225, 170, 100, 255)},
 
         .nodeWidth = 200.0f,
         .rounding = 8.0f,

@@ -62,6 +62,12 @@ std::string NumberToBytesNode::compute(const std::vector<bool>&, std::vector<Byt
         return {};
     }
     const Format format = formatOf(*this);
+    return writeNumber(text, static_cast<std::size_t>(format.size), format.bigEndian, format.isSigned, out[0]);
+}
+
+std::string writeNumber(const std::string& text, std::size_t size, bool bigEndian, bool isSigned, Bytes& bytes)
+{
+    const Format format{static_cast<int>(size), bigEndian, isSigned};
     const std::string tooBig = text + " does not fit in " + format.name();
     const bool negative = text[0] == '-';
     std::uint64_t magnitude = 0;
@@ -78,9 +84,9 @@ std::string NumberToBytesNode::compute(const std::vector<bool>&, std::vector<Byt
     if (magnitude > limit)
         return tooBig;
     const std::uint64_t value = negative ? 0 - magnitude : magnitude;
-    out[0].resize(static_cast<std::size_t>(format.size));
+    bytes.resize(size);
     for (int i = 0; i < format.size; ++i)
-        out[0][static_cast<std::size_t>(format.bigEndian ? format.size - 1 - i : i)] =
+        bytes[static_cast<std::size_t>(format.bigEndian ? format.size - 1 - i : i)] =
             static_cast<std::uint8_t>(value >> (i * 8));
     return {};
 }
