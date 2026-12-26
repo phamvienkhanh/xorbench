@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "core/group_end.h"
 #include "core/node.h"
 #include "core/registry.h"
 
@@ -498,17 +499,5 @@ private:
 };
 
 // Node chuyển tiếp ở ranh giới của nhóm: input i đi thẳng ra output i, kèm trạng thái của nó.
-class GroupEndNode : public Node {
-public:
-    explicit GroupEndNode(GroupRole role);
-    GroupRole groupRole() const override { return role_; }
-
-private:
-    bool needsInput(int) const override { return false; }
-    void storedChanged() override;
-    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
-
-    GroupRole role_;
-};
 
 const std::vector<NodeType>& builtinNodes();

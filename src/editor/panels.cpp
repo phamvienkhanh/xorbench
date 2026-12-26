@@ -325,6 +325,9 @@ void Editor::drawProperties()
         if (ImGui::InputTextWithHint("##name", node.title().c_str(), &name))
             node.setName(name);
     }
+    const RepeatPlan plan = node.groupRole() == GroupRole::Shell ? repeatPlan(graph_, projectNodes(), id) : RepeatPlan{};
+    if (node.groupRole() == GroupRole::Shell)
+        drawRepeat(plan, out);
     drawChoices(node);
     if (node.body() == BodyKind::Note) {
         ImGui::Spacing();
@@ -359,7 +362,10 @@ void Editor::drawProperties()
             continue;
         const float slot = slotHeight();
         const float top = ImGui::GetCursorPosY();
-        const char* note = graph_.linkTo(view.inputId, i) != nullptr ? "connected" : nullptr;
+        const bool counts = plan.roundPort == i;
+        const char* note = counts                                       ? "set by Repeat"
+                           : graph_.linkTo(view.inputId, i) != nullptr ? "connected"
+                                                                        : nullptr;
         ImGui::PushID(i);
         if (input.renamable) {
             std::string label = input.label;
@@ -368,7 +374,8 @@ void Editor::drawProperties()
         } else {
             portLabel(theme_, input.shownName(), input.type, note, scale_);
         }
-        drawInput(view.inputId, in, i, slot - (ImGui::GetCursorPosY() - top));
+        if (!counts)
+            drawInput(view.inputId, in, i, slot - (ImGui::GetCursorPosY() - top));
         ImGui::PopID();
         if (fillsPanel(input))
             --filling;
@@ -586,6 +593,26 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
 }
 
 // Công tắc, nút hành động và thông báo của node.
+// Cách lặp của nhóm, và những port được nối giữa hai vòng.
+void Editor::drawRepeat(const RepeatPlan& plan, Node& end)
+{
+    drawChoices(end);
+    if (!plan.on)
+        return;
+    drawNumbers(end, -1);
+    std::string hint;
+    for (const auto& [output, input] : plan.feedback)
+        hint += "\"" + end.outputs()[output].shownName() + "\" goes into the next round\n";
+    if (plan.roundPort >= 0)
+        hint += "\"round\" counts 0, 1, 2, ...\n";
+    if (plan.feedback.empty())
+        hint += "Give an output and an input the same name to use a result in the next round\n";
+    hint.pop_back();
+    ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
+    ImGui::TextWrapped("%s", hint.c_str());
+    ImGui::PopStyleColor();
+}
+
 // Hành động của node ảnh hưởng tới đâu, để phân biệt hai node cùng loại: tên file hoặc port nó nối tới.
 std::string Editor::actionTarget(NodeId id) const
 {

@@ -52,7 +52,7 @@ std::vector<NodeId> actionsIn(const Graph& graph, const Items& placed, NodeId gr
 {
     std::vector<NodeId> found;
     for (const NodeId id : withContents(placed, {group}))
-        if (graph.nodes().at(id)->actionLabel() != nullptr)
+        if (graph.nodes().at(id)->groupRole() == GroupRole::None && graph.nodes().at(id)->actionLabel() != nullptr)
             found.push_back(id);
     return found;
 }
@@ -62,7 +62,8 @@ std::vector<NodeId> inFlowOrder(const Graph& graph, const std::vector<NodeId>& i
 
 // Chạy hành động của các node trong hàng đợi, lần lượt từ đầu. Dừng ở node còn phải chờ một việc chạy nền
 // phía trước nó, gọi lại sau để chạy tiếp. Node không chạy được (đang chờ input, ở nhánh tắt) thì bỏ qua.
-void runQueued(Graph& graph, std::vector<NodeId>& queue);
+void runQueued(Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types,
+               std::vector<NodeId>& queue);
 
 struct GroupResult {
     NodeId id = 0;      // khung của nhóm mới

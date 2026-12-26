@@ -83,7 +83,7 @@ struct Choice {
 // Thuộc tính kiểu số nguyên của một output, chỉ sửa trong panel. Output ẩn thì số cũng ẩn.
 struct Number {
     std::string label;
-    int output;  // -1 = không thuộc output nào, không hiện trong panel
+    int output;  // số âm = không thuộc output nào, chỉ hiện ở chỗ panel tự vẽ
     std::string hint;  // nghĩa của việc để trống
     std::optional<std::int64_t> value{};
 };
@@ -145,7 +145,7 @@ public:
     bool busy() const { return job_.valid(); }  // đang chạy nền
     bool waiting() const { return waiting_; }  // node phía trước đang lỗi
     bool inactive() const { return inactive_; }  // nằm ở nhánh không được chọn
-    bool canAct() const { return !waiting_ && !inactive_ && !busy(); }
+    virtual bool canAct() const { return !waiting_ && !inactive_ && !busy(); }
     OutputState outputState(int i) const { return error_.empty() ? outputStates_[i] : OutputState::Waiting; }
 
     void setLocal(int input, Bytes value)
@@ -203,6 +203,9 @@ public:
         storedChanged();
         dirty_ = true;
     }
+
+    // Tiến độ của việc chạy nền để hiện trên node, rỗng = không có gì để hiện.
+    virtual std::string progress() const { return {}; }
 
     // Nút hành động riêng của node; nullptr = không có.
     virtual const char* actionLabel() const { return nullptr; }

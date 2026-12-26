@@ -37,6 +37,7 @@ add_library(xorbench_core STATIC
     src/core/graph.cpp
     src/core/value.cpp
     src/core/evaluator.cpp
+    src/core/group_end.cpp
 )
 target_include_directories(xorbench_core PUBLIC src)
 target_link_libraries(xorbench_core PUBLIC Threads::Threads)
@@ -80,6 +81,7 @@ add_library(xorbench_project STATIC
     src/project/project.cpp
     src/project/history.cpp
     src/project/group.cpp
+    src/project/repeat.cpp
     src/project/library.cpp
     src/project/drafts.cpp
     src/project/settings.cpp

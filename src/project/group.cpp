@@ -3,7 +3,7 @@
 #include <functional>
 #include <tuple>
 
-#include "core/evaluator.h"
+#include "project/repeat.h"
 
 namespace {
 
@@ -301,7 +301,8 @@ std::vector<NodeId> inFlowOrder(const Graph& graph, const std::vector<NodeId>& i
     return ordered;
 }
 
-void runQueued(Graph& graph, std::vector<NodeId>& queue)
+void runQueued(Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types,
+               std::vector<NodeId>& queue)
 {
     while (!queue.empty()) {
         const NodeId id = queue.front();
@@ -316,7 +317,7 @@ void runQueued(Graph& graph, std::vector<NodeId>& queue)
             if (std::any_of(before.begin(), before.end(), [&](NodeId b) { return graph.find(b)->busy(); }))
                 return;
             node->runAction();
-            evaluate(graph);
+            evaluateGroups(graph, placed, types);
         }
         queue.erase(queue.begin());
     }

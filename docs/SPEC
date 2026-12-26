@@ -567,3 +567,15 @@ Chi tiết đã chốt:
 - chạy tất cả theo thứ tự dữ liệu đi: tạo khóa xong, kể cả khi tạo ở nền, rồi mới ghi khóa ra file. Node đang chờ input hoặc ở nhánh tắt thì bỏ qua.
 - panel của nhóm có nhiều node thì có mục ACTIONS: mỗi node một hàng, có nút riêng, ghi nó nối tới đâu hoặc ghi vào file nào, và trạng thái hay lỗi của nó.
 - undo, redo hoặc mở project khác khi đang chạy dở thì các node còn lại không chạy nữa.
+
+## Bước 36: Repeat
+- chạy một nhóm nhiều vòng, kết quả vòng trước đưa vào vòng sau.
+
+Chi tiết đã chốt:
+- không thêm node mới, mà thêm lựa chọn `Repeat` vào panel của nhóm. `N times` chạy N vòng rồi lấy kết quả của vòng cuối.
+- output và input của nhóm trùng tên thì tự nối với nhau: output của vòng này là input của vòng sau. Vòng đầu lấy giá trị nối vào từ bên ngoài. Panel ghi rõ những port nào được nối.
+- input kiểu number tên `round` nhận số thứ tự vòng, từ 0.
+- mở nhóm ra thì bên trong hiện dữ liệu của vòng đầu.
+- chạy nền trên bản sao của nhóm, tối đa 100.000 vòng. Khung nhóm hiện vòng đang chạy và nút `Stop`; đã dừng thì có nút `Run again`. Đổi dữ liệu thì tự chạy lại.
+- vòng nào lỗi thì báo lỗi kèm số vòng. Output ở nhánh tắt thì vòng sau dùng lại giá trị cũ.
+- không lặp được nhóm có Write File. Random và Keygen giữ nguyên giá trị ở mọi vòng. Nhóm lặp nằm trong nhóm lặp được.

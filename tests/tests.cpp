@@ -25,6 +25,7 @@
 #include "project/history.h"
 #include "project/library.h"
 #include "project/project.h"
+#include "project/repeat.h"
 #include "project/settings.h"
 #include "key_vectors.h"
 
@@ -2428,8 +2429,8 @@ void testGroupActions()
 
     evaluate(graph);
     for (int i = 0; i < 20000 && !queue.empty(); ++i) {
+        runQueued(graph, bench.placed, builtinNodes(), queue);
         evaluate(graph);
-        runQueued(graph, queue);
         if (!queue.empty()) {
             CHECK(queue.front() == write);
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -2443,11 +2444,191 @@ void testGroupActions()
     CHECK(!written.empty() && toBytes(written) == graph.find(keygen)->outputValue(0));
 
     // Node không chạy được thì bỏ qua, node đã xóa cũng vậy.
-    graph.remove(random);
+    bench.remove(random);
     queue = {random, write};
     graph.find(write)->setLocal(1, {});
-    runQueued(graph, queue);
+    runQueued(graph, bench.placed, builtinNodes(), queue);
     CHECK(queue.empty());
+}
+
+// Chạy tới khi mọi nhóm lặp xong.
+void finishRepeats(Graph& graph, const std::vector<ProjectNode>& placed)
+{
+    const auto busy = [&] {
+        evaluateGroups(graph, placed, builtinNodes());
+        return std::any_of(graph.nodes().begin(), graph.nodes().end(), [](const auto& n) { return n.second->busy(); });
+    };
+    while (busy())
+        std::this_thread::sleep_for(std::chrono::microseconds(200));
+}
+
+void testRepeat()
+{
+    Bench bench;
+    Graph& graph = bench.graph;
+    const auto& types = builtinNodes();
+    const NodeId seed = bench.add("Hex");
+    const NodeId hash = bench.add("Hash");
+    const NodeId view = bench.add("Hex");
+    graph.find(seed)->setLocal(0, toBytes("seed"));
+    CHECK(graph.connect(seed, 0, hash, 0) && graph.connect(hash, 0, view, 0));
+    const NodeId group = makeGroup(graph, bench.placed, {hash}, types).id;
+    const NodeId inId = endOf(graph, bench.placed, group, GroupRole::Inputs);
+    const NodeId outId = endOf(graph, bench.placed, group, GroupRole::Outputs);
+    Node& in = *graph.find(inId);
+    Node& out = *graph.find(outId);
+    const auto finish = [&] { finishRepeats(graph, bench.placed); };
+    const auto sha = [](Bytes data, int rounds) {
+        Graph one;
+        const NodeId id = add<HashNode>(one);
+        for (int i = 0; i < rounds; ++i) {
+            one.find(id)->setLocal(0, data);
+            evaluate(one);
+            data = one.find(id)->outputValue(0);
+        }
+        return data;
+    };
+    const auto result = [&] { return graph.find(view)->outputValue(0); };
+    finish();
+    CHECK(result() == sha(toBytes("seed"), 1) && out.actionLabel() == nullptr);
+
+    // Không có port trùng tên thì vòng nào cũng như nhau; trùng tên thì nối tiếp nhau.
+    out.setChoice(0, 1);
+    out.setNumber(0, 1000);
+    finish();
+    CHECK(result() == sha(toBytes("seed"), 1) && repeatPlan(graph, bench.placed, group).feedback.empty());
+    in.setInputLabel(0, "state");
+    out.setOutputLabel(0, "state");
+    evaluateGroups(graph, bench.placed, types);
+    CHECK(out.busy() && graph.find(view)->waiting() && !out.progress().empty() && std::string(out.actionLabel()) == "Stop");
+    finish();
+    CHECK(result() == sha(toBytes("seed"), 1000) && out.status() == "Ran 1000 rounds" && !out.busy());
+    CHECK(graph.find(hash)->outputValue(0) == sha(toBytes("seed"), 1));  // bên trong hiện vòng đầu
+
+    // Cùng dữ liệu thì không chạy lại; di chuyển node cũng vậy.
+    graph.find(seed)->setLocal(0, toBytes("seed"));
+    for (ProjectNode& p : bench.placed)
+        p.x += 50;
+    evaluateGroups(graph, bench.placed, types);
+    CHECK(!out.busy() && result() == sha(toBytes("seed"), 1000));
+    // Đổi dữ liệu khi đang chạy: kết quả cuối là của dữ liệu mới.
+    out.setNumber(0, 100000);
+    evaluateGroups(graph, bench.placed, types);
+    CHECK(out.busy());
+    graph.find(seed)->setLocal(0, toBytes("other"));
+    out.setNumber(0, 3);
+    finish();
+    CHECK(result() == sha(toBytes("other"), 3));
+
+    // Dừng rồi chạy lại.
+    out.setNumber(0, 100000);
+    evaluateGroups(graph, bench.placed, types);
+    out.runAction();
+    finish();
+    CHECK(result().empty() && out.status() == "Stopped" && std::string(out.actionLabel()) == "Run again");
+    out.setNumber(0, 5);
+    finish();
+    CHECK(result() == sha(toBytes("other"), 5) && out.actionLabel() == nullptr);
+    out.setNumber(0, 100000);
+    evaluateGroups(graph, bench.placed, types);
+    out.runAction();
+    finish();
+    out.runAction();
+    evaluateGroups(graph, bench.placed, types);
+    CHECK(out.busy());
+
+    for (const std::int64_t bad : {0, 100001, -1}) {
+        out.setNumber(0, bad);
+        finish();
+        CHECK(out.error() == "rounds must be 1 to 100000" && result().empty());
+    }
+    out.setNumber(0, 7);
+    finish();
+
+    // Lưu, nạp và undo giữ nguyên cách lặp.
+    {
+        Project project;
+        copyNodes(graph, bench.placed, {seed, group, view}, true, project.graph, project.nodes, 0, 0, types);
+        Project loaded = importProject(exportProject(project, types), types);
+        finishRepeats(loaded.graph, loaded.nodes);
+        bool found = false;
+        for (const auto& [id, node] : loaded.graph.nodes())
+            found = found || (node->title() == "Hex" && node->outputValue(0) == sha(toBytes("other"), 7));
+        CHECK(found);
+    }
+
+    // Nhóm lặp trong nhóm lặp: 4 lần 7 vòng.
+    const NodeId outer = makeGroup(graph, bench.placed, {group}, types).id;
+    Node& outerOut = *graph.find(endOf(graph, bench.placed, outer, GroupRole::Outputs));
+    CHECK(graph.find(endOf(graph, bench.placed, outer, GroupRole::Inputs))->inputs()[0].shownName() == "state");
+    outerOut.setChoice(0, 1);
+    outerOut.setNumber(0, 4);
+    finish();
+    CHECK(result() == sha(toBytes("other"), 28));
+    outerOut.setNumber(0, 100000);
+    evaluateGroups(graph, bench.placed, types);
+    outerOut.runAction();
+    finish();
+    CHECK(outerOut.status() == "Stopped");
+}
+
+// Bộ đếm vòng, lỗi giữa chừng, nhánh tắt và những node không được lặp.
+void testRepeatRounds()
+{
+    Bench bench;
+    Graph& graph = bench.graph;
+    const auto& types = builtinNodes();
+    const NodeId toNumber = bench.add("Number to Bytes");
+    const NodeId concat = bench.add("Concat");
+    const NodeId random = bench.add("Random");
+    const NodeId start = bench.add("Hex");
+    const NodeId view = bench.add("Hex");
+    graph.find(random)->runAction();
+    graph.find(toNumber)->setChoice(0, 0);
+    CHECK(graph.connect(start, 0, concat, 0) && graph.connect(toNumber, 0, concat, 1) && graph.connect(concat, 0, view, 0));
+    evaluate(graph);
+    const NodeId group = makeGroup(graph, bench.placed, {toNumber, concat, random}, types).id;
+    Node& in = *graph.find(endOf(graph, bench.placed, group, GroupRole::Inputs));
+    Node& out = *graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs));
+    const auto finish = [&] { finishRepeats(graph, bench.placed); };
+    CHECK(addPort(in) && graph.connect(endOf(graph, bench.placed, group, GroupRole::Inputs), 1, toNumber, 0));
+    in.setInputLabel(0, "text");
+    out.setOutputLabel(0, "text");
+    in.setInputLabel(1, "round");
+    graph.find(start)->setLocal(0, {0xAA});
+    out.setChoice(0, 1);
+    out.setNumber(0, 3);
+    finish();
+    const Bytes one = graph.find(toNumber)->outputValue(0);
+    CHECK(one == Bytes(one.size(), 0) && !one.empty());  // vòng đầu, round = 0
+    CHECK(graph.find(view)->outputValue(0).size() == 1 + 3 * one.size() && in.inputs()[1].type == ValueType::Number);
+    Bytes expected{0xAA};
+    for (const std::uint8_t round : {0, 1, 2}) {
+        Bytes number(one.size(), 0);
+        number[0] = round;  // little endian
+        expected.insert(expected.end(), number.begin(), number.end());
+    }
+    CHECK(graph.find(view)->outputValue(0) == expected);
+
+    // Số vòng vượt quá một byte: lỗi nằm ở vòng 257.
+    out.setNumber(0, 300);
+    for (int i = 0; i < static_cast<int>(graph.find(toNumber)->choices().size()); ++i)
+        for (int o = 0; o < static_cast<int>(graph.find(toNumber)->choices()[i].options.size()); ++o)
+            if (graph.find(toNumber)->choices()[i].options[o].starts_with("1 byte"))
+                graph.find(toNumber)->setChoice(i, o);
+    finish();
+    CHECK(out.error().starts_with("Round 257: ") && graph.find(view)->waiting());
+    out.setNumber(0, 256);
+    finish();
+    CHECK(out.error().empty() && graph.find(view)->outputValue(0).size() == 257);
+
+    const NodeId write = bench.add("Write File");
+    bench.placed.back().group = group;
+    finish();
+    CHECK(out.error() == "Write File cannot run inside a repeated group");
+    bench.remove(write);
+    finish();
+    CHECK(out.error().empty() && graph.find(view)->outputValue(0).size() == 257);
 }
 
 void testDrafts()
@@ -3153,6 +3334,8 @@ int main()
     testXorCrack();
     testFlipBits();
     testGroupActions();
+    testRepeat();
+    testRepeatRounds();
     testNodeGroups();
     testNote();
     testPackAes();

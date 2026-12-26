@@ -6,7 +6,6 @@
 #include <iterator>
 #include <utility>
 
-#include "core/evaluator.h"
 #include "portable-file-dialogs.h"
 #include "project/group.h"
 
@@ -66,8 +65,8 @@ void Editor::frame(float scale)
     if (openGroup_)
         showGroup(*std::exchange(openGroup_, std::nullopt));
     handleKeys();
-    evaluate(graph_);
-    runQueued(graph_, queue_);
+    evaluateAll();
+    runQueued(graph_, projectNodes(), types_, queue_);
     recordHistory();
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -209,7 +208,7 @@ bool Editor::canGroup() const
 
 void Editor::groupSelected()
 {
-    evaluate(graph_);  // ngắt các dây ở port vừa bị ẩn
+    evaluateAll();  // ngắt các dây ở port vừa bị ẩn
     std::vector<ProjectNode> nodes = projectNodes();
     const GroupResult made = makeGroup(graph_, nodes, selection_, types_);
     if (!made.error.empty()) {
@@ -222,7 +221,7 @@ void Editor::groupSelected()
 
 void Editor::ungroupSelected()
 {
-    evaluate(graph_);
+    evaluateAll();
     std::vector<ProjectNode> nodes = projectNodes();
     std::set<NodeId> freed;
     for (const NodeId id : selection_)
@@ -280,7 +279,7 @@ std::string Editor::groupError(NodeId group) const
     for (const NodeId id : withContents(placed_, {group})) {
         const Node& node = *graph_.nodes().at(id);
         if (!node.error().empty())
-            return node.label() + ": " + node.error();
+            return (node.groupRole() == GroupRole::Outputs ? "" : node.label() + ": ") + node.error();
     }
     return {};
 }
@@ -327,7 +326,16 @@ NodeView Editor::viewOf(const Placed& p) const
             action = sameLabel ? graph_.nodes().at(actions[0])->actionLabel() : "Run";
         if (actions.size() > 1)
             action += " all (" + std::to_string(actions.size()) + ")";
-        const std::string status = working               ? "Working..."
+        // Đang lặp, hoặc lặp dở thì bị dừng: nút của khung điều khiển việc lặp.
+        if (results.actionLabel() != nullptr) {
+            action = results.actionLabel();
+            canAct = true;
+        }
+        const std::string repeating = results.choices()[0].selected == 0  ? ""
+                                      : !results.progress().empty() ? results.progress()
+                                                                    : results.status();
+        const std::string status = !repeating.empty()    ? repeating
+                                   : working             ? "Working..."
                                    : actions.size() == 1 ? graph_.nodes().at(actions[0])->status()
                                                          : "";
         return view(in, out,
@@ -341,7 +349,8 @@ NodeView Editor::viewOf(const Placed& p) const
     const std::string message = !node.error().empty() ? node.error()
                                 : node.inactive()     ? "Inactive branch"
                                 : node.waiting()      ? "Waiting for input"
-                                                      : node.status();
+                                : node.busy() && !node.progress().empty() ? node.progress()
+                                                                          : node.status();
     // Bên trong nhóm, Inputs chỉ có port ra và Outputs chỉ có port vào. Khung nhóm không có port nào.
     const NodeId input = node.groupRole() == GroupRole::Inputs ? p.group : p.id;
     const NodeId output = node.groupRole() == GroupRole::Outputs ? p.group : p.id;
@@ -451,11 +460,21 @@ void Editor::disconnectSelected()
 
 void Editor::runAction(NodeId id)
 {
-    evaluate(graph_);  // input vừa sửa phải có hiệu lực trước khi chạy
-    if (graph_.find(id)->groupRole() == GroupRole::Shell)
+    evaluateAll();  // input vừa sửa phải có hiệu lực trước khi chạy
+    Node* repeated = graph_.find(id)->groupRole() == GroupRole::Shell
+                         ? graph_.find(endOf(graph_, placed_, id, GroupRole::Outputs))
+                         : nullptr;
+    if (repeated != nullptr && repeated->actionLabel() != nullptr)
+        repeated->runAction();
+    else if (repeated != nullptr)
         queue_ = inFlowOrder(graph_, actionsIn(graph_, placed_, id));
     else
         graph_.find(id)->runAction();
+}
+
+void Editor::evaluateAll()
+{
+    evaluateGroups(graph_, projectNodes(), types_);
 }
 
 std::vector<ProjectNode> Editor::projectNodes() const
@@ -480,7 +499,7 @@ void Editor::recordHistory()
 
 void Editor::undo()
 {
-    evaluate(graph_);
+    evaluateAll();
     history_.record(graph_, projectNodes());  // thay đổi của frame trước chưa kịp ghi
     std::vector<ProjectNode> nodes = projectNodes();
     history_.undo(graph_, nodes, types_);
@@ -489,7 +508,7 @@ void Editor::undo()
 
 void Editor::redo()
 {
-    evaluate(graph_);
+    evaluateAll();
     history_.record(graph_, projectNodes());
     std::vector<ProjectNode> nodes = projectNodes();
     history_.redo(graph_, nodes, types_);
@@ -721,7 +740,7 @@ void Editor::openFrom(const std::string& path)
 
 std::string Editor::projectText()
 {
-    evaluate(graph_);  // ngắt các dây ở port vừa bị ẩn
+    evaluateAll();  // ngắt các dây ở port vừa bị ẩn
     // Project cần sở hữu graph, nên mượn graph hiện tại trong lúc xuất.
     Project project;
     project.graph = std::move(graph_);
@@ -888,7 +907,7 @@ void Editor::applyProject(Project project)
     flows_.clear();
     dialogNode_ = 0;
     dialogMessage_.clear();
-    evaluate(graph_);
+    evaluateAll();
     // Không undo ngược về project cũ, nếu không Ctrl+S sẽ ghi nội dung cũ vào file mới.
     history_.reset(graph_, projectNodes());
 

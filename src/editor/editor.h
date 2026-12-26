@@ -20,6 +20,7 @@
 #include "project/history.h"
 #include "project/library.h"
 #include "project/project.h"
+#include "project/repeat.h"
 #include "project/settings.h"
 
 namespace pfd {
@@ -131,6 +132,7 @@ private:
     void drawSavedGroups();
     void drawNodeFooter(NodeId id, Node& node);
     void drawGroupActions(NodeId group);
+    void drawRepeat(const RepeatPlan& plan, Node& end);
     std::string actionTarget(NodeId id) const;
     void drawGroupPorts(NodeId id, Node& end);
     void drawHexGrid(NodeId id, int input, const Bytes& data, bool editable, float height);
@@ -189,6 +191,7 @@ private:
     void resizeNote(ImVec2 origin);
     bool isNote(NodeId id) const { return graph_.nodes().at(id)->body() == BodyKind::Note; }
     void runAction(NodeId id);
+    void evaluateAll();
     std::vector<ProjectNode> projectNodes() const;
     void recordHistory();
     void undo();
