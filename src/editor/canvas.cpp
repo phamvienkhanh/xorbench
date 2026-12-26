@@ -88,9 +88,71 @@ std::string previewText(const Bytes& data, ValueType type)
     return data.size() > 6 ? text + "..." : text;
 }
 
+// Kích thước ghi chú, tọa độ world. File project có thể chứa số bất kỳ.
+ImVec2 noteSize(const Node& note)
+{
+    const auto size = [&](int i, std::int64_t min) {
+        return static_cast<float>(std::clamp<std::int64_t>(note.numbers()[i].value.value_or(0), min, 20000));
+    };
+    return ImVec2(size(0, 100), size(1, 40));
+}
+
+// Với ghi chú, body là dải chữ để cầm kéo và action là góc để đổi kích thước.
+NodeLayout layoutNote(const Node& note, const Theme& theme, ImVec2 min, float scale)
+{
+    const ImVec2 size = noteSize(note);
+    const ImVec2 max = offset(min, size.x * scale, size.y * scale);
+    const float pad = theme.padding * scale;
+    const float text = ImGui::GetFont()->CalcTextSizeA(theme.titleSize * scale, FLT_MAX, size.x * scale - pad * 2,
+                                                       note.name().empty() ? "Note" : note.name().c_str()).y;
+    const float corner = 16.0f * scale;
+    NodeLayout layout;
+    layout.frame = {min, max};
+    layout.body = {min, ImVec2(max.x, std::min(max.y, min.y + text + pad * 2))};
+    layout.action = {ImVec2(max.x - corner, max.y - corner), max};
+    return layout;
+}
+
+// Chuột có đang ở phần nhận click của node không. Phần còn lại của ghi chú là nền canvas.
+bool grabbable(const Node& node, const NodeLayout& layout, ImVec2 mouse)
+{
+    if (node.body() == BodyKind::Note)
+        return layout.body.contains(mouse) || layout.action.contains(mouse);
+    return layout.frame.contains(mouse);
+}
+
+ImU32 noteColor(const Theme& theme, const Node& note)
+{
+    const ImU32 colors[] = {theme.portText,   theme.portNumber, theme.valueTrue,
+                            theme.valueFalse, theme.portBool,   theme.labelText};
+    return colors[note.choices()[0].selected];
+}
+
+void drawNote(ImDrawList* draw, const Theme& theme, const Node& note, const NodeLayout& layout, bool selected, float scale)
+{
+    const ImU32 color = noteColor(theme, note);
+    const float rounding = theme.rounding * scale;
+    const float pad = theme.padding * scale;
+    const Box& frame = layout.frame;
+    draw->AddRectFilled(frame.min, frame.max, withAlpha(color, 30), rounding);
+    draw->AddRect(frame.min, frame.max, selected ? theme.borderSelected : withAlpha(color, 150), rounding,
+                  (selected ? theme.selectedThickness : theme.borderThickness) * scale);
+    draw->PushClipRect(frame.min, frame.max, true);
+    const bool empty = note.name().empty();
+    draw->AddText(ImGui::GetFont(), theme.titleSize * scale, offset(frame.min, pad, pad),
+                  empty ? theme.previewText : theme.titleText, empty ? "Note" : note.name().c_str(), nullptr,
+                  frame.max.x - frame.min.x - pad * 2);
+    for (const float inset : {4.0f, 8.0f, 12.0f})
+        draw->AddLine(offset(frame.max, -inset * scale - 2.0f * scale, -3.0f * scale),
+                      offset(frame.max, -3.0f * scale, -inset * scale - 2.0f * scale), withAlpha(color, 200), scale);
+    draw->PopClipRect();
+}
+
 NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, float scale)
 {
     const Node& node = view.node;
+    if (node.body() == BodyKind::Note)
+        return layoutNote(node, theme, min, scale);
     const float pad = theme.padding * scale;
     const float width = theme.nodeWidth * scale;
     const float textSize = theme.textSize * scale;
@@ -138,6 +200,7 @@ NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, floa
     case BodyKind::Group:
         layout.body = box(theme.buttonHeight * scale);
         break;
+    case BodyKind::Note:
     case BodyKind::None:
         y += pad;
         break;
@@ -433,6 +496,7 @@ void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
     case BodyKind::Group:
         drawButton(draw, theme, body, "Open", true, scale);
         break;
+    case BodyKind::Note:
     case BodyKind::None:
         break;
     }
@@ -546,6 +610,8 @@ void Editor::drawCanvas()
     const ImVec2 canvasMin = ImGui::GetWindowPos();
     const ImVec2 size = ImGui::GetWindowSize();
     canvasSize_ = size;
+    // Ghi chú luôn nằm dưới các node khác.
+    std::stable_partition(placed_.begin(), placed_.end(), [this](const Placed& p) { return isNote(p.id); });
     const bool empty = std::none_of(placed_.begin(), placed_.end(), [this](const Placed& p) { return shown(p); });
     const bool wasPanning = panning_;
     if (panning_) {
@@ -629,6 +695,8 @@ void Editor::drawCanvas()
             dragNode_ = 0;
         }
     }
+    if (resizeNote_ != 0)
+        resizeNote(origin);
     if (wireDrag_ && !ImGui::IsMouseDown(ImGuiMouseButton_Left))
         finishWireDrag(origin);
 
@@ -654,10 +722,15 @@ void Editor::drawCanvas()
         marquee = {ImVec2(std::min(start.x, mouse.x), std::min(start.y, mouse.y)),
                    ImVec2(std::max(start.x, mouse.x), std::max(start.y, mouse.y))};
         selection_.clear();
-        for (const auto& [id, layout] : layouts)
+        for (const auto& [id, layout] : layouts) {
+            // Khoanh các node bên trong một ghi chú lớn thì không chọn cả ghi chú.
+            const bool whole = marquee.contains(layout.frame.min) && marquee.contains(layout.frame.max);
+            if (isNote(id) && !whole)
+                continue;
             if (layout.frame.min.x < marquee.max.x && layout.frame.max.x > marquee.min.x
                 && layout.frame.min.y < marquee.max.y && layout.frame.max.y > marquee.min.y)
                 selection_.insert(id);
+        }
         if (!ImGui::IsMouseDown(ImGuiMouseButton_Left))
             marquee_.reset();
     }
@@ -675,11 +748,19 @@ void Editor::drawCanvas()
                                         source.frame.max.y,     dest.frame.min.y,     dest.frame.max.y,
                                         lane};
     }
+    for (const Placed& p : placed_) {
+        if (!shown(p) || !isNote(p.id))
+            continue;
+        const NodeLayout& layout = layouts.at(p.id);
+        drawNote(draw, theme_, views.at(p.id).node, layout, selection_.contains(p.id), worldScale());
+        if (resizeNote_ == p.id || (hovered && dragNode_ == 0 && layout.action.contains(mousePos)))
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNWSE);
+    }
     drawLinks(ends);
 
     const std::optional<PortRef> target = wireDrag_ ? wireTarget(origin) : std::nullopt;
     for (const Placed& p : placed_) {
-        if (!shown(p))
+        if (!shown(p) || isNote(p.id))
             continue;
         const NodeView& view = views.at(p.id);
         const Node& node = view.node;
@@ -790,9 +871,12 @@ void Editor::drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends)
     std::erase_if(links, [this](const Link& l) { return !linkShown(l); });
     std::stable_partition(links.begin(), links.end(), [&](const Link& l) { return !focused(l); });
 
+    // Chỉ chọn ghi chú thì không làm mờ dây.
+    const bool focusing = std::any_of(selection_.begin(), selection_.end(), [this](NodeId id) { return !isNote(id); });
+
     for (const Link& link : links) {
         const bool glow = focused(link);
-        const bool faded = !selection_.empty() && !glow;
+        const bool faded = focusing && !glow;
         const std::pair key(link.to, link.toPort);
         const std::vector<WirePoint> path = wirePath(settings_.wire, ends.at(key), worldScale());
         const Node& source = *graph_.find(link.from);
@@ -891,7 +975,9 @@ void Editor::drawMinimap(ImVec2 canvasMin, ImVec2 size)
             continue;
         const ImVec2 extent = sizes.at(p.id);
         draw->AddRectFilled(toMap(p.pos.x, p.pos.y), toMap(p.pos.x + extent.x, p.pos.y + extent.y),
-                            withAlpha(theme_.accent(p.type), selection_.contains(p.id) ? 255 : 150), 2.0f * scale_);
+                            isNote(p.id) ? withAlpha(noteColor(theme_, *graph_.find(p.id)), 60)
+                                         : withAlpha(theme_.accent(p.type), selection_.contains(p.id) ? 255 : 150),
+                            2.0f * scale_);
     }
     const ImVec2 viewMin = toMap(-pan_.x, -pan_.y);
     const ImVec2 viewMax = toMap(view.x - pan_.x, view.y - pan_.y);
@@ -908,7 +994,7 @@ void Editor::handleContextClick(ImVec2 origin)
     const ImVec2 mouse = ImGui::GetMousePos();
     for (auto it = placed_.rbegin(); it != placed_.rend(); ++it) {
         const ImVec2 min = offset(origin, it->pos.x * worldScale(), it->pos.y * worldScale());
-        if (!shown(*it) || !layoutNode(viewOf(*it), theme_, min, worldScale()).frame.contains(mouse))
+        if (!shown(*it) || !grabbable(*graph_.find(it->id), layoutNode(viewOf(*it), theme_, min, worldScale()), mouse))
             continue;
         if (!selection_.contains(it->id))
             selection_ = {it->id};
@@ -1030,8 +1116,39 @@ void Editor::moveSelected(ImVec2 origin)
             delta = ImVec2((mouse.x - origin.x) / worldScale() - grab_.x - p.pos.x,
                            (mouse.y - origin.y) / worldScale() - grab_.y - p.pos.y);
     for (Placed& p : placed_)
-        if (selection_.contains(p.id))
+        if (selection_.contains(p.id) || carried_.contains(p.id))
             p.pos = offset(p.pos, delta.x, delta.y);
+}
+
+// Kéo các node đang chọn, cầm ở id. Ghi chú kéo theo những gì nằm gọn trong nó.
+void Editor::startDrag(NodeId id)
+{
+    dragNode_ = id;
+    carried_.clear();
+    const auto frameOf = [this](const Placed& p) { return layoutNode(viewOf(p), theme_, p.pos, 1.0f).frame; };
+    for (const Placed& note : placed_) {
+        if (!selection_.contains(note.id) || !isNote(note.id))
+            continue;
+        const Box area = frameOf(note);
+        for (const Placed& p : placed_)
+            if (shown(p) && area.contains(p.pos) && area.contains(frameOf(p).max))
+                carried_.insert(p.id);
+    }
+}
+
+void Editor::resizeNote(ImVec2 origin)
+{
+    Node* note = graph_.find(resizeNote_);
+    if (note != nullptr) {
+        const ImVec2 mouse = ImGui::GetMousePos();
+        const ImVec2 pos = placedOf(resizeNote_).pos;
+        const float size[] = {(mouse.x - origin.x) / worldScale() + grab_.x - pos.x,
+                              (mouse.y - origin.y) / worldScale() + grab_.y - pos.y};
+        for (int i = 0; i < 2; ++i)
+            note->setNumber(i, std::clamp<std::int64_t>(std::lround(size[i]), i == 0 ? 100 : 40, 20000));
+    }
+    if (note == nullptr || !ImGui::IsMouseDown(ImGuiMouseButton_Left))
+        resizeNote_ = 0;
 }
 
 // Click được xét từ node trên cùng xuống: port, rồi phần thân, rồi khung.
@@ -1049,7 +1166,7 @@ void Editor::handleCanvasClick(ImVec2 origin)
         const NodeLayout layout = layoutNode(view, theme_, min, worldScale());
         const int input = portAt(view, layout, theme_, worldScale(), true, mouse);
         const int output = portAt(view, layout, theme_, worldScale(), false, mouse);
-        if (input < 0 && output < 0 && !layout.frame.contains(mouse))
+        if (input < 0 && output < 0 && !grabbable(node, layout, mouse))
             continue;
 
         const bool inGroup = selection_.contains(id);
@@ -1071,6 +1188,9 @@ void Editor::handleCanvasClick(ImVec2 origin)
         } else if (node.body() == BodyKind::Group
                    && (layout.body.contains(mouse) || ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))) {
             openGroup_ = id;
+        } else if (node.body() == BodyKind::Note && layout.action.contains(mouse)) {
+            resizeNote_ = id;
+            grab_ = ImVec2((layout.frame.max.x - mouse.x) / worldScale(), (layout.frame.max.y - mouse.y) / worldScale());
         } else if (node.actionLabel() != nullptr && layout.action.contains(mouse)) {
             runAction(id);
         } else if (node.body() == BodyKind::Path && layout.body.contains(mouse)
@@ -1087,7 +1207,7 @@ void Editor::handleCanvasClick(ImVec2 origin)
         } else {
             if (inGroup)
                 selection_ = group;  // kéo một node trong nhóm là kéo cả nhóm
-            dragNode_ = id;
+            startDrag(id);
             grab_ = ImVec2((mouse.x - min.x) / worldScale(), (mouse.y - min.y) / worldScale());
         }
         return;

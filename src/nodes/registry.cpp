@@ -65,6 +65,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Pack", "Build data by a layout", "Tools", NodeIcon::Pack, make<PackNode>},
         {"Pad", "PKCS#7, ISO 7816-4, zero", "Tools", NodeIcon::Pad, make<PadNode>},
         {"Unpad", "Remove padding", "Tools", NodeIcon::Unpad, make<UnpadNode>},
+        {"Note", "Text and a colored frame", "Tools", NodeIcon::Note, make<NoteNode>},
     };
     return types;
 }

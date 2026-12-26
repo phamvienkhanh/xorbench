@@ -38,6 +38,7 @@ enum class NodeIcon {
     Pack,
     Pad,
     Unpad,
+    Note,
     Group,
     GroupInputs,
     GroupOutputs,

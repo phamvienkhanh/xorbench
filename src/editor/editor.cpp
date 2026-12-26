@@ -745,7 +745,7 @@ void Editor::updateDraft()
         return;
     }
     const bool changed = !drafted_ || draftVersion_ != history_.version() || ImGui::IsAnyItemActive();
-    const bool dragging = dragNode_ != 0 || wireDrag_;
+    const bool dragging = dragNode_ != 0 || resizeNote_ != 0 || wireDrag_;
     if (!changed || dragging || ImGui::GetTime() < draftTime_ + 10.0)
         return;
     if (!saveDraft() && !std::exchange(draftFailed_, true))

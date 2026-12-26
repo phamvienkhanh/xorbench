@@ -341,6 +341,17 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
             stroke(at(0.73f, 0.14f), at(0.73f, 0.38f));
         break;
     }
+    case NodeIcon::Note: {
+        // Tờ giấy gấp góc với ba dòng chữ.
+        const ImVec2 paper[] = {at(0.20f, 0.14f), at(0.80f, 0.14f), at(0.80f, 0.64f), at(0.58f, 0.86f), at(0.20f, 0.86f)};
+        draw->AddPolyline(paper, 5, ink, line, ImDrawFlags_Closed);
+        const ImVec2 fold[] = {at(0.58f, 0.86f), at(0.58f, 0.64f), at(0.80f, 0.64f)};
+        draw->AddPolyline(fold, 3, ink, line);
+        stroke(at(0.32f, 0.32f), at(0.68f, 0.32f));
+        stroke(at(0.32f, 0.47f), at(0.68f, 0.47f));
+        stroke(at(0.32f, 0.62f), at(0.46f, 0.62f));
+        break;
+    }
     case NodeIcon::Length:
         // Thước kẻ.
         draw->AddRect(at(0.10f, 0.32f), at(0.90f, 0.68f), ink, size * 0.05f, line);

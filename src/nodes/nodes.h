@@ -438,6 +438,15 @@ private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
+// Ghi chú trên canvas: một khung màu có chữ, không có port.
+class NoteNode : public Node {
+public:
+    NoteNode();
+
+private:
+    std::string compute(const std::vector<bool>&, std::vector<Bytes>&) override { return {}; }
+};
+
 // Khung của một nhóm. Không có port riêng, xem project/group.h.
 class GroupNode : public Node {
 public:

@@ -180,6 +180,9 @@ private:
     void disconnectSelected();
     int typeOf(NodeId id) const;
     void moveSelected(ImVec2 origin);
+    void startDrag(NodeId id);
+    void resizeNote(ImVec2 origin);
+    bool isNote(NodeId id) const { return graph_.nodes().at(id)->body() == BodyKind::Note; }
     void runAction(NodeId id);
     std::vector<ProjectNode> projectNodes() const;
     void recordHistory();
@@ -246,6 +249,8 @@ private:
     std::optional<WireDrag> wireDrag_;
     NodeId dragNode_ = 0;
     std::optional<ImVec2> marquee_;  // góc bắt đầu của vùng khoanh chọn, tọa độ world
+    std::set<NodeId> carried_;  // những node nằm gọn trong ghi chú đang kéo, đi theo nó
+    NodeId resizeNote_ = 0;     // ghi chú đang được kéo góc
     ImVec2 grab_;  // khoảng cách từ góc node tới điểm cầm, tọa độ world
 
     NodeId textEdit_ = 0;  // node Text đang được nhập ngay trên canvas

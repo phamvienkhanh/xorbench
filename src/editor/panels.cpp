@@ -292,6 +292,13 @@ void Editor::drawProperties()
             node.setName(name);
     }
     drawChoices(node);
+    if (node.body() == BodyKind::Note) {
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Text");
+        std::string text = node.name();
+        if (ImGui::InputTextMultiline("##note", &text, ImVec2(-FLT_MIN, 200.0f * scale_), ImGuiInputTextFlags_WordWrap))
+            node.setName(text);
+    }
 
     const auto shownOutputs = static_cast<int>(
         showsOutput(node) ? std::count_if(out.outputs().begin(), out.outputs().end(),

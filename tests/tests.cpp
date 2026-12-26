@@ -2200,6 +2200,46 @@ void testGroupRandom()
     CHECK(grouped > 150);
 }
 
+// Ghi chú: chữ, màu, kích thước đi qua undo, chép, gom nhóm, lưu và nạp.
+void testNote()
+{
+    Bench bench;
+    const NodeId note = bench.add("Note");
+    bench.add("Hex");
+    bench.record();
+    Node& node = *bench.graph.find(note);
+    CHECK(node.error().empty() && node.inputs().empty() && node.outputs().empty());
+    node.setName("Bước 1: tạo khóa\nxem RFC 5869");
+    node.setChoice(0, 3);
+    node.setNumber(0, 500);
+    bench.record();
+    const auto same = [](const Node& n) {
+        return n.name() == "Bước 1: tạo khóa\nxem RFC 5869" && n.choices()[0].value() == "Red" && n.numbers()[0].value == 500
+               && n.numbers()[1].value == 140;
+    };
+    CHECK(same(*bench.graph.find(note)));
+    bench.undo();
+    CHECK(bench.graph.find(note)->name().empty() && bench.graph.find(note)->numbers()[0].value == 280);
+    bench.redo();
+    CHECK(same(*bench.graph.find(note)));
+
+    const GroupResult group = makeGroup(bench.graph, bench.placed, {note}, builtinNodes());
+    CHECK(group.id != 0 && bench.graph.links().empty());
+    Project project;
+    project.graph = std::move(bench.graph);
+    project.nodes = bench.placed;
+    Project loaded = importProject(exportProject(project, builtinNodes()), builtinNodes());
+    int found = 0;
+    for (const auto& [id, n] : loaded.graph.nodes())
+        found += n->title() == "Note" && same(*n) ? 1 : 0;
+    CHECK(found == 1);
+    Project copy;
+    copyNodes(project.graph, project.nodes, {group.id}, true, copy.graph, copy.nodes, 0, 0.0f, builtinNodes());
+    CHECK(std::any_of(copy.graph.nodes().begin(), copy.graph.nodes().end(), [&](const auto& n) {
+        return n.second->title() == "Note" && same(*n.second);
+    }));
+}
+
 void testDrafts()
 {
     const fs::path folder = tempDir() / "drafts";
@@ -2899,6 +2939,7 @@ int main()
     testCopyAutoWrite();
     testLibrary();
     testDrafts();
+    testNote();
     testPackAes();
     testHistory();
     testHistoryDelete();

@@ -510,3 +510,13 @@ Chi tiết đã chốt:
 - ECDSA có thêm lựa chọn `Format`, mặc định DER nên project cũ không đổi. Dạng thô dài cố định theo đường cong, ví dụ P-256 là 64 byte, là dạng mà JWT và WebCrypto dùng.
 - chữ ký thô sai độ dài thì kết quả là `false` và node ghi độ dài đúng.
 - so với thư viện `cryptography` của Python trên cả 8 đường cong, theo cả hai chiều.
+
+## Bước 30: ghi chú trên canvas
+- ô chữ và khung màu để chú thích từng vùng, lưu cùng project.
+
+Chi tiết đã chốt:
+- một node Note trong nhóm Tools, không có port. Khung nhỏ là ô chữ, kéo to ra là khung bao một vùng.
+- chữ và màu (6 màu, đi theo theme) sửa ở panel. Kéo góc dưới bên phải để đổi kích thước.
+- ghi chú luôn nằm sau node và dây. Chỉ phần chữ và góc nhận click; phần còn lại là nền canvas, nên vẫn khoanh chọn và click phải bên trong khung được.
+- kéo ghi chú thì những node nằm gọn trong khung đi theo. Khoanh chọn thì chỉ chọn ghi chú khi khoanh trọn khung.
+- chép, dán, undo, gom nhóm, lưu như mọi node khác.

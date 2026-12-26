@@ -29,6 +29,7 @@ enum class BodyKind {
     Hex,      // lưới byte
     Text,     // đoạn text
     Group,    // nút mở nhóm
+    Note,     // khung ghi chú nằm sau các node: name() là chữ, hai number là kích thước, choice là màu
     None,
 };
 
@@ -81,7 +82,7 @@ struct Choice {
 // Thuộc tính kiểu số nguyên của một output, chỉ sửa trong panel. Output ẩn thì số cũng ẩn.
 struct Number {
     std::string label;
-    int output;
+    int output;  // -1 = không thuộc output nào, không hiện trong panel
     std::string hint;  // nghĩa của việc để trống
     std::optional<std::int64_t> value{};
 };
@@ -115,7 +116,7 @@ public:
 
     const std::string& title() const { return title_; }  // tên loại node, không đổi
     virtual std::string label() const { return title_; }  // tên hiển thị, có thể kèm mode và cỡ khóa
-    const std::string& name() const { return name_; }  // tên người dùng đặt cho nhóm; rỗng = chưa đặt
+    const std::string& name() const { return name_; }  // tên người dùng đặt cho nhóm, hoặc chữ của ghi chú
     virtual GroupRole groupRole() const { return GroupRole::None; }
     BodyKind body() const { return body_; }
     const std::vector<InputPort>& inputs() const { return inputs_; }

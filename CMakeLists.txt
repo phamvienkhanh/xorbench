@@ -58,6 +58,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/unpack.cpp
     src/nodes/pack.cpp
     src/nodes/pad.cpp
+    src/nodes/note.cpp
     src/nodes/group.cpp
     src/nodes/hash.cpp
     src/nodes/aes.cpp
