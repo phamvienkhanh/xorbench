@@ -33,7 +33,9 @@ std::vector<std::string> wrapLines(const std::string& text, float fontSize, floa
 bool containsIgnoreCase(const std::string& text, const std::string& part);
 
 // Màu của một giá trị Bool: đúng, sai hoặc chưa có kết quả.
-ImU32 boolColor(const Theme& theme, const Bytes& value);
+// Chữ và màu của một giá trị ngắn (true/false hoặc số).
+std::string shortText(ValueType type, const Bytes& value);
+ImU32 shortColor(const Theme& theme, ValueType type, const Bytes& value);
 
 // Ô vuông màu với biểu tượng của node.
 void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU32 color, NodeIcon icon);

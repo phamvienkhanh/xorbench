@@ -297,4 +297,26 @@ private:
     void choiceChanged() override;
 };
 
+// Số nguyên thành byte, theo thứ tự, kích thước và dấu đang chọn. Không vừa là lỗi.
+class NumberToBytesNode : public Node {
+public:
+    NumberToBytesNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class BytesToNumberNode : public Node {
+public:
+    BytesToNumberNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+// Đọc 1 đến 8 byte thành chữ số thập phân.
+std::string readNumber(const Bytes& bytes, bool bigEndian, bool isSigned);
+
 const std::vector<NodeType>& builtinNodes();

@@ -125,7 +125,7 @@ NodeLayout layoutNode(const Node& node, const Theme& theme, ImVec2 min, float sc
 
     switch (node.body()) {
     case BodyKind::Preview:
-        if (node.outputs()[0].type != ValueType::Bool) {  // số byte của true/false không có ý nghĩa
+        if (!isShort(node.outputs()[previewOutput(node)].type)) {  // số byte của true/false không có ý nghĩa
             layout.countTop = y;
             y += textSize + pad * 0.5f;
         }
@@ -238,6 +238,11 @@ void drawPort(ImDrawList* draw, const Theme& theme, ImVec2 c, ValueType type, bo
         const ImVec2 points[] = {offset(c, 0, -h), offset(c, h, 0), offset(c, 0, h), offset(c, -h, 0)};
         draw->AddConvexPolyFilled(points, 4, fill);
         draw->AddPolyline(points, 4, color, line, ImDrawFlags_Closed);
+    } else if (type == ValueType::Number) {
+        const float h = r * 1.15f;
+        const ImVec2 points[] = {offset(c, -h * 0.75f, -h), offset(c, h, 0), offset(c, -h * 0.75f, h)};
+        draw->AddTriangleFilled(points[0], points[1], points[2], fill);
+        draw->AddPolyline(points, 3, color, line, ImDrawFlags_Closed);
     } else {
         const float h = r * 0.9f;
         draw->AddRectFilled(offset(c, -h, -h), offset(c, h, h), fill, 2.0f * scale);
@@ -361,19 +366,19 @@ void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, NodeId i
     case BodyKind::Preview: {
         const ImVec4 clip(body.min.x, body.min.y, body.max.x - pad, body.max.y);
         draw->AddRectFilled(body.min, body.max, theme.previewBg, rounding);
-        if (node.outputs()[0].type == ValueType::Bool) {
-            const std::string text = boolText(node.outputValue(0));
-            const char* shown = text.empty() ? "no result" : text.c_str();
-            const float width = font->CalcTextSizeA(textSize, FLT_MAX, 0.0f, shown).x;
+        const int shown = previewOutput(node);
+        const ValueType type = node.outputs()[shown].type;
+        if (isShort(type)) {
+            const std::string text = shortText(type, node.outputValue(shown));
+            const float width = font->CalcTextSizeA(textSize, FLT_MAX, 0.0f, text.c_str()).x;
             draw->AddText(font, textSize,
                           ImVec2((body.min.x + body.max.x - width) * 0.5f, (body.min.y + body.max.y - textSize) * 0.5f),
-                          boolColor(theme, node.outputValue(0)), shown);
+                          shortColor(theme, type, node.outputValue(shown)), text.c_str());
             break;
         }
-        const int shown = previewOutput(node);
         const std::string count = std::to_string(node.outputValue(shown).size()) + " bytes";
         draw->AddText(font, textSize, ImVec2(body.min.x, layout.countTop), theme.labelText, count.c_str());
-        const std::string text = previewText(node.outputValue(shown), node.outputs()[shown].type);
+        const std::string text = previewText(node.outputValue(shown), type);
         draw->AddText(font, textSize, offset(body.min, pad, (body.max.y - body.min.y - textSize) * 0.5f),
                       theme.previewText, text.c_str(), nullptr, 0.0f, &clip);
         break;

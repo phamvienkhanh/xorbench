@@ -7,13 +7,15 @@
 
 // Mọi giá trị đi qua dây đều là một dãy byte; kiểu của port cho biết cách hiểu nó.
 // Bytes và Text nối được với nhau theo cả hai chiều, dữ liệu giữ nguyên từng byte.
-// Bool nối vào Bytes hoặc Text thì thành chữ "true"/"false"; port Bool chỉ nhận Bool.
+// Bool nối vào Bytes hoặc Text thì thành chữ "true"/"false"; Number thì thành chữ số thập phân.
+// Port Bool chỉ nhận Bool, port Number chỉ nhận Number.
 using Bytes = std::vector<std::uint8_t>;
 
 enum class ValueType {
     Bytes,
     Text,  // UTF-8
     Bool,  // một byte 0 hoặc 1; rỗng = chưa có kết quả
+    Number,  // số nguyên viết bằng chữ số thập phân; rỗng = chưa có kết quả
 };
 
 inline Bytes toBytes(std::string_view text)
@@ -40,9 +42,15 @@ inline std::string boolText(const Bytes& value)
     return value[0] != 0 ? "true" : "false";
 }
 
+// Giá trị ngắn, hiện trên một dòng thay vì lưới hex hay ô text.
+inline bool isShort(ValueType type)
+{
+    return type == ValueType::Bool || type == ValueType::Number;
+}
+
 inline bool canConvert(ValueType from, ValueType to)
 {
-    return to != ValueType::Bool || from == ValueType::Bool;
+    return from == to || (to != ValueType::Bool && to != ValueType::Number);
 }
 
 inline Bytes convert(const Bytes& value, ValueType from, ValueType to)

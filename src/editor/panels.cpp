@@ -35,7 +35,10 @@ float rightTag(const std::string& tag, ImU32 color, float height, float scale)
 // Tên port bên trái, nhãn kiểu dữ liệu (màu của port) bên phải, kèm ghi chú nếu có.
 void portLabel(const Theme& theme, const std::string& name, ValueType valueType, const char* note, float scale)
 {
-    const char* type = valueType == ValueType::Text ? "text" : valueType == ValueType::Bool ? "bool" : "bytes";
+    const char* type = valueType == ValueType::Text     ? "text"
+                       : valueType == ValueType::Bool   ? "bool"
+                       : valueType == ValueType::Number ? "number"
+                                                        : "bytes";
     ImGui::Spacing();
     rightTag(note != nullptr ? std::string(type) + " - " + note : type, theme.portColor(valueType),
              ImGui::GetTextLineHeight(), scale);
@@ -55,12 +58,11 @@ bool editableLabel(const Theme& theme, const std::string& name, ValueType type, 
     return ImGui::InputTextWithHint("##label", name.c_str(), &label);
 }
 
-// Giá trị của một port Bool, trên một dòng.
-void boolLine(const Theme& theme, const Bytes& value)
+// Giá trị của một port Bool hoặc Number, trên một dòng.
+void shortLine(const Theme& theme, ValueType type, const Bytes& value)
 {
-    const std::string text = boolText(value);
-    ImGui::PushStyleColor(ImGuiCol_Text, boolColor(theme, value));
-    ImGui::TextUnformatted(text.empty() ? "no result" : text.c_str());
+    ImGui::PushStyleColor(ImGuiCol_Text, shortColor(theme, type, value));
+    ImGui::TextUnformatted(shortText(type, value).c_str());
     ImGui::PopStyleColor();
 }
 
@@ -226,7 +228,7 @@ void Editor::drawProperties()
     const auto shownOutputs = static_cast<int>(
         showsOutput(node) ? std::count_if(node.outputs().begin(), node.outputs().end(),
                                           [](const OutputPort& output) {
-                                              return output.visible && output.type != ValueType::Bool;
+                                              return output.visible && !isShort(output.type);
                                           })
                           : 0);
     // Các input hex và text, cùng lưới output, chia đều phần còn trống của panel.
@@ -267,7 +269,7 @@ void Editor::drawProperties()
     ImGui::PushID("output");
     for (int i = 0; showsOutput(node) && i < static_cast<int>(node.outputs().size()); ++i) {
         const OutputPort& output = node.outputs()[i];
-        if (!output.visible || output.type == ValueType::Bool)
+        if (!output.visible || isShort(output.type))
             continue;
         const float slot = slotHeight();
         const float top = ImGui::GetCursorPosY();
@@ -298,10 +300,10 @@ void Editor::drawProperties()
     const float top = ImGui::GetCursorPosY();
     for (int i = 0; i < static_cast<int>(node.outputs().size()); ++i) {
         const OutputPort& output = node.outputs()[i];
-        if (!output.visible || output.type != ValueType::Bool)
+        if (!output.visible || !isShort(output.type))
             continue;
         portLabel(theme_, output.name, output.type, nullptr, scale_);
-        boolLine(theme_, node.outputValue(i));
+        shortLine(theme_, output.type, node.outputValue(i));
     }
     drawNodeFooter(id, node);
     footerHeight_ = ImGui::GetCursorPosY() - top;
@@ -382,8 +384,8 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
 
     switch (input.kind) {
     case InputKind::Data:
-        if (input.type == ValueType::Bool)
-            boolLine(theme_, node.inputValue(i));
+        if (isShort(input.type))
+            shortLine(theme_, input.type, node.inputValue(i));
         else
             ImGui::TextDisabled("%zu bytes", node.inputValue(i).size());
         break;

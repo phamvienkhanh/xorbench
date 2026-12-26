@@ -1244,6 +1244,71 @@ void testSliceOutputs()
     CHECK(graph.links().size() == 1 && graph.linkTo(first, 0) != nullptr);
 }
 
+void testNumberBytes()
+{
+    Graph graph;
+    const NodeId to = add<NumberToBytesNode>(graph);
+    const NodeId from = add<BytesToNumberNode>(graph);
+    Node& write = *graph.find(to);
+    Node& read = *graph.find(from);
+    CHECK(graph.connect(to, 0, from, 0));
+    // order: 0 = LE, 1 = BE. size: 0..3 = 1, 2, 4, 8 byte.
+    const auto encode = [&](const char* number, int order, int size, int sign) {
+        write.setLocal(0, toBytes(number));
+        for (Node* node : {&write, &read}) {
+            node->setChoice(0, order);
+            node->setChoice(1, size);
+            node->setChoice(2, sign);
+        }
+        evaluate(graph);
+        return write.outputValue(0);
+    };
+    CHECK(encode("", 0, 2, 0).empty() && write.error().empty());
+    CHECK((encode("305419896", 0, 2, 0) == Bytes{0x78, 0x56, 0x34, 0x12}) && write.label() == "Number to U32 LE");
+    CHECK((encode("305419896", 1, 2, 0) == Bytes{0x12, 0x34, 0x56, 0x78}) && read.label() == "U32 BE to Number");
+    CHECK((encode(" 258 ", 1, 1, 0) == Bytes{1, 2}) && read.outputValue(0) == toBytes("258"));
+    CHECK((encode("-2", 0, 1, 1) == Bytes{0xfe, 0xff}));
+
+    // Hai đầu của mọi miền giá trị đi và về không đổi; lố một đơn vị là lỗi.
+    const char* limits[4][2][4] = {
+        {{"0", "255", "-1", "256"}, {"-128", "127", "-129", "128"}},
+        {{"0", "65535", "-1", "65536"}, {"-32768", "32767", "-32769", "32768"}},
+        {{"0", "4294967295", "-1", "4294967296"}, {"-2147483648", "2147483647", "-2147483649", "2147483648"}},
+        {{"0", "18446744073709551615", "-1", "18446744073709551616"},
+         {"-9223372036854775808", "9223372036854775807", "-9223372036854775809", "9223372036854775808"}}};
+    for (int size = 0; size < 4; ++size)
+        for (int sign = 0; sign < 2; ++sign)
+            for (int order = 0; order < 2; ++order)
+                for (int i = 0; i < 4; ++i) {
+                    const char* number = limits[size][sign][i];
+                    const Bytes bytes = encode(number, order, size, sign);
+                    if (i < 2)
+                        CHECK(bytes.size() == std::size_t{1} << size && read.outputValue(0) == toBytes(number));
+                    else
+                        CHECK(bytes.empty() && write.error().find("does not fit") != std::string::npos);
+                }
+    for (const char* wrong : {"1.5", "x", "-", "1 2", "0x10", "--1", "+1"})
+        CHECK(encode(wrong, 0, 2, 0).empty() && write.error() == "Number must be a whole number");
+
+    graph.disconnect(from, 0);
+    evaluate(graph);
+    CHECK(read.error().empty() && read.outputValue(0).empty());
+    read.setLocal(0, {1, 2, 3});
+    evaluate(graph);
+    CHECK(read.error() == "U32 LE needs 4 bytes, have 3");
+
+    // Number nối vào text thành chữ số; port number chỉ nhận number.
+    const NodeId text = add<TextNode>(graph);
+    encode("77", 0, 2, 0);
+    CHECK(graph.connect(to, 0, from, 0) && graph.connect(from, 0, text, 0));
+    evaluate(graph);
+    CHECK(graph.find(text)->outputValue(0) == toBytes("77"));
+    const NodeId other = add<TextNode>(graph);
+    const NodeId second = add<NumberToBytesNode>(graph);
+    CHECK(!graph.connect(other, 0, second, 0) && graph.connect(from, 0, second, 0));
+    CHECK(!canConvert(ValueType::Bool, ValueType::Number) && !canConvert(ValueType::Number, ValueType::Bool));
+}
+
 // Ghép IV, ciphertext và tag thành một khối rồi tách ra để giải mã.
 void testPackAes()
 {
@@ -1836,6 +1901,7 @@ int main()
     testSliceOutputs();
     testNumbersKept();
     testInputLabels();
+    testNumberBytes();
     testPackAes();
     testHistory();
     testHistoryDelete();

@@ -33,11 +33,12 @@ struct Theme {
     ImU32 portBytes;
     ImU32 portText;
     ImU32 portBool;
+    ImU32 portNumber;
 
     ImU32 valueTrue;
     ImU32 valueFalse;
 
-    std::array<ImU32, 31> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
+    std::array<ImU32, 33> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
 
     // Kích thước tính bằng pixel ở scale 1.
     float nodeWidth;
@@ -70,6 +71,8 @@ struct Theme {
             return portText;
         case ValueType::Bool:
             return portBool;
+        case ValueType::Number:
+            return portNumber;
         default:
             return portBytes;
         }
@@ -103,6 +106,7 @@ inline Theme darkTheme()
         .portBytes = IM_COL32(80, 200, 180, 255),
         .portText = IM_COL32(240, 185, 80, 255),
         .portBool = IM_COL32(195, 140, 250, 255),
+        .portNumber = IM_COL32(120, 175, 255, 255),
 
         .valueTrue = IM_COL32(110, 210, 130, 255),
         .valueFalse = IM_COL32(240, 110, 110, 255),
@@ -126,7 +130,9 @@ inline Theme darkTheme()
                     IM_COL32(245, 125, 150, 255), IM_COL32(120, 190, 200, 255), IM_COL32(215, 200, 120, 255),
                     IM_COL32(175, 155, 235, 255),
                     // Concat, Slice
-                    IM_COL32(130, 210, 170, 255), IM_COL32(235, 165, 140, 255)},
+                    IM_COL32(130, 210, 170, 255), IM_COL32(235, 165, 140, 255),
+                    // Number to Bytes, Bytes to Number
+                    IM_COL32(125, 170, 235, 255), IM_COL32(165, 195, 250, 255)},
 
         .nodeWidth = 200.0f,
         .rounding = 8.0f,
@@ -190,6 +196,7 @@ inline Theme nordTheme()
     t.portBytes = IM_COL32(143, 188, 187, 255);
     t.portText = IM_COL32(235, 203, 139, 255);
     t.portBool = IM_COL32(200, 160, 195, 255);
+    t.portNumber = IM_COL32(143, 175, 215, 255);
     t.valueTrue = IM_COL32(163, 190, 140, 255);
     t.valueFalse = IM_COL32(230, 135, 145, 255);
     return t;
@@ -215,6 +222,7 @@ inline Theme draculaTheme()
     t.portBytes = IM_COL32(139, 233, 253, 255);
     t.portText = IM_COL32(255, 184, 108, 255);
     t.portBool = IM_COL32(255, 121, 198, 255);
+    t.portNumber = IM_COL32(150, 175, 255, 255);
     t.valueTrue = IM_COL32(80, 250, 123, 255);
     t.valueFalse = IM_COL32(255, 120, 120, 255);
     return t;
@@ -240,6 +248,7 @@ inline Theme gruvboxTheme()
     t.portBytes = IM_COL32(142, 192, 124, 255);
     t.portText = IM_COL32(254, 140, 50, 255);
     t.portBool = IM_COL32(211, 134, 155, 255);
+    t.portNumber = IM_COL32(145, 180, 190, 255);
     t.valueTrue = IM_COL32(184, 187, 38, 255);
     t.valueFalse = IM_COL32(251, 115, 95, 255);
     return t;
@@ -267,6 +276,7 @@ inline Theme lightTheme()
     t.portBytes = IM_COL32(10, 140, 122, 255);
     t.portText = IM_COL32(180, 110, 0, 255);
     t.portBool = IM_COL32(138, 70, 215, 255);
+    t.portNumber = IM_COL32(30, 95, 205, 255);
     t.valueTrue = IM_COL32(20, 125, 55, 255);
     t.valueFalse = IM_COL32(200, 45, 45, 255);
     // Màu node vốn chọn cho nền tối, nên làm đậm lại để nổi trên nền sáng.

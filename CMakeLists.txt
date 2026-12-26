@@ -51,6 +51,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/compare.cpp
     src/nodes/logic.cpp
     src/nodes/slice.cpp
+    src/nodes/number.cpp
     src/nodes/hash.cpp
     src/nodes/aes.cpp
     src/nodes/pkey.cpp

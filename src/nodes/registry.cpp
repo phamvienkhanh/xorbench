@@ -48,6 +48,8 @@ const std::vector<NodeType>& builtinNodes()
         {"Logic", "AND, OR, NOT", "Tools", NodeIcon::Logic, make<LogicNode>},
         {"Concat", "Join pieces", "Tools", NodeIcon::Concat, make<ConcatNode>},
         {"Slice", "Cut out a piece", "Tools", NodeIcon::Slice, make<SliceNode>},
+        {"Number to Bytes", "Little or big endian", "Tools", NodeIcon::NumberToBytes, make<NumberToBytesNode>},
+        {"Bytes to Number", "Little or big endian", "Tools", NodeIcon::BytesToNumber, make<BytesToNumberNode>},
     };
     return types;
 }

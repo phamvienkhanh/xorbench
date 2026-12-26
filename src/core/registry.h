@@ -28,6 +28,8 @@ enum class NodeIcon {
     Logic,
     Concat,
     Slice,
+    NumberToBytes,
+    BytesToNumber,
 };
 
 // Một loại node mà người dùng có thể thêm vào.

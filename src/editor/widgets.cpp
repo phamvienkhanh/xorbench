@@ -121,10 +121,19 @@ bool containsIgnoreCase(const std::string& text, const std::string& part)
     return part.empty() || std::search(text.begin(), text.end(), part.begin(), part.end(), same) != text.end();
 }
 
-ImU32 boolColor(const Theme& theme, const Bytes& value)
+std::string shortText(ValueType type, const Bytes& value)
+{
+    if (value.empty())
+        return "no result";
+    return type == ValueType::Bool ? boolText(value) : toString(value);
+}
+
+ImU32 shortColor(const Theme& theme, ValueType type, const Bytes& value)
 {
     if (value.empty())
         return theme.previewText;
+    if (type != ValueType::Bool)
+        return theme.titleText;
     return value[0] != 0 ? theme.valueTrue : theme.valueFalse;
 }
 
@@ -285,6 +294,20 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.345f, 0.16f), at(0.345f, 0.84f));
         stroke(at(0.655f, 0.16f), at(0.655f, 0.84f));
         break;
+    case NodeIcon::NumberToBytes:
+    case NodeIcon::BytesToNumber: {
+        // Số 1 và một khối byte, mũi tên chỉ chiều chuyển.
+        const ImVec2 one[] = {at(0.13f, 0.36f), at(0.25f, 0.26f), at(0.25f, 0.74f)};
+        draw->AddPolyline(one, 3, ink, line * 1.2f);
+        draw->AddRectFilled(at(0.68f, 0.34f), at(0.88f, 0.66f), ink, size * 0.04f);
+        const bool right = icon == NodeIcon::NumberToBytes;
+        const float head = right ? 0.60f : 0.36f;
+        const float back = right ? -0.10f : 0.10f;
+        stroke(at(0.36f, 0.5f), at(0.60f, 0.5f));
+        const ImVec2 arrow[] = {at(head + back, 0.40f), at(head, 0.5f), at(head + back, 0.60f)};
+        draw->AddPolyline(arrow, 3, ink, line);
+        break;
+    }
     case NodeIcon::Hmac:
         // Chìa khóa: hash có kèm key.
         draw->AddCircle(at(0.32f, 0.5f), size * 0.16f, ink, 0, line);

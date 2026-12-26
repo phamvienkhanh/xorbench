@@ -368,3 +368,12 @@ Chi tiết đã chốt:
 - cạnh ô tên chỉ ghi "connected" khi port đang nối dây.
 - tên mới hiện trên node và trong thông báo lỗi. Trên node, tên quá dài thì cắt bớt phần cuối.
 - đổi tên không làm ngắt dây và không tính lại dữ liệu. Tên được lưu vào file project, giữ khi nhân bản, và undo được.
+
+## Bước 17: number và bytes
+- thêm node chuyển number thành bytes và ngược lại theo LE và BE.
+
+Chi tiết đã chốt:
+- thêm kiểu port number: số nguyên, hình tam giác, màu riêng. Trên dây là chữ số thập phân, nên nối vào text hoặc bytes thì ra chữ số. Port number chỉ nhận number.
+- Number to Bytes và Bytes to Number (nhóm Tools): chọn LE/BE, 1/2/4/8 byte, có dấu hoặc không dấu. Mặc định là 4 byte, LE, không dấu. Title hiện lựa chọn, ví dụ `Number to U32 LE`.
+- số không vừa kích thước, hoặc sai số byte, thì báo lỗi, không tự cắt.
+- unit test cho hai đầu của mọi miền giá trị, theo cả hai chiều.
