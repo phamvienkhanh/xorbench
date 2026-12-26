@@ -450,6 +450,23 @@ private:
     std::vector<std::size_t> counts_ = std::vector<std::size_t>(256);
 };
 
+// Đoán khóa XOR lặp của dữ liệu vốn là text. Dò ở nền.
+class XorCrackNode : public Node {
+public:
+    XorCrackNode();
+    ~XorCrackNode() override;
+
+private:
+    struct Job;
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+    void jobDone(JobResult result) override;
+
+    std::unique_ptr<Job> running_;
+    std::unique_ptr<Job> done_;  // việc đã cho ra found_
+    Bytes found_;
+};
+
 // Ghi chú trên canvas: một khung màu có chữ, không có port.
 class NoteNode : public Node {
 public:

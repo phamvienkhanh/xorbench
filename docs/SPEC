@@ -539,3 +539,13 @@ Chi tiết đã chốt:
 - entropy tính theo bit trên mỗi byte. Dữ liệu ngắn không thể đạt 8, nên node ghi kèm mức cao nhất có thể, ví dụ `Entropy 3.91 of 4.00`.
 - chọn cỡ khối 8, 16 (mặc định) hoặc 32 byte. Đếm những khối giống một khối đứng trước; phần lẻ ở cuối không tính.
 - dữ liệu lớn: chỉ xem 1 triệu khối đầu, node có ghi rõ. Biểu đồ và entropy luôn tính trên toàn bộ dữ liệu.
+
+## Bước 33: node XOR Crack
+- dò khóa XOR một byte hoặc khóa lặp, xếp hạng các khóa khả dĩ kèm đoạn giải thử. Chạy nền.
+
+Chi tiết đã chốt:
+- nhóm Analysis. Input `data`, output `result`, `key` và `candidates` (bảng 5 khóa khả dĩ nhất).
+- `Key` chọn khóa lặp (mặc định, dài tới `max key length`, tối đa 256) hoặc khóa một byte. `Use candidate` chọn khóa nào ra port `result` và `key`.
+- chỉ đoán được khi dữ liệu gốc là text, tốt nhất là tiếng Anh; tiếng Việt cũng được. Kết quả không giống text thì node nhắc.
+- cần khoảng 20 đến 40 byte dữ liệu cho mỗi byte khóa. Ít hơn thì khóa thường sai vài byte.
+- chỉ dùng 64 KiB đầu để đoán khóa, `result` thì giải toàn bộ dữ liệu.

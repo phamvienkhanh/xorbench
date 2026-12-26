@@ -2284,6 +2284,76 @@ void testAnalyze()
     CHECK(toString(node.outputValue(1)) == "0");  // AB AA
 }
 
+void testXorCrack()
+{
+    Bench bench;
+    const NodeId id = bench.add("XOR Crack");
+    const NodeId view = bench.add("Text");
+    CHECK(bench.graph.connect(id, 0, view, 0));
+    Node& node = *bench.graph.find(id);
+    const auto crack = [&](const Bytes& data) {
+        node.setLocal(0, data);
+        finishJobs(bench.graph);
+        return toString(node.outputValue(1));
+    };
+    const auto encrypt = [](const std::string& text, const std::string& key) {
+        Bytes data = toBytes(text);
+        for (std::size_t i = 0; i < data.size(); ++i)
+            data[i] ^= static_cast<std::uint8_t>(key[i % key.size()]);
+        return data;
+    };
+    const std::string poem = "Burning 'em, if you ain't quick and nimble\nI go crazy when I hear a cymbal";
+    CHECK(crack({}).empty() && node.error().empty());
+    CHECK(crack(encrypt(poem, "ICE")) == "ICE" && toString(node.outputValue(0)) == poem);
+    CHECK(node.status() == "Key of 3 bytes, 100% readable");
+    CHECK(bench.graph.find(view)->outputValue(0) == toBytes(poem));
+    CHECK(toString(node.outputValue(2)).starts_with("1. 494345  \"ICE\"\n   100% readable: Burning"));
+    CHECK(crack(unhex("1b37373331363f78151b7f2b783431333d78397828372d363c78373e783a393b3736")) == "X");
+
+    const std::string text = "Mật mã học là ngành nghiên cứu các phương pháp giữ kín thông tin. Người gửi dùng khóa để biến "
+                             "bản rõ thành bản mã, và người nhận dùng khóa để làm ngược lại. Ai không có khóa thì không đọc được.";
+    CHECK(crack(encrypt(text, "secret!")) == "secret!" && toString(node.outputValue(0)) == text);
+    // Khóa lặp lại chính nó thì rút gọn.
+    CHECK(crack(encrypt(text, "abab")) == "ab");
+
+    // Chọn ứng viên khác: đổi khóa mà không dò lại.
+    const std::string first = toString(node.outputValue(2));
+    node.setChoice(1, 1);
+    evaluate(bench.graph);
+    CHECK(!node.busy() && node.outputValue(1) != toBytes("ab") && toString(node.outputValue(2)) == first);
+    node.setChoice(1, 0);
+
+    // Khóa một byte: luôn có đủ 5 ứng viên.
+    node.setChoice(0, 1);
+    CHECK(crack(encrypt("attack at dawn", "\x5A")) == "\x5A" && toString(node.outputValue(2)).find("\n5. ") != std::string::npos);
+    CHECK(crack({0xFF}).size() == 1 && node.error().empty());
+
+    node.setChoice(0, 0);
+    CHECK(crack({1}).size() == 1 && node.error().empty());
+    node.setChoice(1, 4);
+    evaluate(bench.graph);
+    CHECK(node.error() == "Only 1 candidate found");
+    node.setChoice(1, 0);
+    for (const char* bad : {"0", "257", "", "x"}) {
+        node.setLocal(1, toBytes(bad));
+        evaluate(bench.graph);
+        CHECK(node.error() == "max key length must be 1 to 256");
+    }
+    node.setLocal(1, toBytes("256"));
+
+    // Đổi dữ liệu khi đang dò: kết quả cuối là của dữ liệu mới. Dữ liệu ngẫu nhiên thì nhắc là không giống text.
+    std::mt19937 random(7);
+    Bytes noise(20000);
+    for (std::uint8_t& byte : noise)
+        byte = static_cast<std::uint8_t>(random());
+    node.setLocal(0, noise);
+    evaluate(bench.graph);
+    CHECK(node.busy() && node.outputValue(0).empty() && bench.graph.find(view)->waiting());
+    CHECK(crack(encrypt(poem, "ICE")) == "ICE");
+    crack(noise);
+    CHECK(node.error().empty() && node.status().find("does not look like text") != std::string::npos);
+}
+
 void testDrafts()
 {
     const fs::path folder = tempDir() / "drafts";
@@ -2984,6 +3054,7 @@ int main()
     testLibrary();
     testDrafts();
     testAnalyze();
+    testXorCrack();
     testNodeGroups();
     testNote();
     testPackAes();

@@ -67,6 +67,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Unpad", "Remove padding", "Bytes", NodeIcon::Unpad, make<UnpadNode>},
         {"Note", "Text and a colored frame", "Tools", NodeIcon::Note, make<NoteNode>},
         {"Analyze", "Entropy, byte counts, repeats", "Analysis", NodeIcon::Analyze, make<AnalyzeNode>},
+        {"XOR Crack", "Guess the key of XORed text", "Analysis", NodeIcon::XorCrack, make<XorCrackNode>},
     };
     return types;
 }

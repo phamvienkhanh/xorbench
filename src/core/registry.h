@@ -40,6 +40,7 @@ enum class NodeIcon {
     Unpad,
     Note,
     Analyze,
+    XorCrack,
     Group,
     GroupInputs,
     GroupOutputs,

@@ -38,7 +38,7 @@ struct Theme {
     ImU32 valueTrue;
     ImU32 valueFalse;
 
-    std::array<ImU32, 48> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
+    std::array<ImU32, 49> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
 
     // Kích thước tính bằng pixel ở scale 1.
     float nodeWidth;
@@ -154,7 +154,9 @@ inline Theme darkTheme()
                     // Note
                     IM_COL32(235, 205, 110, 255),
                     // Analyze
-                    IM_COL32(90, 200, 220, 255)},
+                    IM_COL32(90, 200, 220, 255),
+                    // XOR Crack
+                    IM_COL32(245, 120, 150, 255)},
 
         .nodeWidth = 200.0f,
         .rounding = 8.0f,
