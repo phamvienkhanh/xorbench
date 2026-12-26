@@ -61,7 +61,8 @@ bool loopsBack(const Graph& graph, const std::set<NodeId>& inside)
                     return true;
                 continue;
             }
-            grown = outside.insert(l.to).second || grown;
+            if (!graph.nodes().at(l.to)->inputs()[l.toPort].nextRound)
+                grown = outside.insert(l.to).second || grown;
         }
     }
     return false;
@@ -291,7 +292,7 @@ std::vector<NodeId> inFlowOrder(const Graph& graph, const std::vector<NodeId>& i
         if (!visited.insert(id).second)
             return;
         for (const Link& link : graph.links())
-            if (link.to == id)
+            if (link.to == id && !graph.nodes().at(id)->inputs()[link.toPort].nextRound)
                 visit(link.from);
         if (std::find(ids.begin(), ids.end(), id) != ids.end())
             ordered.push_back(id);
@@ -311,7 +312,9 @@ void runQueued(Graph& graph, const std::vector<ProjectNode>& placed, const std::
             for (bool grown = true; grown;) {
                 grown = false;
                 for (const Link& link : graph.links())
-                    grown = (before.contains(link.to) && before.insert(link.from).second) || grown;
+                    grown = (before.contains(link.to) && !graph.find(link.to)->inputs()[link.toPort].nextRound
+                             && before.insert(link.from).second)
+                            || grown;
             }
             before.erase(id);
             if (std::any_of(before.begin(), before.end(), [&](NodeId b) { return graph.find(b)->busy(); }))

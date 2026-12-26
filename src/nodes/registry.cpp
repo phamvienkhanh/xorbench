@@ -1,3 +1,4 @@
+#include "core/round.h"
 #include "nodes/nodes.h"
 
 namespace {
@@ -69,6 +70,8 @@ const std::vector<NodeType>& builtinNodes()
         {"Analyze", "Entropy, byte counts, repeats", "Analysis", NodeIcon::Analyze, make<AnalyzeNode>},
         {"XOR Crack", "Guess the key of XORed text", "Analysis", NodeIcon::XorCrack, make<XorCrackNode>},
         {"Flip Bits", "Change one bit or byte", "Bytes", NodeIcon::FlipBits, make<FlipBitsNode>},
+        {"Previous Round", "Keep a value for the next round", "Logic", NodeIcon::PreviousRound, make<PreviousRoundNode>},
+        {"Round Number", "Count rounds: 0, 1, 2, ...", "Logic", NodeIcon::RoundNumber, make<RoundNumberNode>},
     };
     return types;
 }

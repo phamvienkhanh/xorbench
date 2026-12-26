@@ -572,12 +572,23 @@ Chi tiết đã chốt:
 - chạy một nhóm nhiều vòng, kết quả vòng trước đưa vào vòng sau.
 
 Chi tiết đã chốt:
-- không thêm node mới, mà thêm lựa chọn `Repeat` vào panel của nhóm. `N times` chạy N vòng rồi lấy kết quả của vòng cuối.
-- `Each block` cắt một input thành khối (mặc định 16 byte, chọn input ở `split`), mỗi vòng một khối. Output không đi vào vòng sau thì được ghép lại từ mọi khối; output đi vào vòng sau, bool và number thì lấy của vòng cuối. Khối cuối có thể ngắn hơn. Dữ liệu rỗng thì chạy 0 vòng.
-- ví dụ CBC: nhóm có XOR và AES-ECB (tắt padding), input `data` và `prev`; nối ciphertext ra hai output, một tên `prev`. IV nối vào `prev` từ bên ngoài. Unit test dựng CBC và CTR theo cách này và so với node AES.
-- output và input của nhóm trùng tên thì tự nối với nhau: output của vòng này là input của vòng sau. Vòng đầu lấy giá trị nối vào từ bên ngoài. Panel ghi rõ những port nào được nối.
-- input kiểu number tên `round` nhận số thứ tự vòng, từ 0.
+- thêm lựa chọn `Repeat` vào panel của nhóm. `N times` chạy N vòng rồi lấy kết quả của vòng cuối.
+- `Each block` cắt một input thành khối (mặc định 16 byte, chọn input ở `split`), mỗi vòng một khối. Output được ghép lại từ mọi khối (xem Bước 37); bool và number thì lấy của vòng cuối. Khối cuối có thể ngắn hơn. Dữ liệu rỗng thì chạy 0 vòng.
+- cách đưa kết quả sang vòng sau: xem Bước 37.
 - mở nhóm ra thì bên trong hiện dữ liệu của vòng đầu.
 - chạy nền trên bản sao của nhóm, tối đa 100.000 vòng. Khung nhóm hiện vòng đang chạy và nút `Stop`; đã dừng thì có nút `Run again`. Đổi dữ liệu thì tự chạy lại.
-- vòng nào lỗi thì báo lỗi kèm số vòng. Output ở nhánh tắt thì vòng sau dùng lại giá trị cũ.
+- vòng nào lỗi thì báo lỗi kèm số vòng. Giá trị giữ cho vòng sau mà ở nhánh tắt thì vòng sau dùng lại giá trị cũ.
 - không lặp được nhóm có Write File. Random và Keygen giữ nguyên giá trị ở mọi vòng. Nhóm lặp nằm trong nhóm lặp được.
+
+## Bước 37: Xử lý lặp bên trong nhóm
+- không bắt nhóm phải có thêm input chỉ để lặp. Ví dụ nối một chuỗi N lần thì nhóm chỉ cần một input là chuỗi đó; việc nối lặp lại được xử lý bên trong nhóm.
+
+Chi tiết đã chốt:
+- bỏ cách nối theo tên port của Bước 36 (output và input trùng tên, input tên `round`). Port trùng tên không còn ý nghĩa gì.
+- node `Previous Round` (nhóm Logic): output `value` là giá trị đã vào `next` ở vòng trước. Vòng đầu lấy `start`; để trống là rỗng, kiểu number thì là 0. Chọn kiểu Bytes, Text hoặc Number.
+- `next` là port duy nhất được nối ngược, vì giá trị vào đó chỉ dùng ở vòng sau. Mọi dây khác vẫn không được tạo vòng lặp.
+- node `Round Number` (nhóm Logic): số thứ tự vòng, từ 0.
+- hai node này theo nhóm gần nhất chứa nó mà đang bật Repeat. Không có nhóm nào thì chúng giữ giá trị của vòng đầu và nhắc bật Repeat.
+- công tắc `Join all rounds` (N times, mặc định tắt) và `Join all blocks` (Each block, mặc định bật): ghép kết quả của mọi vòng. Tắt thì lấy của vòng cuối. Bool và number luôn lấy của vòng cuối.
+- nối chuỗi N lần: bật `Join all rounds` là đủ. Cần dấu ngăn cách thì dùng Concat với `Previous Round`.
+- CBC: XOR và AES-ECB (tắt padding), `Previous Round` có `start` là IV, `next` là ciphertext. CTR: dùng `Round Number`. Unit test dựng cả hai và so với node AES.

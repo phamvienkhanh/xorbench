@@ -42,6 +42,7 @@ struct InputPort {
     bool visible = true;  // port không dùng với lựa chọn hiện tại thì ẩn
     bool renamable = false;
     std::string label{};  // tên người dùng đặt; rỗng thì hiện name
+    bool nextRound = false;  // giữ giá trị cho vòng lặp sau nên được nối ngược; node không nhận giá trị này khi tính
 
     const std::string& shownName() const { return label.empty() ? name : label; }
 };
@@ -142,6 +143,7 @@ public:
     const std::string& error() const { return error_; }
     const std::string& status() const { return status_; }
     unsigned revision() const { return revision_; }  // tăng mỗi khi output đổi
+    std::uint64_t computed() const { return computed_; }  // mốc của lần tính gần nhất, lần sau luôn lớn hơn lần trước
     bool busy() const { return job_.valid(); }  // đang chạy nền
     bool waiting() const { return waiting_; }  // node phía trước đang lỗi
     bool inactive() const { return inactive_; }  // nằm ở nhánh không được chọn
@@ -329,6 +331,7 @@ private:
     std::string status_;
     std::string keyInfo_;
     unsigned revision_ = 0;
+    std::uint64_t computed_ = 0;
     bool waiting_ = false;
     bool inactive_ = false;
     bool dirty_ = true;

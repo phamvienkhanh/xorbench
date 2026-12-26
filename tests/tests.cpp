@@ -2462,6 +2462,14 @@ void finishRepeats(Graph& graph, const std::vector<ProjectNode>& placed)
         std::this_thread::sleep_for(std::chrono::microseconds(200));
 }
 
+// Thêm một node vào bên trong nhóm.
+NodeId addInside(Bench& bench, NodeId group, const std::string& name)
+{
+    const NodeId id = bench.add(name);
+    bench.placed.back().group = group;
+    return id;
+}
+
 void testRepeat()
 {
     Bench bench;
@@ -2475,7 +2483,6 @@ void testRepeat()
     const NodeId group = makeGroup(graph, bench.placed, {hash}, types).id;
     const NodeId inId = endOf(graph, bench.placed, group, GroupRole::Inputs);
     const NodeId outId = endOf(graph, bench.placed, group, GroupRole::Outputs);
-    Node& in = *graph.find(inId);
     Node& out = *graph.find(outId);
     const auto finish = [&] { finishRepeats(graph, bench.placed); };
     const auto sha = [](Bytes data, int rounds) {
@@ -2492,13 +2499,16 @@ void testRepeat()
     finish();
     CHECK(result() == sha(toBytes("seed"), 1) && out.actionLabel() == nullptr);
 
-    // Không có port trùng tên thì vòng nào cũng như nhau; trùng tên thì nối tiếp nhau.
+    // Vòng nào cũng như nhau, tới khi có node giữ kết quả của vòng trước. Nhóm vẫn chỉ có một input.
     out.setChoice(0, 1);
     out.setNumber(0, 1000);
     finish();
-    CHECK(result() == sha(toBytes("seed"), 1) && repeatPlan(graph, bench.placed, group).feedback.empty());
-    in.setInputLabel(0, "state");
-    out.setOutputLabel(0, "state");
+    CHECK(result() == sha(toBytes("seed"), 1) && !repeatPlan(graph, bench.placed, group).varies);
+    const NodeId previous = addInside(bench, group, "Previous Round");
+    CHECK(graph.connect(inId, 0, previous, 0) && graph.connect(previous, 0, hash, 0));
+    evaluateGroups(graph, bench.placed, types);
+    CHECK(graph.find(previous)->status() == "Connect next" && repeatPlan(graph, bench.placed, group).varies);
+    CHECK(graph.connect(hash, 0, previous, 1) && !graph.connect(hash, 0, previous, 0));  // chỉ next được nối ngược
     evaluateGroups(graph, bench.placed, types);
     CHECK(out.busy() && graph.find(view)->waiting() && !out.progress().empty() && std::string(out.actionLabel()) == "Stop");
     finish();
@@ -2557,10 +2567,13 @@ void testRepeat()
         CHECK(found);
     }
 
-    // Nhóm lặp trong nhóm lặp: 4 lần 7 vòng.
+    // Nhóm lặp trong nhóm lặp: 4 lần 7 vòng, mỗi nhóm có node Previous Round riêng.
     const NodeId outer = makeGroup(graph, bench.placed, {group}, types).id;
+    const NodeId outerIn = endOf(graph, bench.placed, outer, GroupRole::Inputs);
     Node& outerOut = *graph.find(endOf(graph, bench.placed, outer, GroupRole::Outputs));
-    CHECK(graph.find(endOf(graph, bench.placed, outer, GroupRole::Inputs))->inputs()[0].shownName() == "state");
+    const NodeId outerPrevious = addInside(bench, outer, "Previous Round");
+    CHECK(graph.connect(outerIn, 0, outerPrevious, 0) && graph.connect(outerPrevious, 0, inId, 0)
+          && graph.connect(outId, 0, outerPrevious, 1));
     outerOut.setChoice(0, 1);
     outerOut.setNumber(0, 4);
     finish();
@@ -2570,6 +2583,90 @@ void testRepeat()
     outerOut.runAction();
     finish();
     CHECK(outerOut.status() == "Stopped");
+}
+
+// Nối một chuỗi N lần từ đúng một input, theo cả hai cách.
+void testRepeatText()
+{
+    const auto& types = builtinNodes();
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId word = bench.add("Text");
+    const NodeId pass = bench.add("Text");
+    const NodeId view = bench.add("Text");
+    graph.find(word)->setLocal(0, toBytes("abc"));
+    CHECK(graph.connect(word, 0, pass, 0) && graph.connect(pass, 0, view, 0));
+    const NodeId group = makeGroup(graph, bench.placed, {pass}, types).id;
+    Node& out = *graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs));
+    const auto finish = [&] { finishRepeats(graph, bench.placed); };
+    const auto result = [&] { return toString(graph.find(view)->outputValue(0)); };
+    CHECK(!out.toggles()[0].visible && !out.toggles()[1].visible);
+    out.setChoice(0, 1);
+    out.setNumber(0, 5);
+    finish();
+    CHECK(result() == "abc" && out.toggles()[0].visible && !out.toggles()[1].visible);
+    out.setToggle(0, true);
+    finish();
+    CHECK(result() == "abcabcabcabcabc");
+    out.setToggle(0, false);
+
+    // Cộng dồn bằng Previous Round, có dấu ngăn cách: bắt đầu từ chính chuỗi đó.
+    const NodeId inId = endOf(graph, bench.placed, group, GroupRole::Inputs);
+    const NodeId outId = endOf(graph, bench.placed, group, GroupRole::Outputs);
+    const NodeId previous = addInside(bench, group, "Previous Round");
+    const NodeId join = addInside(bench, group, "Concat");
+    choose(*graph.find(previous), "Text");
+    graph.find(join)->setChoice(1, 1);
+    CHECK(graph.connect(previous, 0, join, 0) && graph.connect(inId, 0, join, 1) && graph.connect(join, 0, previous, 1)
+          && graph.connect(join, 0, outId, 0));
+    finish();
+    CHECK(result() == "abcabcabcabcabc");  // start để trống
+    CHECK(graph.connect(inId, 0, previous, 0));
+    graph.find(join)->setLocal(8, toBytes(", "));
+    out.setNumber(0, 4);
+    finish();
+    CHECK(result() == "abc, abc, abc, abc, abc");
+    CHECK(graph.find(inId)->inputs()[0].visible && !graph.find(inId)->inputs()[1].visible);
+
+    // Node chỉ ảnh hưởng tới vòng sau, không tới output của vòng này, đổi thì vẫn chạy lại.
+    const NodeId upper = addInside(bench, group, "Concat");
+    graph.find(upper)->setChoice(1, 1);
+    CHECK(graph.connect(join, 0, upper, 0) && graph.connect(upper, 0, previous, 1));
+    graph.find(upper)->setLocal(1, toBytes("!"));
+    out.setNumber(0, 2);
+    finish();
+    CHECK(result() == "abc, abc!, abc");
+    graph.find(upper)->setLocal(1, toBytes("?"));
+    finish();
+    CHECK(result() == "abc, abc?, abc");
+
+    // Gom một phần của vòng lặp thành nhóm con không lặp: node vẫn theo nhóm lặp bên ngoài.
+    const GroupResult inner = makeGroup(graph, bench.placed, {join}, types);
+    CHECK(inner.error.empty());
+    finish();
+    CHECK(result() == "abc, abc?, abc");
+    CHECK(!makeGroup(graph, bench.placed, {previous}, types).error.empty());  // vòng nối đi ra ngoài rồi quay lại
+    CHECK(makeGroup(graph, bench.placed, {previous, inner.id, upper}, types).error.empty());
+    finish();
+    CHECK(result() == "abc, abc?, abc" && graph.find(previous)->status().empty());
+
+    // Lưu, nạp và chép giữ dây nối ngược.
+    {
+        const Project loaded = importProject(exportProject({}, types), types);
+        CHECK(loaded.nodes.empty());
+        Project copy;
+        copyNodes(graph, bench.placed, {word, group, view}, true, copy.graph, copy.nodes, 0, 0, types);
+        CHECK(copy.graph.links().size() == graph.links().size());
+        Project again = importProject(exportProject(copy, types), types);
+        CHECK(again.graph.links().size() == graph.links().size());
+        finishRepeats(again.graph, again.nodes);
+        CHECK(std::any_of(again.graph.nodes().begin(), again.graph.nodes().end(), [](const auto& n) {
+            return n.second->title() == "Text" && toString(n.second->outputValue(0)) == "abc, abc?, abc";
+        }));
+    }
+    out.setChoice(0, 0);
+    finish();
+    CHECK(graph.find(previous)->status() == "Turn on Repeat in its group" && result() == "abc, abc");
 }
 
 // Bộ đếm vòng, lỗi giữa chừng, nhánh tắt và những node không được lặp.
@@ -2591,17 +2688,18 @@ void testRepeatRounds()
     Node& in = *graph.find(endOf(graph, bench.placed, group, GroupRole::Inputs));
     Node& out = *graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs));
     const auto finish = [&] { finishRepeats(graph, bench.placed); };
-    CHECK(addPort(in) && graph.connect(endOf(graph, bench.placed, group, GroupRole::Inputs), 1, toNumber, 0));
-    in.setInputLabel(0, "text");
-    out.setOutputLabel(0, "text");
-    in.setInputLabel(1, "round");
+    const NodeId inId = endOf(graph, bench.placed, group, GroupRole::Inputs);
+    const NodeId round = addInside(bench, group, "Round Number");
+    const NodeId previous = addInside(bench, group, "Previous Round");
+    CHECK(graph.connect(round, 0, toNumber, 0) && graph.connect(inId, 0, previous, 0)
+          && graph.connect(previous, 0, concat, 0) && graph.connect(concat, 0, previous, 1));
     graph.find(start)->setLocal(0, {0xAA});
     out.setChoice(0, 1);
     out.setNumber(0, 3);
     finish();
     const Bytes one = graph.find(toNumber)->outputValue(0);
     CHECK(one == Bytes(one.size(), 0) && !one.empty());  // vòng đầu, round = 0
-    CHECK(graph.find(view)->outputValue(0).size() == 1 + 3 * one.size() && in.inputs()[1].type == ValueType::Number);
+    CHECK(graph.find(view)->outputValue(0).size() == 1 + 3 * one.size() && !in.inputs()[1].visible);
     Bytes expected{0xAA};
     for (const std::uint8_t round : {0, 1, 2}) {
         Bytes number(one.size(), 0);
@@ -2665,7 +2763,7 @@ void testRepeatBlocks()
         return -1;
     };
 
-    // CBC: khối ciphertext trước được XOR vào khối sau. Hai output cùng một giá trị: một để ghép, một để đi tiếp.
+    // CBC: khối ciphertext trước được XOR vào khối sau, bắt đầu từ iv.
     Bench bench;
     Graph& graph = bench.graph;
     const NodeId data = bench.add("Hex");
@@ -2686,15 +2784,20 @@ void testRepeatBlocks()
     Node& in = *graph.find(endOf(graph, bench.placed, group, GroupRole::Inputs));
     Node& out = *graph.find(outId);
     const auto finish = [&] { finishRepeats(graph, bench.placed); };
-    CHECK(addPort(out) && graph.connect(ecb, 0, outId, 1));
-    out.setOutputLabel(1, "prev");
-    in.setInputLabel(port(in, "b"), "prev");
+    const NodeId inId = endOf(graph, bench.placed, group, GroupRole::Inputs);
+    const NodeId previous = addInside(bench, group, "Previous Round");
+    CHECK(graph.connect(inId, port(in, "b"), previous, 0) && graph.connect(previous, 0, mix, 1)
+          && graph.connect(ecb, 0, previous, 1));
     out.setChoice(0, 2);
+    out.setNumber(2, port(in, "a"));
     finish();
     CHECK(out.error().empty() && out.status() == "Ran 40 rounds");
     const Bytes cbc = graph.find(view)->outputValue(0);
     CHECK(cbc == aes("CBC", plain, iv));
-    CHECK(out.outputValue(1) == Bytes(cbc.end() - 16, cbc.end()));  // prev: của khối cuối
+    out.setToggle(1, false);
+    finish();
+    CHECK(graph.find(view)->outputValue(0) == Bytes(cbc.end() - 16, cbc.end()));  // chỉ khối cuối, như CBC-MAC
+    out.setToggle(1, true);
     CHECK(graph.find(mix)->inputValue(0) == Bytes(plain.begin(), plain.begin() + 16));  // bên trong hiện khối đầu
 
     // Khối cuối thiếu byte thì AES báo lỗi ở đúng vòng đó.
@@ -2708,13 +2811,11 @@ void testRepeatBlocks()
         CHECK(out.error() == "block size must be 1 to 1048576");
     }
     out.setNumber(1, 16);
-    // Không còn trùng tên: hai input đều cắt được, mặc định là input đầu, đổi được sang input kia.
-    in.setInputLabel(port(in, "prev"), "iv");
-    CHECK(repeatPlan(graph, bench.placed, group).blockPort == 0);
-    out.setNumber(2, 1);
-    CHECK(repeatPlan(graph, bench.placed, group).blockPort == 1);
+    // Hai input đều cắt được, mặc định là input đầu, đổi được sang input kia.
     out.setNumber(2, std::nullopt);
-    in.setInputLabel(port(in, "iv"), "prev");
+    CHECK(repeatPlan(graph, bench.placed, group).blockPort == 0);
+    out.setNumber(2, port(in, "a"));
+    CHECK(repeatPlan(graph, bench.placed, group).blockPort == port(in, "a"));
     finish();
     CHECK(graph.find(view)->outputValue(0) == cbc);
 
@@ -2757,8 +2858,8 @@ void testRepeatBlocks()
     const NodeId box = makeGroup(ctr, other.placed, {counter, join, cipher, stream}, types).id;
     const NodeId boxIn = endOf(ctr, other.placed, box, GroupRole::Inputs);
     Node& boxOut = *ctr.find(endOf(ctr, other.placed, box, GroupRole::Outputs));
-    CHECK(addPort(*ctr.find(boxIn)) && ctr.connect(boxIn, 1, counter, 0));
-    ctr.find(boxIn)->setInputLabel(1, "round");
+    const NodeId round = addInside(other, box, "Round Number");
+    CHECK(ctr.connect(round, 0, counter, 0) && !ctr.find(boxIn)->inputs()[1].visible);
     boxOut.setChoice(0, 2);
     finishRepeats(ctr, other.placed);
     Bytes first = nonce;
@@ -3470,6 +3571,7 @@ int main()
     testFlipBits();
     testGroupActions();
     testRepeat();
+    testRepeatText();
     testRepeatRounds();
     testRepeatBlocks();
     testNodeGroups();

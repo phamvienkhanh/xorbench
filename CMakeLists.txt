@@ -38,6 +38,7 @@ add_library(xorbench_core STATIC
     src/core/value.cpp
     src/core/evaluator.cpp
     src/core/group_end.cpp
+    src/core/round.cpp
 )
 target_include_directories(xorbench_core PUBLIC src)
 target_link_libraries(xorbench_core PUBLIC Threads::Threads)

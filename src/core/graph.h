@@ -28,7 +28,7 @@ public:
     const std::map<NodeId, std::unique_ptr<Node>>& nodes() const { return nodes_; }
     const std::vector<Link>& links() const { return links_; }
 
-    // Port tồn tại, đang hiện, hợp kiểu và dây không tạo vòng lặp.
+    // Port tồn tại, đang hiện, hợp kiểu và dây không tạo vòng lặp. Dây vào port nextRound thì được nối ngược.
     // Port của nhóm lấy kiểu theo port mà nó nối tới, tự cập nhật khi dây đổi.
     bool canConnect(NodeId from, int fromPort, NodeId to, int toPort) const;
 

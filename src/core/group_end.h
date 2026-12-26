@@ -6,22 +6,21 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "core/node.h"
 
 inline constexpr int maxGroupPorts = 16;
 
-// Nhóm được chạy lặp lại ra sao, tính từ lựa chọn trên node Outputs và tên các port. Xem project/repeat.h.
+// Nhóm được chạy lặp lại ra sao, tính từ các lựa chọn trên node Outputs. Xem project/repeat.h.
 struct RepeatPlan {
     bool on = false;
     std::string error;
     std::int64_t rounds = 0;  // khi cắt khối thì tính theo dữ liệu lúc chạy
-    int roundPort = -1;                          // input nhận số thứ tự vòng, từ 0
-    int blockPort = -1;                          // input được cắt thành khối, mỗi vòng một khối; -1 = không cắt
+    int blockPort = -1;       // input được cắt thành khối, mỗi vòng một khối; -1 = không cắt
     std::size_t blockSize = 0;
-    std::vector<std::pair<int, int>> feedback;  // output của vòng này là input của vòng sau
+    bool join = false;    // ghép kết quả của mọi vòng, thay vì lấy của vòng cuối
+    bool varies = false;  // bên trong có node Previous Round hoặc Round Number của nhóm này
 
     bool operator==(const RepeatPlan&) const = default;
 };
@@ -62,10 +61,14 @@ public:
     void setSource(std::function<RepeatRun()> source) { source_ = std::move(source); }
     // Đặt giá trị của một port mà không cần dây, kể cả giá trị rỗng.
     void provide(int port, Bytes value, OutputState state);
+    // Mốc tính mới nhất của các node bên trong. Khác lần trước thì tính lại, vì có node chỉ ảnh hưởng tới vòng sau,
+    // không nối tới đây. Trả về có phải tính lại không.
+    bool contentsChanged(std::uint64_t computed);
 
 private:
     bool needsInput(int) const override { return false; }
     void storedChanged() override;
+    void choiceChanged() override;
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     std::string repeat(std::vector<Bytes>& out);
     std::string act() override;
@@ -83,4 +86,5 @@ private:
     std::string doneKey_;
     std::string stoppedKey_;  // người dùng đã dừng lần chạy này, không tự chạy lại
     bool stopped_ = false;
+    std::uint64_t contents_ = 0;
 };

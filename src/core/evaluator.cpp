@@ -1,9 +1,12 @@
 #include "core/evaluator.h"
 
+#include <atomic>
+#include <cstdint>
 #include <set>
 
 void evaluate(Graph& graph)
 {
+    static std::atomic<std::uint64_t> clock = 0;  // các nhóm lặp cũng tính ở luồng khác
     graph.dropHiddenLinks();
     for (const auto& entry : graph.nodes())
         entry.second->pollJob();
@@ -15,7 +18,7 @@ void evaluate(Graph& graph)
         // Chép ra trước: tính node phía trước có thể làm đổi danh sách dây.
         std::vector<NodeId> sources;
         for (const Link& link : graph.links())
-            if (link.to == id)
+            if (link.to == id && !graph.find(id)->inputs()[link.toPort].nextRound)
                 sources.push_back(link.from);
         for (const NodeId source : sources)
             self(self, source);
@@ -24,6 +27,7 @@ void evaluate(Graph& graph)
         if (!node.dirty_)
             return;
         node.dirty_ = false;
+        node.computed_ = ++clock;
 
         std::vector<bool> connected(node.inputs().size(), false);
         for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
@@ -34,6 +38,10 @@ void evaluate(Graph& graph)
             }
             const Node& source = *graph.find(link->from);
             connected[i] = true;
+            if (node.inputs()[i].nextRound) {
+                node.inputValues_[i].clear();
+                continue;
+            }
             node.inputValues_[i] =
                 convert(source.outputValues_[link->fromPort], source.outputs()[link->fromPort].type, node.inputs()[i].type);
         }
@@ -41,7 +49,7 @@ void evaluate(Graph& graph)
         bool inactive = false;
         for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
             node.inputStates_[i] = OutputState::Ready;
-            if (!connected[i])
+            if (!connected[i] || node.inputs()[i].nextRound)
                 continue;
             const Link* link = graph.linkTo(id, i);
             const OutputState state = graph.find(link->from)->outputState(link->fromPort);
@@ -84,7 +92,7 @@ void evaluate(Graph& graph)
         node.outputValues_ = std::move(out);
 
         for (const Link& link : graph.links())
-            if (link.from == id)
+            if (link.from == id && !graph.find(link.to)->inputs()[link.toPort].nextRound)
                 graph.find(link.to)->dirty_ = true;
     };
 

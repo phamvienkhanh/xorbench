@@ -325,9 +325,8 @@ void Editor::drawProperties()
         if (ImGui::InputTextWithHint("##name", node.title().c_str(), &name))
             node.setName(name);
     }
-    const RepeatPlan plan = node.groupRole() == GroupRole::Shell ? repeatPlan(graph_, projectNodes(), id) : RepeatPlan{};
     if (node.groupRole() == GroupRole::Shell)
-        drawRepeat(plan, in, out);
+        drawRepeat(repeatPlan(graph_, projectNodes(), id), in, out);
     drawChoices(node);
     if (node.body() == BodyKind::Note) {
         ImGui::Spacing();
@@ -362,10 +361,7 @@ void Editor::drawProperties()
             continue;
         const float slot = slotHeight();
         const float top = ImGui::GetCursorPosY();
-        const bool counts = plan.roundPort == i;
-        const char* note = counts                                       ? "set by Repeat"
-                           : graph_.linkTo(view.inputId, i) != nullptr ? "connected"
-                                                                        : nullptr;
+        const char* note = graph_.linkTo(view.inputId, i) != nullptr ? "connected" : nullptr;
         ImGui::PushID(i);
         if (input.renamable) {
             std::string label = input.label;
@@ -374,8 +370,7 @@ void Editor::drawProperties()
         } else {
             portLabel(theme_, input.shownName(), input.type, note, scale_);
         }
-        if (!counts)
-            drawInput(view.inputId, in, i, slot - (ImGui::GetCursorPosY() - top));
+        drawInput(view.inputId, in, i, slot - (ImGui::GetCursorPosY() - top));
         ImGui::PopID();
         if (fillsPanel(input))
             --filling;
@@ -545,6 +540,8 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
     case InputKind::Data:
         if (input.type == ValueType::None)
             ImGui::TextDisabled("Connect this port inside the group first");
+        else if (input.nextRound)
+            ImGui::TextDisabled("Kept for the next round");
         else if (isShort(input.type))
             shortLine(theme_, input.type, node.inputValue(i));
         else
@@ -593,7 +590,7 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
 }
 
 // Công tắc, nút hành động và thông báo của node.
-// Cách lặp của nhóm, và những port được nối giữa hai vòng.
+// Cách lặp của nhóm.
 void Editor::drawRepeat(const RepeatPlan& plan, const Node& in, Node& out)
 {
     drawChoices(out);
@@ -601,13 +598,12 @@ void Editor::drawRepeat(const RepeatPlan& plan, const Node& in, Node& out)
         return;
     const bool blocks = plan.blockSize > 0;
     drawNumbers(out, blocks ? -2 : -1);
-    std::string hint;
     if (plan.blockPort >= 0) {
         ImGui::TextDisabled("split");
         ImGui::SetNextItemWidth(-FLT_MIN);
         if (ImGui::BeginCombo("##split", in.inputs()[plan.blockPort].shownName().c_str())) {
             for (int i = 0; i < maxGroupPorts; ++i) {
-                if (!canSplit(plan, in, i))
+                if (!canSplit(in, i))
                     continue;
                 ImGui::PushID(i);
                 if (ImGui::Selectable(in.inputs()[i].shownName().c_str(), i == plan.blockPort))
@@ -616,21 +612,17 @@ void Editor::drawRepeat(const RepeatPlan& plan, const Node& in, Node& out)
             }
             ImGui::EndCombo();
         }
-        for (int o = 0; o < maxGroupPorts; ++o)
-            if (joinsBlocks(plan, out, o))
-                hint += "\"" + out.outputs()[o].shownName() + "\" joins the results of all blocks\n";
     }
-    for (const auto& [output, input] : plan.feedback)
-        hint += "\"" + out.outputs()[output].shownName() + "\" goes into the next round\n";
-    if (plan.roundPort >= 0)
-        hint += "\"round\" counts 0, 1, 2, ...\n";
-    if (plan.feedback.empty() && !blocks)
-        hint += "Give an output and an input the same name to use a result in the next round\n";
-    if (hint.empty())
+    for (int i = 0; i < static_cast<int>(out.toggles().size()); ++i) {
+        bool on = out.toggles()[i].on;
+        if (out.toggles()[i].visible && toggleSwitch(out.toggles()[i].label.c_str(), &on))
+            out.setToggle(i, on);
+    }
+    if (blocks || plan.join || plan.varies)
         return;
-    hint.pop_back();
     ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
-    ImGui::TextWrapped("%s", hint.c_str());
+    ImGui::TextWrapped("Every round does the same work. Add a Previous Round or Round Number node inside the group, "
+                       "or join all rounds.");
     ImGui::PopStyleColor();
 }
 

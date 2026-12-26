@@ -47,7 +47,7 @@ bool Graph::canConnect(NodeId from, int fromPort, NodeId to, int toPort) const
         return false;
     if (!source->second->outputs()[fromPort].visible || !target->second->inputs()[toPort].visible)
         return false;
-    return !reaches(to, from);
+    return target->second->inputs()[toPort].nextRound || !reaches(to, from);
 }
 
 bool Graph::connect(NodeId from, int fromPort, NodeId to, int toPort)
@@ -248,5 +248,7 @@ bool Graph::reaches(NodeId from, NodeId target) const
     if (from == target)
         return true;
     return std::any_of(links_.begin(), links_.end(),
-                       [&](const Link& l) { return l.from == from && reaches(l.to, target); });
+                       [&](const Link& l) {
+                           return l.from == from && !nodes_.at(l.to)->inputs()[l.toPort].nextRound && reaches(l.to, target);
+                       });
 }

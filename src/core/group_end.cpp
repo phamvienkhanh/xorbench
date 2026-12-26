@@ -33,10 +33,17 @@ std::vector<Number> repeatNumbers(GroupRole role)
     return {{"rounds", -1, "", 10}, {"block size", -2, "", 16}, {"split", -3, ""}};
 }
 
+std::vector<Toggle> joinToggles(GroupRole role)
+{
+    if (role != GroupRole::Outputs)
+        return {};
+    return {{"Join all rounds", false, false, false}, {"Join all blocks", true, false, false}};
+}
+
 }  // namespace
 
 GroupEndNode::GroupEndNode(GroupRole role)
-    : Node(role == GroupRole::Inputs ? "Inputs" : "Outputs", BodyKind::None, slots<InputPort>(), slots<OutputPort>(), {},
+    : Node(role == GroupRole::Inputs ? "Inputs" : "Outputs", BodyKind::None, slots<InputPort>(), slots<OutputPort>(), joinToggles(role),
            repeatChoice(role), repeatNumbers(role)),
       role_(role)
 {
@@ -50,6 +57,21 @@ void GroupEndNode::storedChanged()
         showInput(i, used);
         showOutput(i, used);
     }
+}
+
+void GroupEndNode::choiceChanged()
+{
+    for (int i = 0; i < static_cast<int>(toggles().size()); ++i)
+        showToggle(i, choices()[0].selected == i + 1);
+}
+
+bool GroupEndNode::contentsChanged(std::uint64_t computed)
+{
+    if (computed == contents_)
+        return false;
+    contents_ = computed;
+    recompute();
+    return true;
 }
 
 void GroupEndNode::setPlan(RepeatPlan plan)
@@ -83,10 +105,6 @@ std::string GroupEndNode::compute(const std::vector<bool>& connected, std::vecto
         return {};
     if (role_ == GroupRole::Outputs)
         return repeat(out);
-    if (plan_.roundPort >= 0) {
-        out[static_cast<std::size_t>(plan_.roundPort)] = toBytes("0");
-        setOutputState(plan_.roundPort, OutputState::Ready);
-    }
     if (plan_.blockPort >= 0) {
         Bytes& data = out[static_cast<std::size_t>(plan_.blockPort)];
         data.resize(std::min(data.size(), plan_.blockSize));
