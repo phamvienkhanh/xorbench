@@ -2868,6 +2868,51 @@ void testRepeatStop()
     CHECK(toString(blocks.graph.find(view)->outputValue(0)) == "abcd!e" && ends.status() == "Found in round 3 of 4");
 }
 
+// Mỗi vòng một dòng: thử từng từ trong danh sách tới khi trùng hash.
+void testRepeatLines()
+{
+    PinSearch search;
+    Graph& graph = search.bench.graph;
+    Node& out = search.end(GroupRole::Outputs);
+    Node& in = search.end(GroupRole::Inputs);
+    const NodeId inId = endOf(graph, search.bench.placed, search.group, GroupRole::Inputs);
+    const NodeId outId = endOf(graph, search.bench.placed, search.group, GroupRole::Outputs);
+    const NodeId words = search.bench.add("Text");
+    const NodeId word = addInside(search.bench, search.group, "Text");
+    CHECK(addPort(in) && graph.connect(inId, 1, word, 0) && graph.connect(word, 0, search.hash, 0) && graph.connect(word, 0, outId, 0)
+          && graph.connect(words, 0, inId, 1));
+    out.setChoice(0, 3);
+    out.setNumber(Split, 1);
+    CHECK(out.toggles()[2].visible && out.toggles()[2].on && !out.toggles()[1].visible);
+    const auto run = [&](const std::string& list) {
+        graph.find(words)->setLocal(0, toBytes(list));
+        search.finish();
+        CHECK(out.error().empty());
+        return search.found();
+    };
+    CHECK(run("one\ntwo\r\n\nmật khẩu\n") == "one\ntwo\n\nmật khẩu" && out.status() == "Ran 4 rounds");
+    CHECK(graph.find(inId)->outputValue(1) == toBytes("one"));  // bên trong hiện dòng đầu
+    CHECK(run("one") == "one" && run("\n") .empty() && out.status() == "Ran 1 round" && run("").empty() && out.status() == "Ran 0 rounds");
+
+    out.setNumber(StopWhen, 1);
+    out.setToggle(2, false);
+    search.look("letmein");
+    CHECK(run("123456\nletmein\nqwerty") == "letmein" && out.status() == "Found in round 2 of 3");
+    CHECK(run("123456\nletmein \nqwerty").empty() && boolText(out.outputValue(1)) == "false");
+    CHECK(run("").empty() && boolText(out.outputValue(1)) == "false");
+
+    // Kết quả bytes thì ghép liền nhau, không thêm xuống dòng.
+    out.setNumber(StopWhen, std::nullopt);
+    out.setToggle(2, true);
+    CHECK(graph.connect(search.hash, 0, outId, 0));
+    run("a\nb\nc");
+    CHECK(graph.find(search.pin)->outputValue(0).size() == 3 * 32);
+
+    graph.find(words)->setLocal(0, Bytes(1'000'001, '\n'));
+    search.finish();
+    CHECK(out.error() == "1000001 lines, at most 1000000");
+}
+
 void testRepeatRounds()
 {
     Bench bench;
@@ -3011,9 +3056,9 @@ void testRepeatBlocks()
     out.setNumber(1, 16);
     // Hai input đều cắt được, mặc định là input đầu, đổi được sang input kia.
     out.setNumber(2, std::nullopt);
-    CHECK(repeatPlan(graph, bench.placed, group).blockPort == 0);
+    CHECK(repeatPlan(graph, bench.placed, group).splitPort == 0);
     out.setNumber(2, port(in, "a"));
-    CHECK(repeatPlan(graph, bench.placed, group).blockPort == port(in, "a"));
+    CHECK(repeatPlan(graph, bench.placed, group).splitPort == port(in, "a"));
     finish();
     CHECK(graph.find(view)->outputValue(0) == cbc);
 
@@ -3772,6 +3817,7 @@ int main()
     testRepeat();
     testRepeatText();
     testRepeatStop();
+    testRepeatLines();
     testRepeatRounds();
     testRepeatBlocks();
     testNodeGroups();

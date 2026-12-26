@@ -22,14 +22,14 @@ std::vector<Choice> repeatChoice(GroupRole role)
 {
     if (role != GroupRole::Outputs)
         return {};
-    return {{"Repeat", {"Off", "N times", "Each block"}}};
+    return {{"Repeat", {"Off", "N times", "Each block", "Each line"}}};
 }
 
 std::vector<Number> repeatNumbers(GroupRole role)
 {
     if (role != GroupRole::Outputs)
         return {};
-    // "block size" và "split" chỉ dùng khi lặp theo khối. Ba số cuối là vị trí của port;
+    // "block size" chỉ dùng khi lặp theo khối, "split" khi lặp theo khối hoặc dòng. Ba số cuối là vị trí của port;
     // "split" trống = port đầu tiên cắt được, hai số kia trống = không dùng.
     return {{"rounds", -1, "", 10}, {"block size", -2, "", 16}, {"split", -3, ""}, {"rounds from", -3, ""}, {"stop when", -3, ""}};
 }
@@ -38,10 +38,23 @@ std::vector<Toggle> joinToggles(GroupRole role)
 {
     if (role != GroupRole::Outputs)
         return {};
-    return {{"Join all rounds", false, false, false}, {"Join all blocks", true, false, false}};
+    return {{"Join all rounds", false, false, false}, {"Join all blocks", true, false, false},
+            {"Join all lines", true, false, false}};
 }
 
 }  // namespace
+
+Piece pieceAt(const Bytes& data, const RepeatPlan& plan, std::size_t begin)
+{
+    if (plan.blockSize > 0) {
+        const std::size_t end = std::min(data.size(), begin + plan.blockSize);
+        return {begin, end, end};
+    }
+    const auto start = data.begin() + static_cast<std::ptrdiff_t>(begin);
+    const auto line = static_cast<std::size_t>(std::find(start, data.end(), '\n') - data.begin());
+    const std::size_t end = line > begin && line < data.size() && data[line - 1] == '\r' ? line - 1 : line;
+    return {begin, end, std::min(data.size(), line + 1)};
+}
 
 GroupEndNode::GroupEndNode(GroupRole role)
     : Node(role == GroupRole::Inputs ? "Inputs" : "Outputs", BodyKind::None, slots<InputPort>(), slots<OutputPort>(), joinToggles(role),
@@ -106,9 +119,9 @@ std::string GroupEndNode::compute(const std::vector<bool>& connected, std::vecto
         return {};
     if (role_ == GroupRole::Outputs)
         return repeat(out);
-    if (plan_.blockPort >= 0) {
-        Bytes& data = out[static_cast<std::size_t>(plan_.blockPort)];
-        data.resize(std::min(data.size(), plan_.blockSize));
+    if (plan_.splitPort >= 0) {
+        Bytes& data = out[static_cast<std::size_t>(plan_.splitPort)];
+        data.resize(pieceAt(data, plan_, 0).end);
     }
     return {};
 }

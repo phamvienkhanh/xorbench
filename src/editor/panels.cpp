@@ -601,7 +601,7 @@ void Editor::drawRepeat(const RepeatPlan& plan, const Node& in, Node& out)
     drawChoices(out);
     if (!plan.on)
         return;
-    const bool blocks = plan.blockSize > 0;
+    const bool splits = out.choices()[0].selected > 1;
     // Chọn một port; none là tên của lựa chọn không dùng port nào, nullptr = không có lựa chọn đó.
     const auto portCombo = [&](RepeatNumber number, int current, const char* none, const auto& ports, const auto& usable) {
         bool any = current >= 0;
@@ -628,10 +628,12 @@ void Editor::drawRepeat(const RepeatPlan& plan, const Node& in, Node& out)
         }
         ImGui::PopID();
     };
-    if (plan.roundsPort < 0)
-        drawNumbers(out, blocks ? -2 : -1);
-    if (blocks)
-        portCombo(Split, plan.blockPort, nullptr, in.inputs(), [&](int i) { return canSplit(in, i); });
+    if (plan.blockSize > 0)
+        drawNumbers(out, -2);
+    else if (!splits && plan.roundsPort < 0)
+        drawNumbers(out, -1);
+    if (splits)
+        portCombo(Split, plan.splitPort, nullptr, in.inputs(), [&](int i) { return canSplit(in, i); });
     else
         portCombo(RoundsFrom, plan.roundsPort, "This panel", in.inputs(), [&](int i) { return canCount(in, i); });
     portCombo(StopWhen, plan.stopPort, "Never", out.outputs(), [&](int i) { return canStop(out, i); });
@@ -640,7 +642,7 @@ void Editor::drawRepeat(const RepeatPlan& plan, const Node& in, Node& out)
         if (out.toggles()[i].visible && toggleSwitch(out.toggles()[i].label.c_str(), &on))
             out.setToggle(i, on);
     }
-    if (blocks || plan.join || plan.varies)
+    if (splits || plan.join || plan.varies)
         return;
     ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
     ImGui::TextWrapped("Every round does the same work. Add a Previous Round or Round Number node inside the group, "

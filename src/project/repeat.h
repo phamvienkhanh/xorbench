@@ -21,7 +21,7 @@ enum RepeatNumber { Rounds, BlockSize, Split, RoundsFrom, StopWhen };
 bool canCount(const Node& in, int port);
 // Output này dùng làm điều kiện dừng được.
 bool canStop(const Node& out, int port);
-// Input này cắt thành khối được, tức là có dữ liệu bytes hoặc text.
+// Input này cắt thành khối hoặc dòng được, tức là có dữ liệu bytes hoặc text.
 bool canSplit(const Node& in, int port);
 
 // Như evaluate(), và chạy các nhóm lặp ở nền. Gọi evaluate() thường thì nhóm lặp chờ tới lần gọi hàm này.

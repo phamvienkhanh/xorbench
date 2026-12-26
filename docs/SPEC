@@ -606,3 +606,9 @@ Chi tiết đã chốt:
 - chạy hết mà không vòng nào ra `true`: output đó ra `false`, các output khác không hoạt động (trừ output đang ghép), để giá trị của vòng cuối không bị hiểu nhầm là kết quả.
 - `rounds from`: lấy số vòng từ một input kiểu number, không chọn thì dùng số trong panel. Port chỉ để nhận số vòng thì không cần nối vào đâu bên trong nhóm.
 - giới hạn số vòng nâng lên 1.000.000. Dò 1.000.000 PIN bằng SHA-256 mất khoảng 7 giây ở bản release.
+
+## Bước 40: Lặp từng dòng
+Chi tiết đã chốt:
+- `Each line`: cắt một input theo dòng, mỗi vòng một dòng, không kèm ký tự xuống dòng (cả `\n` và `\r\n`). Dòng trống ở giữa vẫn là một vòng; xuống dòng ở cuối không tạo thêm vòng.
+- công tắc `Join all lines` (mặc định bật): kết quả kiểu text thì mỗi vòng một dòng, kiểu bytes thì ghép liền nhau.
+- dò mật khẩu theo danh sách: dùng cùng `stop when` và tắt `Join all lines` để chỉ lấy dòng tìm được.

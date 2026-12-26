@@ -17,8 +17,8 @@ struct RepeatPlan {
     bool on = false;
     std::string error;
     std::int64_t rounds = 0;  // khi cắt khối thì tính theo dữ liệu lúc chạy
-    int blockPort = -1;       // input được cắt thành khối, mỗi vòng một khối; -1 = không cắt
-    std::size_t blockSize = 0;
+    int splitPort = -1;       // input được cắt ra, mỗi vòng một phần; -1 = không cắt
+    std::size_t blockSize = 0;  // 0 = cắt theo dòng
     int roundsPort = -1;      // input cho số vòng, thay cho rounds; -1 = không dùng
     int stopPort = -1;        // output bool: vòng nào ra true thì dừng ở đó; -1 = chạy đủ số vòng
     bool join = false;    // ghép kết quả của mọi vòng, thay vì lấy của vòng cuối
@@ -26,6 +26,14 @@ struct RepeatPlan {
 
     bool operator==(const RepeatPlan&) const = default;
 };
+
+// Phần dữ liệu của một vòng, và chỗ bắt đầu phần sau. Hết dữ liệu khi next == data.size().
+struct Piece {
+    std::size_t begin;
+    std::size_t end;
+    std::size_t next;
+};
+Piece pieceAt(const Bytes& data, const RepeatPlan& plan, std::size_t begin);
 
 struct RepeatProgress {
     std::atomic<bool> cancel = false;
