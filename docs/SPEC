@@ -422,3 +422,16 @@ Chi tiết đã chốt:
 - Decode bỏ qua khoảng trắng và xuống dòng. Dấu `=` có thể thiếu hẳn, nhưng nếu có thì phải đủ. Hex nhận cả chữ hoa.
 - ký tự sai thì báo ký tự nào, ở vị trí nào; text nhiều dòng thì báo dòng và cột.
 - unit test theo RFC 4648, chuyển qua lại với mọi độ dài từ 0 đến 300 byte, và các trường hợp sai.
+
+## Bước 22: node KDF
+- tạo khóa từ mật khẩu hoặc từ một khóa khác: HKDF, PBKDF2, scrypt, Argon2id.
+
+Chi tiết đã chốt:
+- một node KDF trong nhóm Hash, chọn Algorithm ở panel; chỉ hiện những input mà thuật toán đó dùng.
+- `secret` và `salt` dùng chung. HKDF nhập secret dạng hex; ba thuật toán còn lại nhập mật khẩu dạng text.
+- các tham số (iterations, N, r, p, passes, memory, lanes, length) là input kiểu number, có sẵn giá trị mặc định, nối dây được.
+- PBKDF2, scrypt, Argon2id chạy nền. Node tự tính lại khi input đổi; trong lúc tính, các node phía sau chờ, không nhận kết quả cũ.
+- nhiều node KDF thì tính lần lượt, để không chiếm nhiều RAM cùng lúc. Xóa node đang tính thì không phải chờ.
+- giới hạn mức nặng nhất: 1 GiB RAM và khoảng vài giây. Vượt quá thì báo lỗi.
+- undo khôi phục Write File đang bật Auto write trong lúc KDF chưa tính xong: kết quả tới sau không tự ghi file, node nhắc bấm Write.
+- unit test theo RFC 5869, RFC 6070, RFC 7914 và vector của Argon2; so thêm với thư viện Python bằng tham số ngẫu nhiên.

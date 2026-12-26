@@ -78,6 +78,11 @@ std::string WriteFileNode::compute(const std::vector<bool>& connected, std::vect
     const bool changed = data.has_value() && data != lastData_;
     lastData_ = std::move(data);
 
+    if (std::exchange(skipNext_, false)) {
+        if (toggles()[0].on && changed)
+            setStatus("Not written after undo: press Write");
+        return {};
+    }
     if (toggles()[0].on && changed)
         return write();
     return {};

@@ -1412,6 +1412,139 @@ void testEncode()
     CHECK(!decode("Zm9vY", Base64).error.empty());
 }
 
+// Chờ mọi việc chạy nền trong graph xong.
+void finishJobs(Graph& graph)
+{
+    const auto busy = [&] {
+        evaluate(graph);
+        return std::any_of(graph.nodes().begin(), graph.nodes().end(), [](const auto& n) { return n.second->busy(); });
+    };
+    while (busy())
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+}
+
+enum KdfInput { Secret, Salt, Info, Iterations, N, R, P, Passes, Memory, Lanes, Length };
+
+// Đặt thuật toán và các input rồi chờ kết quả.
+const Node& derive(Graph& graph, NodeId id, int algorithm, int hash, const std::map<int, Bytes>& inputs)
+{
+    Node& node = *graph.find(id);
+    node.setChoice(0, algorithm);
+    node.setChoice(1, hash);
+    for (const auto& [input, value] : inputs)
+        node.setLocal(input, value);
+    finishJobs(graph);
+    return node;
+}
+
+void testKdf()
+{
+    enum { Hkdf, Pbkdf2, Scrypt, Argon2id };
+    Graph graph;
+    const NodeId id = add<KdfNode>(graph);
+    evaluate(graph);
+    CHECK(graph.find(id)->error().empty() && !graph.find(id)->status().empty());  // vừa thêm thì chưa báo lỗi
+    const auto key = [&](int algorithm, int hash, const std::map<int, Bytes>& inputs) {
+        const Node& node = derive(graph, id, algorithm, hash, inputs);
+        CHECK(node.error().empty());
+        return hex(node.outputValue(0));
+    };
+    const auto error = [&](int algorithm, const std::map<int, Bytes>& inputs) {
+        const Node& node = derive(graph, id, algorithm, 0, inputs);
+        CHECK(node.error().empty() || node.outputValue(0).empty());
+        return node.error();
+    };
+    const auto n = [](int value) { return toBytes(std::to_string(value)); };
+    // RFC 5869 test case 1, RFC 7914 mục 11 và 12, RFC 6070, và vector của bản Argon2 gốc.
+    CHECK(key(Hkdf, 0, {{Secret, Bytes(22, 0x0b)}, {Salt, unhex("000102030405060708090a0b0c")},
+                        {Info, unhex("f0f1f2f3f4f5f6f7f8f9")}, {Length, n(42)}})
+          == "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865");
+    CHECK(key(Pbkdf2, 0, {{Secret, toBytes("passwd")}, {Salt, toBytes("salt")}, {Iterations, n(1)}, {Length, n(64)}})
+          == "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc"
+             "49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783");
+    CHECK(key(Pbkdf2, 3, {{Secret, toBytes("password")}, {Iterations, n(4096)}, {Length, n(20)}})
+          == "4b007901b765489abead49d926f721d065a429c1");
+    CHECK(key(Scrypt, 0, {{Salt, toBytes("NaCl")}, {N, n(1024)}, {P, n(16)}, {Length, n(64)}})
+          == "fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b373162"
+             "2eaf30d92e22a3886ff109279d9830dac727afb94a83ee6d8360cbdfa2cc0640");
+    CHECK(key(Argon2id, 0, {{Salt, toBytes("somesalt")}, {Passes, n(2)}, {Lanes, n(1)}, {Length, n(32)}})
+          == "09316115d5cf24ed5a15a31a3ba326e5cf32edc24702987c02b6566f61913cf7");
+
+    CHECK(error(Argon2id, {{Salt, toBytes("short")}}).find("8 bytes") != std::string::npos);
+    CHECK(error(Argon2id, {{Salt, toBytes("somesalt")}, {Memory, n(7)}}).starts_with("memory KiB must be 8 to"));
+    CHECK(error(Argon2id, {{Memory, n(1048576)}, {Passes, n(5)}}).find("too large") != std::string::npos);
+    CHECK(error(Scrypt, {{N, n(1000)}}).find("power of 2") != std::string::npos);
+    CHECK(error(Scrypt, {{N, n(1048576)}, {R, n(16)}, {P, n(1)}}).find("1 GiB") != std::string::npos);
+    CHECK(error(Pbkdf2, {{Iterations, toBytes("abc")}}).starts_with("iterations must be"));
+    CHECK(error(Pbkdf2, {{Iterations, {}}}).starts_with("iterations must be"));
+    CHECK(error(Pbkdf2, {{Iterations, n(20000000)}, {Length, n(33)}}).find("10000000") != std::string::npos);
+    CHECK(error(Hkdf, {{Length, n(0)}}).starts_with("length must be"));
+}
+
+// Đổi input trong lúc đang tính: kết quả cuối phải ứng với input mới, và không lộ kết quả cũ.
+void testKdfChanges()
+{
+    Bench bench;
+    const NodeId id = bench.add("KDF");
+    const NodeId view = bench.add("Hex");
+    CHECK(bench.graph.connect(id, 0, view, 0));
+    Node& kdf = *bench.graph.find(id);
+    kdf.setChoice(0, 1);
+    kdf.setLocal(Secret, toBytes("old"));
+    kdf.setLocal(Salt, toBytes("salt"));
+    evaluate(bench.graph);
+    CHECK(kdf.busy() && bench.graph.find(view)->waiting() && kdf.outputValue(0).empty());
+    kdf.setLocal(Secret, toBytes("new"));
+    kdf.setLocal(Iterations, toBytes("1000"));
+    evaluate(bench.graph);
+    CHECK(kdf.busy() && kdf.outputValue(0).empty());
+    finishJobs(bench.graph);
+    const Bytes changed = bench.graph.find(view)->outputValue(0);
+    Graph fresh;
+    const NodeId other = add<KdfNode>(fresh);
+    CHECK(changed.size() == 32
+          && changed == derive(fresh, other, 1, 0, {{Secret, toBytes("new")}, {Salt, toBytes("salt")},
+                                                    {Iterations, toBytes("1000")}}).outputValue(0));
+
+    // Xóa node đang tính thì không phải chờ.
+    kdf.setLocal(Iterations, toBytes("3000000"));
+    evaluate(bench.graph);
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    const auto start = std::chrono::steady_clock::now();
+    bench.remove(id);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(100));
+}
+
+// Undo khôi phục KDF và Write File cùng lúc: kết quả tới muộn cũng không được tự ghi file.
+void testKdfAutoWrite()
+{
+    const fs::path out = tempDir() / "kdf.bin";
+    Bench bench;
+    const NodeId id = bench.add("KDF");
+    const NodeId writer = bench.add("Write File");
+    Node& kdf = *bench.graph.find(id);
+    kdf.setChoice(0, 1);
+    kdf.setLocal(Secret, toBytes("pw"));
+    kdf.setLocal(Iterations, toBytes("1000"));
+    bench.graph.find(writer)->setLocal(1, toBytes(out.string()));
+    CHECK(bench.graph.connect(id, 0, writer, 0));
+    finishJobs(bench.graph);
+    bench.graph.find(writer)->setToggle(0, true);
+    bench.record();
+    CHECK(!fs::exists(out));
+    bench.remove(id);
+    bench.remove(writer);
+    bench.record();
+    bench.undo();
+    CHECK(bench.graph.find(writer)->toggles()[0].on && bench.graph.find(writer)->waiting());
+    finishJobs(bench.graph);
+    CHECK(!fs::exists(out) && !bench.graph.find(writer)->status().empty());
+    // Sau đó dữ liệu đổi thì lại tự ghi như thường.
+    bench.graph.find(id)->setLocal(Secret, toBytes("pw2"));
+    finishJobs(bench.graph);
+    CHECK(readFile(out).size() == 32);
+}
+
 void testUnpack()
 {
     Graph graph;
@@ -2336,6 +2469,9 @@ int main()
     testInputLabels();
     testNumberBytes();
     testEncode();
+    testKdf();
+    testKdfChanges();
+    testKdfAutoWrite();
     testUnpack();
     testUnpackWires();
     testGroup();

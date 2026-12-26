@@ -172,5 +172,5 @@ void History::apply(const Step& step, Graph& graph, std::vector<ProjectNode>& pl
     // Bật Auto write sau khi node đã thấy dữ liệu, để việc khôi phục node không ghi đè file.
     evaluate(graph);
     for (const auto& [node, toggle] : turnOn)
-        node->setToggle(toggle, true);
+        node->restoreToggle(toggle);
 }

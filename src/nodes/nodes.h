@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -25,8 +26,11 @@ private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     std::string act() override;
     std::string write();
+    // Dữ liệu chưa tới (ví dụ KDF đang tính lại) thì lần tới đầu tiên cũng là do khôi phục.
+    void toggleRestored() override { skipNext_ = waiting(); }
 
     std::optional<Bytes> lastData_;  // dữ liệu từ port data ở lần tính trước
+    bool skipNext_ = false;
     bool hasData_ = false;
 };
 
@@ -351,6 +355,25 @@ public:
 
 private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+// Tạo khóa từ mật khẩu hoặc từ một khóa khác. Thuật toán cố ý chậm thì chạy nền, tự tính lại khi input đổi.
+class KdfNode : public Node {
+public:
+    KdfNode();
+    ~KdfNode() override;
+    std::string label() const override;
+
+private:
+    struct Job;
+    std::string readJob(Job& job) const;
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+    void jobDone(JobResult result) override;
+
+    std::unique_ptr<Job> running_;
+    std::unique_ptr<Job> done_;  // tham số của result_
+    JobResult result_;
 };
 
 // Khung của một nhóm. Không có port riêng, xem project/group.h.

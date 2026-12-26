@@ -103,8 +103,13 @@ public:
         Bytes value;
     };
 
-    // Việc đang chạy nền được yêu cầu dừng; future chờ nó kết thúc.
-    virtual ~Node() { stop_.request_stop(); }
+    // Việc đang chạy nền được yêu cầu dừng, nhưng có việc không dừng giữa chừng được, nên không chờ ở đây.
+    virtual ~Node()
+    {
+        stop_.request_stop();
+        if (job_.valid())
+            leaveJob(std::move(job_));
+    }
     Node(const Node&) = delete;
     Node& operator=(const Node&) = delete;
 
@@ -144,6 +149,13 @@ public:
     {
         toggles_[i].on = on;
         dirty_ = true;
+    }
+
+    // Undo/redo bật lại một công tắc: chỉ khôi phục trạng thái, không được tự tác động ra ngoài app.
+    void restoreToggle(int i)
+    {
+        setToggle(i, true);
+        toggleRestored();
     }
 
     void setChoice(int i, int selected)
@@ -220,6 +232,7 @@ protected:
 
     // Được gọi khi một lựa chọn đổi, để ẩn hiện port và công tắc. Dây ở port bị ẩn sẽ tự ngắt khi tính lại.
     virtual void choiceChanged() {}
+    virtual void toggleRestored() {}
     // Được gọi khi stored() đổi từ bên ngoài (nạp project, undo, nhân bản), trước khi nối dây.
     virtual void storedChanged() {}
     void keepStored(Bytes value) { stored_ = std::move(value); }  // gọi trong compute()
@@ -242,6 +255,15 @@ protected:
         job_ = std::async(std::launch::async, std::move(work), stop_.get_token());
     }
 
+    // Được gọi khi việc chạy nền xong. Mặc định kết quả trở thành stored().
+    virtual void jobDone(JobResult result)
+    {
+        error_ = std::move(result.error);
+        if (error_.empty())
+            setStored(std::move(result.value));
+    }
+    void recompute() { dirty_ = true; }
+
     // Thông tin về khóa đọc được trong compute(), dùng cho label(). Tự xóa trước mỗi lần tính.
     const std::string& keyInfo() const { return keyInfo_; }
     void setKeyInfo(std::string info) { keyInfo_ = std::move(info); }
@@ -262,9 +284,15 @@ private:
             return;
         JobResult result = job_.get();
         status_.clear();
-        error_ = std::move(result.error);
-        if (error_.empty())
-            setStored(std::move(result.value));
+        jobDone(std::move(result));
+    }
+
+    // Giữ việc của node đã xóa tới khi nó xong; lúc thoát app thì chờ.
+    static void leaveJob(std::future<JobResult> job)
+    {
+        static std::vector<std::future<JobResult>> left;
+        std::erase_if(left, [](const auto& j) { return j.wait_for(std::chrono::seconds(0)) == std::future_status::ready; });
+        left.push_back(std::move(job));
     }
 
     std::string title_;

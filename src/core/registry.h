@@ -33,6 +33,7 @@ enum class NodeIcon {
     Unpack,
     Encode,
     Decode,
+    Kdf,
     Group,
     GroupInputs,
     GroupOutputs,
