@@ -575,7 +575,7 @@ Chi tiết đã chốt:
 - thêm lựa chọn `Repeat` vào panel của nhóm. `N times` chạy N vòng rồi lấy kết quả của vòng cuối.
 - `Each block` cắt một input thành khối (mặc định 16 byte, chọn input ở `split`), mỗi vòng một khối. Output được ghép lại từ mọi khối (xem Bước 37); bool và number thì lấy của vòng cuối. Khối cuối có thể ngắn hơn. Dữ liệu rỗng thì chạy 0 vòng.
 - cách đưa kết quả sang vòng sau: xem Bước 37.
-- mở nhóm ra thì bên trong hiện dữ liệu của vòng đầu.
+- mở nhóm ra thì bên trong hiện dữ liệu của vòng đầu (chọn vòng khác: xem Bước 41).
 - chạy nền trên bản sao của nhóm, tối đa 1.000.000 vòng (Bước 39 nâng từ 100.000). Khung nhóm hiện vòng đang chạy và nút `Stop`; đã dừng thì có nút `Run again`. Đổi dữ liệu thì tự chạy lại.
 - vòng nào lỗi thì báo lỗi kèm số vòng. Giá trị giữ cho vòng sau mà ở nhánh tắt thì vòng sau dùng lại giá trị cũ.
 - không lặp được nhóm có Write File. Random và Keygen giữ nguyên giá trị ở mọi vòng. Nhóm lặp nằm trong nhóm lặp được.
@@ -612,3 +612,10 @@ Chi tiết đã chốt:
 - `Each line`: cắt một input theo dòng, mỗi vòng một dòng, không kèm ký tự xuống dòng (cả `\n` và `\r\n`). Dòng trống ở giữa vẫn là một vòng; xuống dòng ở cuối không tạo thêm vòng.
 - công tắc `Join all lines` (mặc định bật): kết quả kiểu text thì mỗi vòng một dòng, kiểu bytes thì ghép liền nhau.
 - dò mật khẩu theo danh sách: dùng cùng `stop when` và tắt `Join all lines` để chỉ lấy dòng tìm được.
+
+## Bước 41: Xem vòng bất kỳ
+Chi tiết đã chốt:
+- mở nhóm đang lặp thì thanh đường dẫn ở góc trên có ô `Round`: gõ số hoặc bấm mũi tên để xem dữ liệu bên trong ở vòng đó, kể cả vòng bị lỗi. Số hiện ở đây đếm từ 1, còn node `Round Number` đếm từ 0.
+- chọn được từ khi nhóm chạy xong, trong số vòng đã chạy. Nhóm có `Previous Round` thì phải chạy nền lại tới vòng đó, trong lúc đó hiện `loading`.
+- chỉ là cách xem: không lưu vào project, không vào undo, không đổi kết quả của nhóm và không làm các node phía sau tính lại.
+- đổi dữ liệu hoặc sửa nhóm thì quay về vòng đầu.

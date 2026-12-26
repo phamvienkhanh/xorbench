@@ -72,7 +72,8 @@ struct Copy {
         return "waiting for input";
     }
 
-    RepeatResult run(RepeatProgress& progress)
+    // Xem RepeatRun::run.
+    RepeatResult run(RepeatProgress& progress, std::int64_t view)
     {
         GroupEndNode& in = endNode(project.graph, project.nodes, group, GroupRole::Inputs);
         GroupEndNode& out = endNode(project.graph, project.nodes, group, GroupRole::Outputs);
@@ -100,13 +101,19 @@ struct Copy {
             else
                 kept.emplace_back(id, previous);
         }
+        result.kept.resize(kept.size());
+        if (view > 0 && kept.empty())  // không có gì phụ thuộc vào các vòng trước
+            return result;
         for (int i = 0; i < maxGroupPorts; ++i)
             in.provide(i, given[static_cast<std::size_t>(i)].value, given[static_cast<std::size_t>(i)].state);
         std::int64_t found = 0;  // vòng dừng, đếm từ 1
         std::size_t begin = 0;
         std::vector<bool> started(maxGroupPorts, false);
         for (std::int64_t round = 0; round < plan.rounds && found == 0 && !progress.cancel; ++round) {
+            if (view > 0 && round == view)
+                return result;
             progress.round = round + 1;
+            result.ran = round + 1;
             for (RoundNumberNode* counter : counters)
                 counter->give(toBytes(std::to_string(round)));
             if (plan.splitPort >= 0) {
@@ -119,7 +126,8 @@ struct Copy {
             }
             settle(progress);
             const auto fail = [&] {
-                return RepeatResult{"Round " + std::to_string(round + 1) + ": " + firstError(), result.values, result.states};
+                result.error = "Round " + std::to_string(round + 1) + ": " + firstError();
+                return result;
             };
             for (int i = 0; i < maxGroupPorts; ++i) {
                 if (!out.outputs()[i].visible)
@@ -146,7 +154,8 @@ struct Copy {
             if (round + 1 == plan.rounds || found > 0)
                 break;
             // Các node này chỉ đổi output ở lần tính sau, nên node này đọc từ node kia vẫn đúng giá trị của vòng này.
-            for (const auto& [id, previous] : kept) {
+            for (std::size_t k = 0; k < kept.size(); ++k) {
+                const auto& [id, previous] = kept[k];
                 const Link* link = project.graph.linkTo(id, PreviousRoundNode::next);
                 if (link == nullptr)
                     continue;
@@ -154,9 +163,11 @@ struct Copy {
                 const OutputState state = source.outputState(link->fromPort);
                 if (state == OutputState::Waiting)
                     return fail();
-                if (state == OutputState::Ready)  // ở nhánh tắt thì vòng sau dùng lại giá trị cũ
-                    previous->give(convert(source.outputValue(link->fromPort), source.outputs()[link->fromPort].type,
-                                           previous->inputs()[PreviousRoundNode::next].type));
+                if (state != OutputState::Ready)  // ở nhánh tắt thì vòng sau dùng lại giá trị cũ
+                    continue;
+                result.kept[k] = convert(source.outputValue(link->fromPort), source.outputs()[link->fromPort].type,
+                                         previous->inputs()[PreviousRoundNode::next].type);
+                previous->give(result.kept[k]);
             }
         }
         result.status = "Ran " + std::to_string(plan.rounds) + (plan.rounds == 1 ? " round" : " rounds");
@@ -213,7 +224,23 @@ RepeatRun prepare(const Graph& graph, const std::vector<ProjectNode>& placed, co
     // Phần còn lại của plan suy ra được từ nội dung nhóm.
     std::string key = std::to_string(plan.rounds) + " " + std::to_string(plan.splitPort) + " "
                       + std::to_string(plan.blockSize) + "\n" + exportProject(copy->project, types) + values;
-    return {std::move(key), plan.rounds, [copy](RepeatProgress& progress) { return copy->run(progress); }};
+    return {std::move(key), plan.rounds, [copy](RepeatProgress& progress, std::int64_t view) { return copy->run(progress, view); }};
+}
+
+// Cho bên trong nhóm thấy dữ liệu của vòng đang xem.
+void showRound(Graph& graph, const std::vector<ProjectNode>& placed, NodeId group, const RoundView& view)
+{
+    endNode(graph, placed, group, GroupRole::Inputs).showPiece(view.round);
+    std::size_t next = 0;
+    for (const auto& [id, node] : graph.nodes()) {
+        auto* const round = dynamic_cast<RoundNode*>(node.get());
+        if (round == nullptr || repeatedAround(graph, placed, id) != group)
+            continue;
+        if (dynamic_cast<RoundNumberNode*>(round) != nullptr)
+            round->give(toBytes(std::to_string(view.round)));
+        else
+            round->give(next < view.kept.size() ? view.kept[next++] : std::nullopt);
+    }
 }
 
 }  // namespace
@@ -293,25 +320,30 @@ bool canSplit(const Node& in, int port)
 
 void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types)
 {
-    std::vector<std::pair<NodeId, GroupEndNode*>> repeated;
+    std::vector<std::pair<NodeId, GroupEndNode*>> groups;
     for (const ProjectNode& p : placed) {
         if (auto* const round = dynamic_cast<RoundNode*>(graph.find(p.id)))
-            round->setRepeated(repeatedAround(graph, placed, p.id) != 0);
+            round->setOwner(repeatedAround(graph, placed, p.id));
         if (graph.find(p.id)->groupRole() != GroupRole::Shell)
             continue;
         const RepeatPlan plan = repeatPlan(graph, placed, p.id);
         endNode(graph, placed, p.id, GroupRole::Inputs).setPlan(plan);
         GroupEndNode& out = endNode(graph, placed, p.id, GroupRole::Outputs);
         out.setPlan(plan);
-        if (!plan.on)
-            continue;
-        out.setSource([&graph, &placed, &types, plan, group = p.id] { return prepare(graph, placed, types, group, plan); });
-        repeated.emplace_back(p.id, &out);
+        if (plan.on)
+            out.setSource([&graph, &placed, &types, plan, group = p.id] { return prepare(graph, placed, types, group, plan); });
+        groups.emplace_back(p.id, &out);
     }
     for (bool again = true; again;) {
         evaluate(graph);
         again = false;
-        for (const auto& [group, out] : repeated) {
+        for (const auto& [group, out] : groups) {
+            if (out->takeViewChange()) {
+                showRound(graph, placed, group, out->viewed());
+                again = true;
+            }
+            if (out->choices()[0].selected == 0)
+                continue;
             std::uint64_t computed = 0;
             for (const NodeId id : withContents(placed, {group}))
                 if (graph.find(id) != out)
@@ -319,6 +351,6 @@ void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const 
             again = out->contentsChanged(computed) || again;
         }
     }
-    for (const auto& [group, out] : repeated)
+    for (const auto& [group, out] : groups)
         out->setSource(nullptr);
 }

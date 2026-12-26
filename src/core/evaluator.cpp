@@ -3,6 +3,7 @@
 #include <atomic>
 #include <cstdint>
 #include <set>
+#include <utility>
 
 void evaluate(Graph& graph)
 {
@@ -91,6 +92,8 @@ void evaluate(Graph& graph)
             ++node.revision_;
         node.outputValues_ = std::move(out);
 
+        if (std::exchange(node.keepDependents_, false))
+            return;
         for (const Link& link : graph.links())
             if (link.from == id && !graph.find(link.to)->inputs()[link.toPort].nextRound)
                 graph.find(link.to)->dirty_ = true;

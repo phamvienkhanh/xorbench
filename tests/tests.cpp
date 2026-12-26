@@ -2913,6 +2913,125 @@ void testRepeatLines()
     CHECK(out.error() == "1000001 lines, at most 1000000");
 }
 
+// Xem dữ liệu bên trong nhóm ở một vòng bất kỳ.
+void testRepeatView()
+{
+    const auto& types = builtinNodes();
+    PinSearch search;  // chỉ phụ thuộc số thứ tự vòng
+    Graph& graph = search.bench.graph;
+    Node& hashNode = *graph.find(search.hash);
+    auto& out = static_cast<GroupEndNode&>(search.end(GroupRole::Outputs));
+    out.setNumber(Rounds, 10000);
+    out.setNumber(StopWhen, 1);
+    CHECK(out.viewable() == 0);
+    search.finish();
+    CHECK(out.viewable() == 428 && out.viewed().round == 0 && toString(hashNode.inputValue(0)) == "0000");
+    // Node phía sau nhóm không được tính lại khi đổi vòng, nếu không RSA hay PSS sẽ cho giá trị khác.
+    const std::uint64_t behind = graph.find(search.pin)->computed();
+    const std::uint64_t box = graph.find(search.compare)->computed();
+    out.view(100);
+    search.finish();
+    CHECK(out.viewed().round == 100 && toString(hashNode.inputValue(0)) == "0100" && search.found() == "0427");
+    CHECK(graph.find(search.pin)->computed() == behind && graph.find(search.compare)->computed() > box);
+    CHECK(boolText(graph.find(search.compare)->outputValue(0)) == "false");
+    out.view(1'000'000);  // quá thì lấy vòng cuối, là vòng tìm thấy
+    search.finish();
+    CHECK(toString(hashNode.inputValue(0)) == "0427" && boolText(graph.find(search.compare)->outputValue(0)) == "true");
+    out.view(-5);
+    search.finish();
+    CHECK(out.viewed().round == 0 && toString(hashNode.inputValue(0)) == "0000" && graph.find(search.pin)->computed() == behind);
+    // Đổi dữ liệu thì quay về vòng đầu; tắt Repeat cũng vậy.
+    out.view(7);
+    search.finish();
+    CHECK(toString(hashNode.inputValue(0)) == "0007");
+    search.look("0005");
+    search.finish();
+    CHECK(out.viewed().round == 0 && out.viewWanted() == 0 && toString(hashNode.inputValue(0)) == "0000" && search.found() == "0005");
+    out.view(3);
+    search.finish();
+    out.setChoice(0, 0);
+    search.finish();
+    CHECK(toString(hashNode.inputValue(0)) == "0000" && out.viewable() == 0 && search.found() == "0000");
+    out.setChoice(0, 1);
+    search.finish();
+    CHECK(toString(hashNode.inputValue(0)) == "0000" && out.viewable() == 6);
+
+    // Nhóm có Previous Round: phải chạy tới vòng đó. Hai node giữ hai giá trị khác nhau, cắt theo dòng.
+    Bench bench;
+    Graph& chain = bench.graph;
+    const NodeId list = bench.add("Text");
+    const NodeId join = bench.add("Concat");
+    const NodeId view = bench.add("Text");
+    chain.find(join)->setChoice(1, 1);
+    chain.find(list)->setLocal(0, toBytes("a\nb\nc\nd"));
+    CHECK(chain.connect(list, 0, join, 1) && chain.connect(join, 0, view, 0));
+    const NodeId group = makeGroup(chain, bench.placed, {join}, types).id;
+    const NodeId inId = endOf(chain, bench.placed, group, GroupRole::Inputs);
+    auto& ends = static_cast<GroupEndNode&>(*chain.find(endOf(chain, bench.placed, group, GroupRole::Outputs)));
+    const NodeId last = addInside(bench, group, "Previous Round");  // dòng của vòng trước
+    const NodeId sum = addInside(bench, group, "Previous Round");   // mọi thứ tới vòng trước
+    for (const NodeId id : {last, sum})
+        choose(*chain.find(id), "Text");
+    chain.find(last)->setLocal(0, toBytes("-"));
+    CHECK(chain.connect(inId, 0, last, 1) && chain.connect(sum, 0, join, 0) && chain.connect(join, 0, sum, 1));
+    ends.setChoice(0, 3);
+    ends.setToggle(2, false);
+    const auto finish = [&] { finishRepeats(chain, bench.placed); };
+    const auto value = [&](NodeId id) { return toString(chain.find(id)->outputValue(0)); };
+    finish();
+    CHECK(value(view) == "abcd" && value(last) == "-" && value(sum).empty() && value(join) == "a");
+    ends.view(2);
+    evaluateGroups(chain, bench.placed, types);
+    CHECK(value(view) == "abcd");  // trong lúc chạy tới vòng cần xem, kết quả của nhóm vẫn còn
+    finish();
+    CHECK(value(last) == "b" && value(sum) == "ab" && value(join) == "abc" && value(view) == "abcd");
+    ends.view(3);
+    evaluateGroups(chain, bench.placed, types);
+    ends.view(1);  // đổi ý khi đang chạy
+    finish();
+    CHECK(value(last) == "a" && value(join) == "ab" && ends.viewed().round == 1);
+    ends.view(0);
+    finish();
+    CHECK(value(last) == "-" && value(join) == "a");
+
+    // Dừng khi đang chạy tới vòng cần xem: giữ vòng cũ, không mất kết quả.
+    ends.view(2);
+    evaluateGroups(chain, bench.placed, types);
+    if (ends.busy())
+        ends.runAction();
+    finish();
+    CHECK(value(view) == "abcd" && ends.viewWanted() == ends.viewed().round);
+
+    // Xem được vòng bị lỗi, và sửa xong thì chạy lại.
+    chain.find(list)->setLocal(0, toBytes("1\n2\nx\n4"));
+    const NodeId bytes = addInside(bench, group, "Decode");
+    choose(*chain.find(bytes), "Hex");
+    const NodeId twice = addInside(bench, group, "Concat");
+    chain.find(twice)->setChoice(1, 1);
+    CHECK(chain.connect(inId, 0, twice, 0) && chain.connect(inId, 0, twice, 1) && chain.connect(twice, 0, bytes, 0)
+          && chain.connect(bytes, 0, endOf(chain, bench.placed, group, GroupRole::Outputs), 0));
+    finish();
+    CHECK(ends.error().starts_with("Round 3: ") && ends.viewable() == 3);
+    ends.view(2);
+    finish();
+    CHECK(!chain.find(bytes)->error().empty() && value(twice) == "xx" && ends.error().starts_with("Round 3: "));
+    chain.find(list)->setLocal(0, toBytes("1\n2\n3\n4"));
+    finish();
+    CHECK(ends.error().empty() && ends.viewed().round == 0 && value(twice) == "11" && chain.find(view)->outputValue(0) == Bytes{0x44});
+
+    // Nhóm lặp bên trong chạy theo vòng đang xem của nhóm ngoài.
+    const NodeId outer = makeGroup(chain, bench.placed, {group}, types).id;
+    auto& outerOut = static_cast<GroupEndNode&>(*chain.find(endOf(chain, bench.placed, outer, GroupRole::Outputs)));
+    outerOut.setChoice(0, 3);
+    ends.setChoice(0, 1);
+    ends.setNumber(Rounds, 2);
+    finish();
+    CHECK(outerOut.error().empty() && outerOut.viewable() == 4);
+    outerOut.view(3);
+    finish();
+    CHECK(value(twice) == "44" && ends.outputValue(0) == Bytes{0x44} && chain.find(view)->outputValue(0) == Bytes({0x11, 0x22, 0x33, 0x44}));
+}
+
 void testRepeatRounds()
 {
     Bench bench;
@@ -3818,6 +3937,7 @@ int main()
     testRepeatText();
     testRepeatStop();
     testRepeatLines();
+    testRepeatView();
     testRepeatRounds();
     testRepeatBlocks();
     testNodeGroups();

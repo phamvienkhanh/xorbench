@@ -1318,6 +1318,17 @@ void Editor::drawGroupPath(ImVec2 canvasMin)
         names.push_back(ellipsizeEnd(id == 0 ? projectName() : graph_.find(id)->label(), ImGui::GetFontSize(), 180.0f * scale_));
         width += ImGui::CalcTextSize(names.back().c_str()).x + pad.x * 2 + (id == 0 ? 0.0f : arrow);
     }
+    const float pathWidth = width;
+    auto& out = static_cast<GroupEndNode&>(*graph_.find(endOf(graph_, placed_, view_, GroupRole::Outputs)));
+    const std::int64_t rounds = out.viewable();
+    // "loading" khi còn đang chạy tới vòng cần xem.
+    const std::string count = out.viewWanted() != out.viewed().round ? "loading" : "of " + std::to_string(rounds);
+    const float number = 80.0f * scale_;
+    const float countWidth = std::max(ImGui::CalcTextSize("of 1000000").x, ImGui::CalcTextSize("loading").x);
+    const float gap = 6.0f * scale_;
+    const float label = ImGui::CalcTextSize("Round").x;
+    if (rounds > 1)
+        width += pad.x * 2 + label + number + countWidth + height * 2 + gap * 4;
     groupPathSize_ = ImVec2(width, height);
 
     ImDrawList* draw = ImGui::GetWindowDrawList();
@@ -1345,4 +1356,32 @@ void Editor::drawGroupPath(ImVec2 canvasMin)
             openGroup_ = path[i];
         x += part;
     }
+    if (rounds < 2)
+        return;
+
+    // Chọn vòng để xem dữ liệu bên trong nhóm.
+    x = min.x + pathWidth;
+    draw->AddLine(ImVec2(x, min.y), ImVec2(x, min.y + height), theme_.border, scale_);
+    x += pad.x;
+    draw->AddText(ImVec2(x, min.y + pad.y), theme_.labelText, "Round");
+    x += label + gap;
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(gap, pad.y));
+    ImGui::PushItemFlag(ImGuiItemFlags_ButtonRepeat, true);  // giữ nút để đi nhanh
+    ImGui::SetCursorScreenPos(ImVec2(x, min.y));
+    if (ImGui::ArrowButton("##previous round", ImGuiDir_Left))
+        out.view(out.viewWanted() - 1);
+    x += height + gap;
+    ImGui::SetCursorScreenPos(ImVec2(x, min.y));
+    ImGui::SetNextItemWidth(number);
+    ImS64 shown = out.viewWanted() + 1;
+    if (ImGui::InputScalar("##round", ImGuiDataType_S64, &shown))
+        out.view(shown - 1);
+    x += number + gap;
+    ImGui::SetCursorScreenPos(ImVec2(x, min.y));
+    if (ImGui::ArrowButton("##next round", ImGuiDir_Right))
+        out.view(out.viewWanted() + 1);
+    x += height + gap;
+    ImGui::PopItemFlag();
+    ImGui::PopStyleVar();
+    draw->AddText(ImVec2(x, min.y + pad.y), theme_.labelText, count.c_str());
 }

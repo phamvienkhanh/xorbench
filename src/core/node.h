@@ -279,6 +279,8 @@ protected:
             setStored(std::move(result.value));
     }
     void recompute() { dirty_ = true; }
+    // Gọi trong compute() khi mọi output giống hệt lần trước, để các node phía sau không phải tính lại.
+    void keepDependents() { keepDependents_ = true; }
 
     // Thông tin về khóa đọc được trong compute(), dùng cho label(). Tự xóa trước mỗi lần tính.
     const std::string& keyInfo() const { return keyInfo_; }
@@ -335,6 +337,7 @@ private:
     bool waiting_ = false;
     bool inactive_ = false;
     bool dirty_ = true;
+    bool keepDependents_ = false;
 
     std::stop_source stop_;
     std::future<JobResult> job_;

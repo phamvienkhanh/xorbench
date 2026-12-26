@@ -6,17 +6,18 @@ constexpr const char* repeatOff = "Turn on Repeat in its group";
 
 }  // namespace
 
-void RoundNode::give(Bytes value)
+void RoundNode::give(std::optional<Bytes> value)
 {
     given_ = std::move(value);
     recompute();
 }
 
-void RoundNode::setRepeated(bool repeated)
+void RoundNode::setOwner(int group)
 {
-    if (repeated == repeated_)
+    if (group == owner_)
         return;
-    repeated_ = repeated;
+    owner_ = group;
+    given_.reset();  // giá trị cũ là của nhóm cũ
     recompute();
 }
 
@@ -45,7 +46,7 @@ std::string PreviousRoundNode::compute(const std::vector<bool>& connected, std::
         out[0] = toBytes("0");
     if (!connected[next])
         setStatus("Connect next");
-    else if (!repeated_)
+    else if (owner_ == 0)
         setStatus(repeatOff);
     return {};
 }
@@ -55,7 +56,7 @@ RoundNumberNode::RoundNumberNode() : RoundNode("Round Number", BodyKind::Preview
 std::string RoundNumberNode::compute(const std::vector<bool>&, std::vector<Bytes>& out)
 {
     out[0] = given_ ? *given_ : toBytes("0");
-    if (!repeated_)
+    if (owner_ == 0)
         setStatus(repeatOff);
     return {};
 }

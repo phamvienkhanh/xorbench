@@ -73,7 +73,7 @@ ctest --preset debug
 - Node Flip Bits (nhóm Bytes) đảo một bit hoặc cả một byte. Nối dữ liệu gốc và dữ liệu đã sửa qua cùng thuật toán rồi vào Compare để xem khác bao nhiêu bit.
 - Node Math tính trên số 64 bit, Compare so sánh được số với `=`, `<`, `>`. Number to Text viết số thành chữ, có thể thêm số 0 ở đầu.
 - Nhóm có node cần bấm nút bên trong (Random, Keygen, Write File) thì khung nhóm có nút chạy chúng, theo thứ tự dữ liệu đi. Có nhiều node thì panel của nhóm có thêm nút riêng cho từng node.
-- Nhóm có mục `Repeat` trong panel để chạy các node bên trong nhiều vòng. Bên trong nhóm, node `Previous Round` đưa ra kết quả của vòng trước (nối kết quả của vòng này vào `next`), node `Round Number` cho số thứ tự vòng (0, 1, 2...). `Join all rounds` ghép kết quả của mọi vòng. `Each block` cắt một input thành từng khối, mỗi vòng một khối, rồi ghép các kết quả lại; `Each line` cắt theo dòng. `stop when` dừng ở vòng đầu tiên mà một output ra `true`, dùng để dò tìm.
+- Nhóm có mục `Repeat` trong panel để chạy các node bên trong nhiều vòng. Bên trong nhóm, node `Previous Round` đưa ra kết quả của vòng trước (nối kết quả của vòng này vào `next`), node `Round Number` cho số thứ tự vòng (0, 1, 2...). `Join all rounds` ghép kết quả của mọi vòng. `Each block` cắt một input thành từng khối, mỗi vòng một khối, rồi ghép các kết quả lại; `Each line` cắt theo dòng. `stop when` dừng ở vòng đầu tiên mà một output ra `true`, dùng để dò tìm. Mở nhóm rồi chọn `Round` ở góc trên để xem dữ liệu bên trong ở một vòng.
 - `Delete`: xóa các node đang chọn.
 - `Ctrl+Z` hoàn tác, `Ctrl+Shift+Z` hoặc `Ctrl+Y` làm lại; cũng có trong menu click phải vào nền canvas.
 - Ô hex: click rồi gõ 2 ký tự; `Backspace` xóa và lùi; `Esc` thoát ô.

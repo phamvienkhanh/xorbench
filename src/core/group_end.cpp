@@ -1,6 +1,7 @@
 #include "core/group_end.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace {
 
@@ -93,6 +94,10 @@ void GroupEndNode::setPlan(RepeatPlan plan)
     if (plan == plan_)
         return;
     plan_ = std::move(plan);
+    if (!plan_.on) {
+        wanted_ = 0;
+        show({});
+    }
     recompute();
 }
 
@@ -104,6 +109,7 @@ void GroupEndNode::provide(int port, Bytes value, OutputState state)
 
 std::string GroupEndNode::compute(const std::vector<bool>& connected, std::vector<Bytes>& out)
 {
+    const bool delivered = std::exchange(delivered_, false);
     for (int i = 0; i < maxGroupPorts; ++i) {
         const auto slot = static_cast<std::size_t>(i);
         out[slot] = inputValue(i);
@@ -118,15 +124,19 @@ std::string GroupEndNode::compute(const std::vector<bool>& connected, std::vecto
     if (!plan_.on)
         return {};
     if (role_ == GroupRole::Outputs)
-        return repeat(out);
+        return repeat(out, delivered);
     if (plan_.splitPort >= 0) {
         Bytes& data = out[static_cast<std::size_t>(plan_.splitPort)];
-        data.resize(pieceAt(data, plan_, 0).end);
+        Piece piece = pieceAt(data, plan_, 0);
+        for (std::int64_t i = 0; i < piece_ && piece.next < data.size(); ++i)
+            piece = pieceAt(data, plan_, piece.next);
+        data = Bytes(data.begin() + static_cast<std::ptrdiff_t>(piece.begin),
+                     data.begin() + static_cast<std::ptrdiff_t>(piece.end));
     }
     return {};
 }
 
-std::string GroupEndNode::repeat(std::vector<Bytes>& out)
+std::string GroupEndNode::repeat(std::vector<Bytes>& out, bool delivered)
 {
     bool waiting = false;
     for (int i = 0; i < maxGroupPorts; ++i) {
@@ -135,25 +145,45 @@ std::string GroupEndNode::repeat(std::vector<Bytes>& out)
         setOutputState(i, OutputState::Waiting);
     }
     stopped_ = false;
-    // Vòng đầu còn chưa ra kết quả thì chưa lặp.
-    if (waiting || !plan_.error.empty()) {
-        if (busy())
-            progress_->cancel = true;
-        return plan_.error;
-    }
     if (!source_) {
         recompute();
-        return {};
+        return plan_.error;
     }
-
-    RepeatRun next = source_();
-    if (done_ && doneKey_ == next.key) {
+    RepeatRun next;
+    if (plan_.error.empty())
+        next = source_();
+    if (done_ && plan_.error.empty() && doneKey_ == next.key) {
         for (std::size_t i = 0; i < out.size(); ++i) {
             out[i] = done_->values[i];
             setOutputState(static_cast<int>(i), done_->states[i]);
         }
         setStatus(done_->status);
+        delivered_ = true;
+        if (delivered)
+            keepDependents();
+        if (busy()) {
+            if (runningKey_ != next.key || runningView_ != wanted_)
+                progress_->cancel = true;
+        } else if (wanted_ == 0) {
+            show({});
+        } else if (wanted_ != shown_.round) {
+            start(std::move(next), wanted_);
+        }
         return done_->error;
+    }
+
+    // Dữ liệu đã đổi: vòng đang xem là của dữ liệu cũ. Bên trong phải về vòng đầu rồi mới biết có chạy được không.
+    wanted_ = 0;
+    if (shown_.round != 0) {
+        show({});
+        recompute();
+        return plan_.error;
+    }
+    // Vòng đầu còn chưa ra kết quả thì chưa lặp.
+    if (waiting || !plan_.error.empty()) {
+        if (busy())
+            progress_->cancel = true;
+        return plan_.error;
     }
     if (busy()) {
         // Đang chạy với dữ liệu cũ thì dừng, xong sẽ tính lại, xem jobDone().
@@ -167,21 +197,29 @@ std::string GroupEndNode::repeat(std::vector<Bytes>& out)
         return {};
     }
     stoppedKey_.clear();
+    start(std::move(next), 0);
+    return {};
+}
+
+void GroupEndNode::start(RepeatRun next, std::int64_t view)
+{
     runningKey_ = std::move(next.key);
+    runningView_ = view;
     running_ = std::make_shared<RepeatResult>();
     progress_ = std::make_shared<RepeatProgress>();
-    progress_->rounds = next.rounds;
-    startJob([run = std::move(next.run), result = running_, progress = progress_](const std::stop_token& stop) {
+    progress_->rounds = view > 0 ? view : next.rounds;
+    startJob([run = std::move(next.run), result = running_, progress = progress_, view](const std::stop_token& stop) {
         const std::stop_callback cancel(stop, [&] { progress->cancel = true; });
-        *result = run(*progress);
+        *result = run(*progress, view);
         return JobResult{};
     });
-    return {};
 }
 
 void GroupEndNode::jobDone(JobResult)
 {
-    if (!progress_->cancel) {
+    if (!progress_->cancel && runningView_ > 0) {
+        show({runningView_, std::move(running_->kept)});
+    } else if (!progress_->cancel) {
         done_ = running_;
         doneKey_ = std::move(runningKey_);
     }
@@ -189,9 +227,32 @@ void GroupEndNode::jobDone(JobResult)
     recompute();
 }
 
+void GroupEndNode::view(std::int64_t round)
+{
+    wanted_ = std::clamp<std::int64_t>(round, 0, std::max<std::int64_t>(viewable() - 1, 0));
+    recompute();
+}
+
+void GroupEndNode::show(RoundView view)
+{
+    if (view.round == shown_.round)
+        return;
+    shown_ = std::move(view);
+    viewChanged_ = true;
+}
+
+void GroupEndNode::showPiece(std::int64_t round)
+{
+    piece_ = round;
+    recompute();
+}
+
 std::string GroupEndNode::act()
 {
-    if (busy()) {
+    if (busy() && runningView_ > 0) {
+        wanted_ = shown_.round;
+        progress_->cancel = true;
+    } else if (busy()) {
         stoppedKey_ = runningKey_;
         progress_->cancel = true;
     } else {

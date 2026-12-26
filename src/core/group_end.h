@@ -6,6 +6,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "core/node.h"
@@ -46,16 +47,26 @@ struct RepeatResult {
     std::vector<Bytes> values;
     std::vector<OutputState> states;
     std::string status{};
+    std::int64_t ran = 0;  // số vòng đã chạy, kể cả vòng lỗi
+    std::vector<std::optional<Bytes>> kept{};  // khi xem một vòng: xem RoundView
+};
+
+// Một vòng đang được xem bên trong nhóm.
+struct RoundView {
+    std::int64_t round = 0;
+    // Giá trị ở đầu vòng của các node Previous Round, theo thứ tự id; không có = vẫn là start.
+    std::vector<std::optional<Bytes>> kept{};
 };
 
 // Một lần chạy lặp trên bản sao của nhóm. Hai lần có cùng key thì cho cùng kết quả.
 struct RepeatRun {
     std::string key;
     std::int64_t rounds;
-    std::function<RepeatResult(RepeatProgress&)> run;
+    // view > 0: chỉ chạy tới đầu vòng đó rồi trả về kept.
+    std::function<RepeatResult(RepeatProgress&, std::int64_t view)> run;
 };
 
-// Node chuyển tiếp ở ranh giới của nhóm. Khi nhóm được lặp, Inputs cho bên trong thấy dữ liệu của vòng đầu,
+// Node chuyển tiếp ở ranh giới của nhóm. Khi nhóm được lặp, Inputs cho bên trong thấy dữ liệu của vòng đang xem,
 // còn Outputs chạy các vòng ở nền rồi đưa ra kết quả.
 class GroupEndNode : public Node {
 public:
@@ -76,12 +87,22 @@ public:
     // không nối tới đây. Trả về có phải tính lại không.
     bool contentsChanged(std::uint64_t computed);
 
+    // Xem dữ liệu bên trong ở một vòng, từ 0. Chỉ xem được khi đã chạy xong; đổi dữ liệu thì quay về vòng đầu.
+    std::int64_t viewable() const { return delivered_ ? done_->ran : 0; }  // số vòng xem được
+    std::int64_t viewWanted() const { return wanted_; }
+    const RoundView& viewed() const { return shown_; }  // khác viewWanted() trong lúc còn đang chạy tới vòng đó
+    void view(std::int64_t round);
+    bool takeViewChange() { return std::exchange(viewChanged_, false); }
+    void showPiece(std::int64_t round);  // cho node Inputs
+
 private:
     bool needsInput(int) const override { return false; }
     void storedChanged() override;
     void choiceChanged() override;
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
-    std::string repeat(std::vector<Bytes>& out);
+    std::string repeat(std::vector<Bytes>& out, bool delivered);
+    void start(RepeatRun next, std::int64_t view);
+    void show(RoundView view);
     std::string act() override;
     void jobDone(JobResult result) override;
 
@@ -98,4 +119,11 @@ private:
     std::string stoppedKey_;  // người dùng đã dừng lần chạy này, không tự chạy lại
     bool stopped_ = false;
     std::uint64_t contents_ = 0;
+
+    bool delivered_ = false;  // output đang là của done_
+    std::int64_t wanted_ = 0;
+    std::int64_t runningView_ = 0;  // việc đang chạy là để xem vòng này, 0 = chạy đủ các vòng
+    RoundView shown_;
+    bool viewChanged_ = false;
+    std::int64_t piece_ = 0;
 };

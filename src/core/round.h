@@ -9,14 +9,14 @@
 // khi chạy các vòng thì mỗi vòng được đưa cho một giá trị mới.
 class RoundNode : public Node {
 public:
-    void give(Bytes value);
-    void setRepeated(bool repeated);  // nằm trong một nhóm đang bật Repeat
+    void give(std::optional<Bytes> value);  // không có giá trị = vòng đầu
+    void setOwner(int group);  // nhóm đang bật Repeat mà node thuộc về, 0 = không có
 
 protected:
     using Node::Node;
 
     std::optional<Bytes> given_;
-    bool repeated_ = false;
+    int owner_ = 0;
 };
 
 // Nhớ một giá trị qua các vòng: giá trị vào next ở vòng này là output của vòng sau.
