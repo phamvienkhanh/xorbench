@@ -319,6 +319,18 @@ private:
     void choiceChanged() override;
 };
 
+// Đếm số byte hoặc số ký tự UTF-8 của dữ liệu.
+class LengthNode : public Node {
+public:
+    LengthNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+    bool countsCharacters() const { return choices()[1].visible && choices()[1].selected == 1; }
+};
+
 // Số nguyên thành byte, theo thứ tự, kích thước và dấu đang chọn. Không vừa là lỗi.
 class NumberToBytesNode : public Node {
 public:

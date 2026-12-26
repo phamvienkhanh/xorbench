@@ -34,6 +34,7 @@ enum class NodeIcon {
     Encode,
     Decode,
     Kdf,
+    Length,
     Group,
     GroupInputs,
     GroupOutputs,

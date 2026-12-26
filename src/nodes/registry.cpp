@@ -61,6 +61,7 @@ const std::vector<NodeType>& builtinNodes()
         {"KDF", "HKDF, PBKDF2, scrypt, Argon2", "Hash", NodeIcon::Kdf, make<KdfNode>},
         {"ChaCha20 Encrypt", "ChaCha20-Poly1305", "ChaCha20", NodeIcon::Encrypt, make<ChaChaEncryptNode>},
         {"ChaCha20 Decrypt", "ChaCha20-Poly1305", "ChaCha20", NodeIcon::Decrypt, make<ChaChaDecryptNode>},
+        {"Length", "Count bytes or characters", "Tools", NodeIcon::Length, make<LengthNode>},
     };
     return types;
 }

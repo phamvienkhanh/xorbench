@@ -1,6 +1,6 @@
 #include "nodes/nodes.h"
 
-// Ghép và cắt dữ liệu.
+// Ghép, cắt và đo dữ liệu.
 
 namespace {
 
@@ -138,5 +138,38 @@ std::string SliceNode::compute(const std::vector<bool>& connected, std::vector<B
                    + " left after start";
         out[i].assign(at(start), at(start + length));
     }
+    return {};
+}
+
+LengthNode::LengthNode()
+    : Node("Length", BodyKind::Preview, {{"data", ValueType::Text, InputKind::Text}}, {{"length", ValueType::Number}},
+           {}, {{"Input as", {"Bytes", "Text"}, 1}, {"Count", {"Bytes", "UTF-8 characters"}}})
+{
+}
+
+void LengthNode::choiceChanged()
+{
+    const bool text = choices()[0].selected == 1;
+    setInputType(0, text ? ValueType::Text : ValueType::Bytes, text ? InputKind::Text : InputKind::Hex);
+    showChoice(1, text);
+}
+
+std::string LengthNode::label() const
+{
+    return countsCharacters() ? "Length in characters" : "Length in bytes";
+}
+
+std::string LengthNode::compute(const std::vector<bool>& connected, std::vector<Bytes>& out)
+{
+    const Bytes& data = inputValue(0);
+    if (data.empty() && !connected[0]) {
+        setStatus("Enter data");
+        return {};
+    }
+    // Đếm giống Slice, để kết quả khớp với start và length ở đó.
+    const bool characters = countsCharacters();
+    out[0] = toBytes(std::to_string(characters ? characterStarts(data).size() - 1 : data.size()));
+    if (characters && toUtf8(data) != toString(data))
+        setStatus("Some bytes are not UTF-8 text");
     return {};
 }

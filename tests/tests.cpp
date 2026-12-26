@@ -1584,6 +1584,39 @@ void testChaCha()
     CHECK(encrypt({}).error.empty());  // node vừa thêm thì chưa báo lỗi
 }
 
+void testLength()
+{
+    enum { AsBytes, AsText };
+    enum { CountBytes, CountCharacters };
+    const auto length = [](const Bytes& data, int as, int count) {
+        const Run r = run(std::make_unique<LengthNode>(), {data}, {as, count});
+        CHECK(r.error.empty());
+        return toString(r.out[0]);
+    };
+    const Bytes text = toBytes("Xin chào 👋");  // à là 2 byte, 👋 là 4 byte
+    CHECK(length(text, AsText, CountBytes) == "14" && length(text, AsText, CountCharacters) == "10");
+    CHECK(length(text, AsBytes, CountCharacters) == "14");  // Count đang ẩn thì đếm byte
+    CHECK(length(unhex("00ff10"), AsBytes, CountBytes) == "3");
+    CHECK(length({}, AsText, CountBytes).empty());
+
+    // Nối dây: dữ liệu rỗng là 0, và kết quả là số dùng được ở node khác.
+    Bench bench;
+    const NodeId source = bench.add("Text");
+    const NodeId count = bench.add("Length");
+    const NodeId bytes = bench.add("Number to Bytes");
+    CHECK(bench.graph.connect(source, 0, count, 0) && bench.graph.connect(count, 0, bytes, 0));
+    evaluate(bench.graph);
+    CHECK(toString(bench.graph.find(count)->outputValue(0)) == "0");
+    bench.graph.find(source)->setLocal(0, text);
+    bench.graph.find(count)->setChoice(1, CountCharacters);
+    evaluate(bench.graph);
+    CHECK(hex(bench.graph.find(bytes)->outputValue(0)) == "0a000000");
+    CHECK(bench.graph.find(count)->status().empty());
+    bench.graph.find(source)->setLocal(0, {'a', 0xff});
+    evaluate(bench.graph);
+    CHECK(!bench.graph.find(count)->status().empty());  // nhắc dữ liệu không phải UTF-8
+}
+
 void testUnpack()
 {
     Graph graph;
@@ -2538,6 +2571,7 @@ int main()
     testNumberBytes();
     testChaCha();
     testEncode();
+    testLength();
     testKdf();
     testKdfChanges();
     testKdfAutoWrite();

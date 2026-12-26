@@ -323,6 +323,12 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
             draw->AddRect(at(0.48f, y), at(0.48f + width, y + 0.13f), ink, size * 0.03f, line);
         }
         break;
+    case NodeIcon::Length:
+        // Thước kẻ.
+        draw->AddRect(at(0.10f, 0.32f), at(0.90f, 0.68f), ink, size * 0.05f, line);
+        for (const float x : {0.26f, 0.42f, 0.58f, 0.74f})
+            stroke(at(x, 0.32f), at(x, x == 0.42f || x == 0.74f ? 0.54f : 0.46f));
+        break;
     case NodeIcon::Kdf: {
         // Phễu: một bí mật đi vào, một chìa khóa đi ra.
         const ImVec2 funnel[] = {at(0.16f, 0.16f), at(0.84f, 0.16f), at(0.57f, 0.46f), at(0.43f, 0.46f)};

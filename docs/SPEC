@@ -456,3 +456,13 @@ Chi tiết đã chốt:
 - bản sao của Write File luôn tắt Auto write, kể cả khi dùng Duplicate, để không tự ghi đè file.
 - `Ctrl+A` và `F` chỉ tính những node trong nhóm đang mở.
 - đang nhập trong ô text hoặc lưới hex thì các phím này không có tác dụng với node.
+
+## Bước 25: node Length
+- đếm độ dài của text hoặc bytes, cho phép chọn đếm theo byte hoặc theo ký tự UTF-8.
+
+Chi tiết đã chốt:
+- node Length trong nhóm Tools. Output `length` là kiểu number.
+- `Input as` chọn nhập Bytes hoặc Text (mặc định Text). Với Text thì `Count` chọn Bytes (mặc định) hoặc UTF-8 characters; với Bytes thì luôn đếm byte.
+- ký tự được đếm giống Slice ở chế độ Text: mỗi mã Unicode là một ký tự. Chữ có dấu viết dạng tổ hợp (chữ và dấu là hai mã) được đếm là 2.
+- dữ liệu không phải UTF-8 thì vẫn đếm và nhắc trên node.
+- unit test với chữ có dấu, emoji, dữ liệu rỗng, dữ liệu không phải UTF-8.
