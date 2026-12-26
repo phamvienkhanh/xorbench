@@ -2356,6 +2356,70 @@ void testXorCrack()
     CHECK(node.error().empty() && node.status().find("does not look like text") != std::string::npos);
 }
 
+void testMath()
+{
+    Graph graph;
+    const NodeId id = add<MathNode>(graph);
+    Node& node = *graph.find(id);
+    const auto math = [&](const std::string& operation, const char* a, const char* b) {
+        choose(node, "a " + operation + " b");
+        node.setLocal(0, toBytes(a));
+        node.setLocal(1, toBytes(b));
+        evaluate(graph);
+        return node.error().empty() ? toString(node.outputValue(0)) : node.error();
+    };
+    const std::string tooBig = "The result does not fit in 64 bits";
+    CHECK(math("+", "", "").empty() && node.status() == "Enter a and b" && math("+", "1", "").empty());
+    CHECK(math("+", "2", " 3 ") == "5" && node.label() == "Math a + b" && math("-", "2", "3") == "-1");
+    CHECK(math("*", "-4", "5") == "-20" && math("+", "18446744073709551614", "1") == "18446744073709551615");
+    CHECK(math("+", "18446744073709551615", "1") == tooBig && math("-", "-9223372036854775808", "1") == tooBig);
+    CHECK(math("+", "-9223372036854775808", "0") == "-9223372036854775808");
+    CHECK(math("*", "18446744073709551615", "18446744073709551615") == tooBig && math("*", "4294967296", "4294967296") == tooBig);
+    // a = b * thương + dư, dư không bao giờ âm.
+    const char* const cases[][4] = {{"7", "2", "3", "1"}, {"-7", "2", "-4", "1"}, {"7", "-2", "-3", "1"}, {"-7", "-2", "4", "1"}, {"-6", "3", "-2", "0"}};
+    for (const auto& [a, b, quotient, rest] : cases)
+        CHECK(math("/", a, b) == quotient && math("mod", a, b) == rest);
+    CHECK(math("/", "1", "0") == "Cannot divide by zero" && math("mod", "1", "0") == "Cannot divide by zero");
+    CHECK(math("AND", "12", "10") == "8" && math("OR", "12", "10") == "14" && math("XOR", "12", "10") == "6");
+    CHECK(math("AND", "-1", "255") == "255" && math("XOR", "18446744073709551615", "1") == "18446744073709551614");
+    CHECK(math("<<", "1", "63") == "9223372036854775808" && math("<<", "2", "63") == tooBig && math(">>", "256", "4") == "16");
+    CHECK(math("<<", "1", "64") == "b must be 0 to 63" && math(">>", "1", "-1") == "b must be 0 to 63");
+    for (const char* bad : {"x", "1.5", "18446744073709551616", "-9223372036854775809", "--1", "-", "0x10"})
+        CHECK(math("+", bad, "1") == "a must be a whole number that fits in 64 bits");
+    CHECK(math("+", "1", "x").starts_with("b must"));
+
+    const NodeId textId = add<NumberToTextNode>(graph);
+    Node& text = *graph.find(textId);
+    CHECK(graph.connect(id, 0, textId, 0));
+    const auto shown = [&](const char* a, const char* digits) {
+        math("+", a, "0");
+        text.setLocal(1, toBytes(digits));
+        evaluate(graph);
+        return text.error().empty() ? toString(text.outputValue(0)) : text.error();
+    };
+    CHECK(shown("42", "4") == "0042" && shown("12345", "4") == "12345" && shown("0", "1") == "0" && shown("-5", "3") == "-005");
+    CHECK(shown("42", "0") == "digits must be 1 to 64" && shown("42", "65") == "digits must be 1 to 64");
+    text.setChoice(0, 1);
+    CHECK(shown("255", "4") == "00ff" && shown("18446744073709551615", "1") == "ffffffffffffffff");
+    CHECK(shown("", "1").empty() && text.status() == "Enter a number");
+
+    const NodeId compareId = add<CompareNode>(graph);
+    Node& compare = *graph.find(compareId);
+    CHECK(!compare.choices()[1].visible);
+    compare.setChoice(0, 2);
+    CHECK(compare.choices()[1].visible && graph.connect(id, 0, compareId, 0) && !graph.connect(textId, 0, compareId, 1));
+    const auto test = [&](int condition, const char* a, const char* b) {
+        compare.setChoice(1, condition);
+        compare.setLocal(1, toBytes(b));
+        math("+", a, "0");
+        return compare.error().empty() ? boolText(compare.outputValue(0)) : compare.error();
+    };
+    CHECK(test(0, "10", "010") == "true" && test(0, "10", "9") == "false" && compare.label() == "Compare a = b");
+    CHECK(test(1, "9", "10") == "true" && test(1, "10", "10") == "false" && test(1, "-1", "18446744073709551615") == "true");
+    CHECK(test(2, "10", "9") == "true" && test(2, "9", "10") == "false" && test(2, "9", "").empty());
+    CHECK(test(2, "9", "x") == "b must be a whole number that fits in 64 bits");
+}
+
 void testFlipBits()
 {
     Graph graph;
@@ -3569,6 +3633,7 @@ int main()
     testAnalyze();
     testXorCrack();
     testFlipBits();
+    testMath();
     testGroupActions();
     testRepeat();
     testRepeatText();

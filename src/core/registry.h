@@ -44,6 +44,8 @@ enum class NodeIcon {
     FlipBits,
     PreviousRound,
     RoundNumber,
+    Math,
+    NumberToText,
     Group,
     GroupInputs,
     GroupOutputs,

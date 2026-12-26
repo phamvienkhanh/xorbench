@@ -1,4 +1,5 @@
 #include "nodes/nodes.h"
+#include "nodes/wide.h"
 
 #include <algorithm>
 #include <bit>
@@ -42,24 +43,45 @@ std::string differentBits(const Bytes& a, const Bytes& b)
 CompareNode::CompareNode()
     : Node("Compare", BodyKind::Preview,
            {{"a", ValueType::Bytes, InputKind::Hex}, {"b", ValueType::Bytes, InputKind::Hex}},
-           {{"result", ValueType::Bool}}, {}, {{"Compare as", {"Bytes", "Text"}}})
+           {{"result", ValueType::Bool}}, {},
+           {{"Compare as", {"Bytes", "Text", "Number"}}, {"Condition", {"a = b", "a < b", "a > b"}, 0, false}})
 {
 }
 
 void CompareNode::choiceChanged()
 {
-    const bool text = choices()[0].selected == 1;
+    constexpr ValueType types[] = {ValueType::Bytes, ValueType::Text, ValueType::Number};
+    constexpr InputKind kinds[] = {InputKind::Hex, InputKind::Text, InputKind::Line};
+    const int selected = choices()[0].selected;
     for (const int i : {0, 1})
-        setInputType(i, text ? ValueType::Text : ValueType::Bytes, text ? InputKind::Text : InputKind::Hex);
+        setInputType(i, types[selected], kinds[selected]);
+    showChoice(1, selected == 2);
 }
 
 std::string CompareNode::label() const
 {
-    return "Compare " + choices()[0].value();
+    return "Compare " + choices()[choices()[0].selected == 2 ? 1 : 0].value();
+}
+
+std::string CompareNode::compareNumbers(Bytes& result)
+{
+    const WideInput a = parseWide(inputValue(0));
+    const WideInput b = parseWide(inputValue(1));
+    if (a.empty || b.empty) {
+        setStatus("Enter a and b");
+        return {};
+    }
+    if (!a.value || !b.value)
+        return std::string(a.value ? "b" : "a") + " must be a whole number that fits in 64 bits";
+    const int condition = choices()[1].selected;
+    result = boolBytes(condition == 0 ? *a.value == *b.value : condition == 1 ? *a.value < *b.value : *a.value > *b.value);
+    return {};
 }
 
 std::string CompareNode::compute(const std::vector<bool>& connected, std::vector<Bytes>& out)
 {
+    if (choices()[0].selected == 2)
+        return compareNumbers(out[0]);
     const Bytes& a = inputValue(0);
     const Bytes& b = inputValue(1);
     if (a.empty() && b.empty() && !connected[0] && !connected[1]) {

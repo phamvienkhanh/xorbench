@@ -72,6 +72,8 @@ const std::vector<NodeType>& builtinNodes()
         {"Flip Bits", "Change one bit or byte", "Bytes", NodeIcon::FlipBits, make<FlipBitsNode>},
         {"Previous Round", "Keep a value for the next round", "Logic", NodeIcon::PreviousRound, make<PreviousRoundNode>},
         {"Round Number", "Count rounds: 0, 1, 2, ...", "Logic", NodeIcon::RoundNumber, make<RoundNumberNode>},
+        {"Math", "Add, multiply, mod, shift, ...", "Logic", NodeIcon::Math, make<MathNode>},
+        {"Number to Text", "Decimal or hex digits", "Convert", NodeIcon::NumberToText, make<NumberToTextNode>},
     };
     return types;
 }

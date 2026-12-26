@@ -372,11 +372,32 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.32f, 0.62f), at(0.46f, 0.62f));
         break;
     }
+    case NodeIcon::Math:
+        // Bốn phép tính.
+        stroke(at(0.14f, 0.28f), at(0.42f, 0.28f));
+        stroke(at(0.28f, 0.14f), at(0.28f, 0.42f));
+        stroke(at(0.60f, 0.28f), at(0.86f, 0.28f));
+        stroke(at(0.18f, 0.62f), at(0.38f, 0.82f));
+        stroke(at(0.38f, 0.62f), at(0.18f, 0.82f));
+        stroke(at(0.60f, 0.72f), at(0.86f, 0.72f));
+        draw->AddCircleFilled(at(0.73f, 0.60f), size * 0.045f, ink);
+        draw->AddCircleFilled(at(0.73f, 0.84f), size * 0.045f, ink);
+        break;
+    case NodeIcon::NumberToText:
+        // Số 1, mũi tên và chữ T.
+        stroke(at(0.10f, 0.36f), at(0.21f, 0.26f));
+        stroke(at(0.21f, 0.26f), at(0.21f, 0.74f));
+        stroke(at(0.32f, 0.5f), at(0.52f, 0.5f));
+        stroke(at(0.44f, 0.41f), at(0.52f, 0.5f));
+        stroke(at(0.44f, 0.59f), at(0.52f, 0.5f));
+        stroke(at(0.62f, 0.28f), at(0.92f, 0.28f));
+        stroke(at(0.77f, 0.28f), at(0.77f, 0.74f));
+        break;
     case NodeIcon::PreviousRound:
         // Mũi tên vòng ngược về bên trái.
         stroke(at(0.14f, 0.34f), at(0.62f, 0.34f));
         draw->PathArcTo(at(0.62f, 0.55f), size * 0.21f, -1.571f, 1.571f);
-        draw->PathStroke(ink, 0, line);
+        draw->PathStroke(ink, line);
         stroke(at(0.62f, 0.76f), at(0.34f, 0.76f));
         stroke(at(0.14f, 0.34f), at(0.32f, 0.17f));
         stroke(at(0.14f, 0.34f), at(0.32f, 0.51f));
@@ -384,7 +405,7 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
     case NodeIcon::RoundNumber:
         // Vòng tròn có mũi tên, ở giữa là dấu đếm.
         draw->PathArcTo(at(0.5f, 0.5f), size * 0.36f, -0.94f, 4.4f);
-        draw->PathStroke(ink, 0, line);
+        draw->PathStroke(ink, line);
         stroke(at(0.71f, 0.21f), at(0.71f, 0.42f));
         stroke(at(0.71f, 0.21f), at(0.92f, 0.21f));
         for (const float x : {0.38f, 0.5f, 0.62f})

@@ -592,3 +592,10 @@ Chi tiết đã chốt:
 - công tắc `Join all rounds` (N times, mặc định tắt) và `Join all blocks` (Each block, mặc định bật): ghép kết quả của mọi vòng. Tắt thì lấy của vòng cuối. Bool và number luôn lấy của vòng cuối.
 - nối chuỗi N lần: bật `Join all rounds` là đủ. Cần dấu ngăn cách thì dùng Concat với `Previous Round`.
 - CBC: XOR và AES-ECB (tắt padding), `Previous Round` có `start` là IV, `next` là ciphertext. CTR: dùng `Round Number`. Unit test dựng cả hai và so với node AES.
+
+## Bước 38: Tính toán với số
+Chi tiết đã chốt:
+- node `Math` (nhóm Logic): cộng, trừ, nhân, chia, lấy dư, AND, OR, XOR, dịch bit. Tính chính xác trên mọi số 64 bit, có dấu hoặc không; kết quả không vừa 64 bit thì báo lỗi, không tự cắt bớt.
+- số dư luôn từ 0 trở lên, kể cả khi a âm. Thương được làm tròn sao cho a = b * thương + dư.
+- `Compare` có thêm kiểu `Number` với điều kiện `=`, `<`, `>`.
+- node `Number to Text` (nhóm Convert): viết số ở hệ 10 hoặc 16, thêm số 0 ở đầu cho đủ số chữ số, ví dụ 42 thành `0042`.

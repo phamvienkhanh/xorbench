@@ -256,6 +256,7 @@ public:
 
 private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    std::string compareNumbers(Bytes& result);
     void choiceChanged() override;
 };
 
@@ -318,6 +319,23 @@ public:
 private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     void choiceChanged() override;
+};
+
+class MathNode : public Node {
+public:
+    MathNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class NumberToTextNode : public Node {
+public:
+    NumberToTextNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
 // Đếm số byte hoặc số ký tự UTF-8 của dữ liệu.
