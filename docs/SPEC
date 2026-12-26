@@ -525,9 +525,9 @@ Chi tiết đã chốt:
 - nhóm Tools quá nhiều node, khó tìm.
 
 Chi tiết đã chốt:
-- Bytes: XOR, Concat, Slice, Pack, Unpack, Pad, Unpad, Length.
+- Bytes: Concat, Slice, Pack, Unpack, Pad, Unpad, Length.
 - Convert: Encode, Decode, Number to Bytes, Bytes to Number.
-- Logic: Compare, Branch, Select, Check, Logic.
+- Logic: Compare, Branch, Select, Check, và các cổng logic (Bước 42).
 - Tools còn lại Random và Note.
 - thứ tự nhóm: Input / Output, Bytes, Convert, Logic, Tools, rồi tới các nhóm mã hóa. Màu node và project cũ không đổi.
 
@@ -595,7 +595,7 @@ Chi tiết đã chốt:
 
 ## Bước 38: Tính toán với số
 Chi tiết đã chốt:
-- node `Math` (nhóm Logic): cộng, trừ, nhân, chia, lấy dư, AND, OR, XOR, dịch bit. Tính chính xác trên mọi số 64 bit, có dấu hoặc không; kết quả không vừa 64 bit thì báo lỗi, không tự cắt bớt.
+- node `Math` (nhóm Logic): cộng, trừ, nhân, chia, lấy dư (AND, OR, XOR và dịch bit: xem Bước 42). Tính chính xác trên mọi số 64 bit, có dấu hoặc không; kết quả không vừa 64 bit thì báo lỗi, không tự cắt bớt.
 - số dư luôn từ 0 trở lên, kể cả khi a âm. Thương được làm tròn sao cho a = b * thương + dư.
 - `Compare` có thêm kiểu `Number` với điều kiện `=`, `<`, `>`.
 - node `Number to Text` (nhóm Convert): viết số ở hệ 10 hoặc 16, thêm số 0 ở đầu cho đủ số chữ số, ví dụ 42 thành `0042`.
@@ -619,3 +619,17 @@ Chi tiết đã chốt:
 - chọn được từ khi nhóm chạy xong, trong số vòng đã chạy. Nhóm có `Previous Round` thì phải chạy nền lại tới vòng đó, trong lúc đó hiện `loading`.
 - chỉ là cách xem: không lưu vào project, không vào undo, không đổi kết quả của nhóm và không làm các node phía sau tính lại.
 - đổi dữ liệu hoặc sửa nhóm thì quay về vòng đầu.
+
+## Bước 42: Chỉnh lại các cổng logic
+- các cổng logic đang bị dư thừa: XOR là node riêng cho bytes, Logic cho bool, Math lại có AND, OR, XOR cho number.
+- làm riêng các cổng AND, OR, XOR, NOT, nhận bytes, text, bool hoặc number. Các input phải cùng kiểu, text coi như bytes. Output cùng kiểu với input.
+- Math chỉ làm việc với number: cộng, trừ, nhân, chia, chia lấy dư.
+- dịch trái, dịch phải, xoay trái, xoay phải nhận number, trả ra number.
+
+Chi tiết đã chốt:
+- bốn node AND, OR, XOR, NOT ở nhóm Logic, thay cho node Logic và XOR cũ. Node tự theo kiểu của dây nối vào. Dây khác kiểu với input kia thì không nối được. Text cùng bytes thì output là bytes, chỉ là text khi mọi input đều là text.
+- chưa có dữ liệu nào thì cổng theo kiểu mà nơi nó nối tới cần (ví dụ điều kiện của Branch), không có nữa thì chọn kiểu ở `Type` trong panel. Kiểu đã do dây quyết định thì `Type` ẩn đi.
+- đổi giữa bytes/text, bool và number thì dữ liệu tự nhập trong ô bị xóa, vì byte không đọc được như một số.
+- bytes và text dài khác nhau thì báo lỗi, bật `Allow different lengths` thì lấy theo bên ngắn hơn (như XOR trước đây).
+- NOT trên number phải biết số rộng bao nhiêu bit: chọn 8, 16, 32 (mặc định) hoặc 64 bit.
+- node `Shift` (nhóm Logic) gồm cả bốn phép dịch và xoay, trên số không dấu 8, 16, 32 (mặc định) hoặc 64 bit. Phép dịch bỏ các bit rơi ra ngoài.

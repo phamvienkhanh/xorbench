@@ -11,14 +11,13 @@ std::unique_ptr<Node> make()
 
 }  // namespace
 
-// Màu của node đi theo vị trí trong danh sách, nên node mới thêm vào cuối.
+// Màu của node đi theo vị trí trong danh sách, xem Theme::accents.
 // Thứ tự các nhóm nằm ở nodeGroups.
 const std::vector<NodeType>& builtinNodes()
 {
     static const std::vector<NodeType> types = {
         {"Read File", "Load a file", "Input / Output", NodeIcon::ReadFile, make<ReadFileNode>},
         {"Write File", "Save to a file", "Input / Output", NodeIcon::WriteFile, make<WriteFileNode>},
-        {"XOR", "Combine a and b", "Bytes", NodeIcon::Xor, make<XorNode>},
         {"Hex", "View or type bytes", "Input / Output", NodeIcon::Hex, make<HexNode>},
         {"Text", "View or type UTF-8", "Input / Output", NodeIcon::Text, make<TextNode>},
         {"Random", "Make a key or IV", "Tools", NodeIcon::Random, make<RandomNode>},
@@ -46,7 +45,14 @@ const std::vector<NodeType>& builtinNodes()
         {"Branch", "Send data one way", "Logic", NodeIcon::Branch, make<BranchNode>},
         {"Select", "Pick a or b", "Logic", NodeIcon::Select, make<SelectNode>},
         {"Check", "Test data", "Logic", NodeIcon::Check, make<CheckNode>},
-        {"Logic", "AND, OR, NOT", "Logic", NodeIcon::Logic, make<LogicNode>},
+        {"AND", "1 if both bits are 1", "Logic", NodeIcon::And,
+         []() -> std::unique_ptr<Node> { return std::make_unique<GateNode>(Gate::And); }},
+        {"OR", "1 if any bit is 1", "Logic", NodeIcon::Or,
+         []() -> std::unique_ptr<Node> { return std::make_unique<GateNode>(Gate::Or); }},
+        {"XOR", "1 if the bits differ", "Logic", NodeIcon::Xor,
+         []() -> std::unique_ptr<Node> { return std::make_unique<GateNode>(Gate::Xor); }},
+        {"NOT", "Flip every bit", "Logic", NodeIcon::Not,
+         []() -> std::unique_ptr<Node> { return std::make_unique<GateNode>(Gate::Not); }},
         {"Concat", "Join pieces", "Bytes", NodeIcon::Concat, make<ConcatNode>},
         {"Slice", "Cut out a piece", "Bytes", NodeIcon::Slice, make<SliceNode>},
         {"Number to Bytes", "Little or big endian", "Convert", NodeIcon::NumberToBytes, make<NumberToBytesNode>},
@@ -72,7 +78,8 @@ const std::vector<NodeType>& builtinNodes()
         {"Flip Bits", "Change one bit or byte", "Bytes", NodeIcon::FlipBits, make<FlipBitsNode>},
         {"Previous Round", "Keep a value for the next round", "Logic", NodeIcon::PreviousRound, make<PreviousRoundNode>},
         {"Round Number", "Count rounds: 0, 1, 2, ...", "Logic", NodeIcon::RoundNumber, make<RoundNumberNode>},
-        {"Math", "Add, multiply, mod, shift, ...", "Logic", NodeIcon::Math, make<MathNode>},
+        {"Math", "Add, multiply, mod, ...", "Logic", NodeIcon::Math, make<MathNode>},
+        {"Shift", "Shift or rotate bits", "Logic", NodeIcon::Shift, make<ShiftNode>},
         {"Number to Text", "Decimal or hex digits", "Convert", NodeIcon::NumberToText, make<NumberToTextNode>},
     };
     return types;

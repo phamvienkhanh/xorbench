@@ -120,6 +120,8 @@ public:
     virtual std::string label() const { return title_; }  // tên hiển thị, có thể kèm mode và cỡ khóa
     const std::string& name() const { return name_; }  // tên người dùng đặt cho nhóm, hoặc chữ của ghi chú
     virtual GroupRole groupRole() const { return GroupRole::None; }
+    // Node nhận mọi kiểu dữ liệu, nhưng các input phải cùng kiểu và output theo kiểu đó. Kiểu theo dây, xem Graph.
+    virtual bool adaptsType() const { return false; }
     BodyKind body() const { return body_; }
     const std::vector<InputPort>& inputs() const { return inputs_; }
     const std::vector<OutputPort>& outputs() const { return outputs_; }
@@ -247,6 +249,8 @@ protected:
     // Được gọi khi một lựa chọn đổi, để ẩn hiện port và công tắc. Dây ở port bị ẩn sẽ tự ngắt khi tính lại.
     virtual void choiceChanged() {}
     virtual void toggleRestored() {}
+    // Với node adaptsType(): dây cần node ở kiểu này. fixed = false thì người dùng tự chọn kiểu.
+    virtual void adoptType(ValueType, bool /*fixed*/) {}
     // Được gọi khi stored() đổi từ bên ngoài (nạp project, undo, nhân bản), trước khi nối dây.
     virtual void storedChanged() {}
     void keepStored(Bytes value) { stored_ = std::move(value); }  // gọi trong compute()

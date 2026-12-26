@@ -287,7 +287,40 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.20f, 0.70f), at(0.84f, 0.70f));
         break;
     }
-    case NodeIcon::Logic: {
+    case NodeIcon::Or: {
+        // Cổng OR: lưng cong, đầu nhọn.
+        const ImVec2 back = at(0.22f, 0.24f);
+        const ImVec2 tip = at(0.78f, 0.5f);
+        const ImVec2 foot = at(0.22f, 0.76f);
+        draw->PathLineTo(back);
+        draw->PathBezierQuadraticCurveTo(at(0.60f, 0.24f), tip);
+        draw->PathBezierQuadraticCurveTo(at(0.60f, 0.76f), foot);
+        draw->PathBezierQuadraticCurveTo(at(0.40f, 0.5f), back);
+        draw->PathStroke(ink, line);
+        stroke(at(0.10f, 0.38f), at(0.28f, 0.38f));
+        stroke(at(0.10f, 0.62f), at(0.28f, 0.62f));
+        stroke(tip, at(0.92f, 0.5f));
+        break;
+    }
+    case NodeIcon::Not: {
+        // Cổng NOT: tam giác và vòng tròn nhỏ.
+        const ImVec2 triangle[] = {at(0.24f, 0.24f), at(0.66f, 0.5f), at(0.24f, 0.76f)};
+        draw->AddPolyline(triangle, 3, ink, line, ImDrawFlags_Closed);
+        draw->AddCircle(at(0.74f, 0.5f), size * 0.07f, ink, 0, line);
+        stroke(at(0.10f, 0.5f), at(0.24f, 0.5f));
+        stroke(at(0.82f, 0.5f), at(0.92f, 0.5f));
+        break;
+    }
+    case NodeIcon::Shift:
+        // Hai mũi tên ngược chiều.
+        stroke(at(0.16f, 0.34f), at(0.84f, 0.34f));
+        stroke(at(0.16f, 0.34f), at(0.30f, 0.20f));
+        stroke(at(0.16f, 0.34f), at(0.30f, 0.48f));
+        stroke(at(0.16f, 0.68f), at(0.84f, 0.68f));
+        stroke(at(0.84f, 0.68f), at(0.70f, 0.54f));
+        stroke(at(0.84f, 0.68f), at(0.70f, 0.82f));
+        break;
+    case NodeIcon::And: {
         // Cổng AND.
         const ImVec2 center = at(0.48f, 0.5f);
         draw->PathLineTo(at(0.28f, 0.24f));

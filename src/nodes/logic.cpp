@@ -4,7 +4,7 @@
 
 #include "core/parse.h"
 
-// Các node tạo điều kiện (Check, Logic) và dùng điều kiện (Branch, Select).
+// Các node tạo điều kiện (Check) và dùng điều kiện (Branch, Select).
 
 namespace {
 
@@ -146,36 +146,5 @@ std::string CheckNode::compute(const std::vector<bool>& connected, std::vector<B
                        : kind == LengthAtLeast ? data.size() >= length
                                                : data.size() <= length);
     setStatus("Data is " + std::to_string(data.size()) + " bytes");
-    return {};
-}
-
-LogicNode::LogicNode()
-    : Node("Logic", BodyKind::Preview,
-           {{"a", ValueType::Bool, InputKind::Data}, {"b", ValueType::Bool, InputKind::Data}},
-           {{"result", ValueType::Bool}}, {}, {{"Operation", {"AND", "OR", "NOT"}}})
-{
-}
-
-void LogicNode::choiceChanged()
-{
-    showInput(1, choices()[0].value() != "NOT");
-}
-
-std::string LogicNode::label() const
-{
-    return choices()[0].value();
-}
-
-std::string LogicNode::compute(const std::vector<bool>& connected, std::vector<Bytes>& out)
-{
-    const std::string& operation = choices()[0].value();
-    const bool one = operation == "NOT";
-    if (inputValue(0).empty() || (!one && inputValue(1).empty())) {
-        setStatus(missingCondition(connected[0] && (one || connected[1])));
-        return {};
-    }
-    const bool a = isTrue(inputValue(0));
-    const bool b = isTrue(inputValue(1));
-    out[0] = boolBytes(one ? !a : operation == "AND" ? a && b : a || b);
     return {};
 }

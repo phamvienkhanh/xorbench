@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <bit>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -16,7 +17,10 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
+#include <nlohmann/json.hpp>
+
 #include "core/evaluator.h"
+#include "core/round.h"
 #include "editor/hex_edit.h"
 #include "editor/wire.h"
 #include "nodes/nodes.h"
@@ -75,7 +79,7 @@ std::string readFile(const fs::path& path)
 void testXor()
 {
     Graph graph;
-    const NodeId id = add<XorNode>(graph);
+    const NodeId id = graph.add(std::make_unique<GateNode>(Gate::Xor));
     Node& node = *graph.find(id);
 
     node.setLocal(0, {0x0f, 0xf0, 0xaa});
@@ -123,7 +127,7 @@ void testPropagation()
     Graph graph;
     const NodeId text = add<TextNode>(graph);
     const NodeId hex = add<HexNode>(graph);
-    const NodeId xorId = add<XorNode>(graph);
+    const NodeId xorId = graph.add(std::make_unique<GateNode>(Gate::Xor));
     CHECK(graph.connect(xorId, 0, hex, 0));  // node sau được tạo sau, dây đi ngược thứ tự id
     CHECK(graph.connect(text, 0, xorId, 0));  // Text -> Bytes
     graph.find(xorId)->setLocal(1, {0x01, 0x01});
@@ -259,20 +263,28 @@ void testWriteFile()
     CHECK(!writer.error().empty());
 }
 
+int typeNamed(const std::string& name)
+{
+    const auto& types = builtinNodes();
+    return static_cast<int>(std::find_if(types.begin(), types.end(), [&](const NodeType& t) { return t.name == name; })
+                            - types.begin());
+}
+
 void testProject()
 {
     const auto& types = builtinNodes();
     const fs::path out = tempDir() / "project_out.bin";
     Project project;
-    const auto place = [&](int type, float x, float y) {
+    const auto place = [&](const std::string& name, float x, float y) {
+        const int type = typeNamed(name);
         const NodeId id = project.graph.add(types[type].make());
         project.nodes.push_back({id, type, x, y});
         return id;
     };
-    const NodeId gone = place(3, 0, 0);
-    const NodeId writer = place(1, 300, -20.5f);
-    const NodeId xorId = place(2, 100, 50);
-    const NodeId text = place(4, -10, 5);
+    const NodeId gone = place("Hex", 0, 0);
+    const NodeId writer = place("Write File", 300, -20.5f);
+    const NodeId xorId = place("XOR", 100, 50);
+    const NodeId text = place("Text", -10, 5);
     project.graph.remove(gone);  // id không liên tục
     project.nodes.erase(project.nodes.begin());
     project.panX = 12.5f;
@@ -983,7 +995,7 @@ void testBranch()
 
     // Input vừa chờ vừa nằm ở nhánh tắt: coi là không hoạt động.
     const NodeId read = add<ReadFileNode>(graph);
-    const NodeId mix = add<XorNode>(graph);
+    const NodeId mix = graph.add(std::make_unique<GateNode>(Gate::Xor));
     graph.find(read)->setLocal(0, toBytes("/no/such/file"));
     CHECK(graph.connect(read, 0, mix, 0));
     CHECK(graph.connect(branch, 0, mix, 1));
@@ -1111,38 +1123,101 @@ void testCheck()
     CHECK(result() == "true");
 }
 
-void testLogic()
+void testGates()
 {
     Graph graph;
-    const NodeId a = add<CompareNode>(graph);
-    const NodeId b = add<CompareNode>(graph);
-    const NodeId id = add<LogicNode>(graph);
-    Node& node = *graph.find(id);
-    evaluate(graph);
-    CHECK(node.outputValue(0).empty() && node.error().empty());
-    CHECK(graph.connect(a, 0, id, 0));
-    CHECK(graph.connect(b, 0, id, 1));
-    setCondition(graph, a, {1});
-    evaluate(graph);
-    CHECK(node.outputValue(0).empty());  // b chưa có kết quả
+    const NodeId left = add<HexNode>(graph);
+    const NodeId right = add<TextNode>(graph);
+    const NodeId yes = add<CompareNode>(graph);
+    const NodeId other = add<CompareNode>(graph);
+    const NodeId number = add<MathNode>(graph);
+    const auto gate = [&](Gate kind) { return graph.add(std::make_unique<GateNode>(kind)); };
+    const auto type = [&](NodeId id) { return graph.find(id)->outputs()[0].type; };
+    const auto value = [&](NodeId id) {
+        evaluate(graph);
+        CHECK(graph.find(id)->error().empty());
+        return graph.find(id)->outputValue(0);
+    };
+    const NodeId andId = gate(Gate::And), orId = gate(Gate::Or), xorId = gate(Gate::Xor), notId = gate(Gate::Not);
+    const NodeId all[] = {andId, orId, xorId, notId};
 
-    for (const bool x : {false, true}) {
-        for (const bool y : {false, true}) {
-            setCondition(graph, a, {static_cast<std::uint8_t>(x ? 1 : 2)});
-            setCondition(graph, b, {static_cast<std::uint8_t>(y ? 1 : 2)});
-            node.setChoice(0, 0);
-            evaluate(graph);
-            CHECK(node.label() == "AND" && node.outputValue(0) == boolBytes(x && y));
-            node.setChoice(0, 1);
-            evaluate(graph);
-            CHECK(node.label() == "OR" && node.outputValue(0) == boolBytes(x || y));
-        }
+    // Bytes, rồi text: chỉ là text khi mọi input đều là text.
+    graph.find(left)->setLocal(0, {0x0c, 0xf0});
+    graph.find(right)->setLocal(0, {0x0a, 0x61});
+    for (const NodeId id : all)
+        CHECK(graph.connect(left, 0, id, 0) && (id == notId || graph.connect(right, 0, id, 1)) && type(id) == ValueType::Bytes);
+    CHECK((value(andId) == Bytes{0x08, 0x60} && value(orId) == Bytes{0x0e, 0xf1} && value(xorId) == Bytes{0x06, 0x91}
+           && value(notId) == Bytes{0xf3, 0x0f}));
+    CHECK(!graph.find(andId)->choices()[0].visible && !graph.find(notId)->choices()[1].visible);
+    CHECK(graph.connect(right, 0, andId, 0) && type(andId) == ValueType::Text && value(andId) == Bytes({0x0a, 0x61}));
+    CHECK(graph.connect(left, 0, andId, 0) && type(andId) == ValueType::Bytes);
+
+    // Khác kiểu với input kia thì không nối được. Bool không âm thầm thành chữ "true" như ở node nhận bytes.
+    for (const NodeId id : {andId, orId, xorId})
+        CHECK(!graph.canConnect(yes, 0, id, 0) && !graph.canConnect(yes, 0, id, 1) && !graph.canConnect(number, 0, id, 1));
+    CHECK(graph.connect(yes, 0, notId, 0) && type(notId) == ValueType::Bool);  // chỉ có một input thì đổi được
+
+    // Bool.
+    for (const NodeId id : {andId, orId, xorId}) {
+        graph.disconnect(id, 0);
+        CHECK(!graph.canConnect(yes, 0, id, 0));
+        graph.disconnect(id, 1);
+        CHECK(graph.connect(yes, 0, id, 0) && type(id) == ValueType::Bool && !graph.canConnect(left, 0, id, 1));
+        CHECK(value(id).empty() && graph.find(id)->status() == "Connect a and b");
+        CHECK(graph.connect(other, 0, id, 1) && !graph.find(id)->toggles()[0].visible);
+        CHECK(value(id).empty() && graph.find(id)->status() == "Input has no result yet");
     }
-    node.setChoice(0, 2);
+    for (const bool x : {false, true})
+        for (const bool y : {false, true}) {
+            setCondition(graph, yes, {static_cast<std::uint8_t>(x ? 1 : 2)});
+            setCondition(graph, other, {static_cast<std::uint8_t>(y ? 1 : 2)});
+            CHECK(value(andId) == boolBytes(x && y) && value(orId) == boolBytes(x || y) && value(xorId) == boolBytes(x != y)
+                  && value(notId) == boolBytes(!x));
+        }
+
+    // Number: một input từ dây, một input tự nhập.
+    graph.find(number)->setLocal(0, toBytes("12"));
+    graph.find(number)->setLocal(1, toBytes("0"));
+    for (const NodeId id : all) {
+        for (const int i : {0, 1})
+            graph.disconnect(id, i);
+        CHECK(graph.connect(number, 0, id, 0) && type(id) == ValueType::Number);
+        if (id != notId)
+            graph.find(id)->setLocal(1, toBytes("10"));
+    }
+    CHECK(value(andId) == toBytes("8") && value(orId) == toBytes("14") && value(xorId) == toBytes("6"));
+    CHECK(value(notId) == toBytes("4294967283") && graph.find(notId)->choices()[1].visible);
+    graph.find(notId)->setChoice(1, 0);
+    CHECK(value(notId) == toBytes("243"));
+    graph.find(number)->setLocal(1, toBytes("300"));
     evaluate(graph);
-    CHECK(node.label() == "NOT" && graph.linkTo(id, 1) == nullptr && node.outputValue(0) == no);
+    CHECK(graph.find(notId)->error() == "a must be 0 to 255 for 8 bits");
+    graph.find(notId)->setChoice(1, 3);
+    CHECK(value(notId) == toBytes("18446744073709551303"));
+    graph.find(number)->setLocal(1, toBytes("-13"));  // -1
+    graph.find(andId)->setLocal(1, toBytes("255"));
+    CHECK(value(andId) == toBytes("255"));
+    graph.find(xorId)->setLocal(1, toBytes("18446744073709551615"));
+    evaluate(graph);
+    CHECK(graph.find(xorId)->error() == "The result does not fit in 64 bits");
+    graph.find(xorId)->setLocal(1, toBytes("x"));
+    evaluate(graph);
+    CHECK(graph.find(xorId)->error() == "b must be a whole number that fits in 64 bits");
+
+    // Nguồn đổi kiểu thì cổng đổi theo; không còn hợp với input kia thì ngắt dây.
+    const NodeId previous = graph.add(std::make_unique<PreviousRoundNode>());
+    const NodeId follow = gate(Gate::Xor);
+    CHECK(graph.connect(previous, 0, follow, 0) && type(follow) == ValueType::Bytes);
+    graph.find(previous)->setChoice(0, 2);
+    evaluate(graph);
+    CHECK(type(follow) == ValueType::Number && graph.linkTo(follow, 0) != nullptr);
+    CHECK(graph.connect(number, 0, follow, 1));
+    graph.find(previous)->setChoice(0, 0);
+    evaluate(graph);
+    CHECK(type(follow) == ValueType::Number && graph.linkTo(follow, 0) == nullptr && graph.linkTo(follow, 1) != nullptr);
 }
 
+// Project lưu khi còn node Logic, và khi Math còn AND, OR, XOR, dịch bit.
 // Lưu rồi nạp lại luồng rẽ nhánh, kể cả dây ở nhánh false và port ẩn hiện theo lựa chọn.
 void testProjectBranch()
 {
@@ -1158,14 +1233,13 @@ void testProjectBranch()
         return 0;
     };
     const NodeId check = place("Check");
-    const NodeId logic = place("Logic");
+    const NodeId logic = place("NOT");
     const NodeId branch = place("Branch");
     const NodeId view = place("Hex");
     project.graph.find(check)->setChoice(1, 1);
     project.graph.find(check)->setChoice(0, 4);
     project.graph.find(check)->setLocal(0, toBytes("hello"));
     project.graph.find(check)->setLocal(2, toBytes("3"));
-    project.graph.find(logic)->setChoice(0, 2);
     project.graph.find(branch)->setLocal(1, {9});
     CHECK(project.graph.connect(check, 0, logic, 0));
     CHECK(project.graph.connect(logic, 0, branch, 0));
@@ -2021,7 +2095,7 @@ void testGroup()
 
     // Kiểu port theo dây bên trong; chưa nối vào đâu thì chưa có kiểu.
     CHECK(addPort(*graph.find(in)) && graph.find(in)->inputs()[1].visible);
-    const NodeId logic = bench.add("Logic");
+    const NodeId logic = bench.add("Branch");
     bench.placed.back().group = group;
     CHECK(graph.find(in)->inputs()[1].type == ValueType::None);
     CHECK(graph.connect(in, 1, logic, 0) && graph.find(in)->inputs()[1].type == ValueType::Bool);
@@ -2060,7 +2134,7 @@ void testGroupTypes()
     const auto& types = builtinNodes();
     const NodeId compare = bench.add("Compare");
     const NodeId text = bench.add("Text");
-    const NodeId logic = bench.add("Logic");
+    const NodeId logic = bench.add("Branch");
     graph.find(compare)->setLocal(0, {1});
     graph.find(compare)->setLocal(1, {1});
     CHECK(graph.connect(compare, 0, text, 0) && graph.connect(compare, 0, logic, 0));
@@ -2078,8 +2152,10 @@ void testGroupTypes()
     // Đổi nguồn của port ra sang kiểu khác: dây ngoài không còn hợp thì ngắt.
     const NodeId out = endOf(graph, bench.placed, inner, GroupRole::Outputs);
     CHECK(addPort(*graph.find(out)));
-    const NodeId wait = bench.add("Logic");
-    CHECK(graph.connect(logic, 0, out, 0) && graph.connect(out, 0, wait, 0));
+    const NodeId wait = bench.add("Branch");
+    const NodeId flag = bench.add("Check");
+    bench.placed.back().group = inner;
+    CHECK(graph.connect(flag, 0, out, 0) && graph.connect(out, 0, wait, 0));
     evaluate(graph);
     const NodeId random = bench.add("Random");
     CHECK(graph.connect(random, 0, out, 0));
@@ -2090,12 +2166,93 @@ void testGroupTypes()
     CHECK(!addPort(*graph.find(out)));
 }
 
+// Cổng nối với cổng, với node cần đúng một kiểu, và tự chọn kiểu khi chưa nối.
+void testGateTypes()
+{
+    Graph graph;
+    const auto gate = [&](Gate kind) { return graph.add(std::make_unique<GateNode>(kind)); };
+    const auto type = [&](NodeId id) { return graph.find(id)->outputs()[0].type; };
+    const NodeId first = gate(Gate::And), second = gate(Gate::Or), third = gate(Gate::Not);
+    const NodeId branch = add<BranchNode>(graph);
+    const NodeId compare = add<CompareNode>(graph);
+    const NodeId bytes = add<HexNode>(graph);
+    const NodeId number = add<LengthNode>(graph);
+
+    // Nối từ cuối lên đầu: điều kiện của Branch làm cả chuỗi thành bool.
+    CHECK(graph.connect(third, 0, branch, 0) && type(third) == ValueType::Bool);
+    CHECK(graph.connect(second, 0, third, 0) && graph.connect(first, 0, second, 1));
+    CHECK(type(first) == ValueType::Bool && type(second) == ValueType::Bool);
+    evaluate(graph);
+    CHECK(!graph.find(first)->choices()[0].visible && graph.links().size() == 3);
+    CHECK(!graph.canConnect(bytes, 0, first, 0) && !graph.canConnect(number, 0, first, 0) && graph.connect(compare, 0, first, 0));
+    graph.disconnect(first, 0);
+
+    // Bỏ Branch thì nối được kiểu khác, và cả chuỗi đổi theo.
+    graph.remove(branch);
+    evaluate(graph);
+    CHECK(graph.connect(number, 0, first, 0));
+    CHECK(type(first) == ValueType::Number && type(second) == ValueType::Number && type(third) == ValueType::Number);
+    // Node khác đang cho bytes vào giữa chuỗi thì không đổi được nữa.
+    graph.disconnect(first, 0);
+    CHECK(graph.connect(bytes, 0, second, 0));
+    evaluate(graph);
+    CHECK(type(first) == ValueType::Bytes && type(third) == ValueType::Bytes && !graph.canConnect(compare, 0, first, 0));
+    graph.disconnect(second, 0);
+
+    // Chưa nối gì: kiểu do người dùng chọn. Đã nhập dữ liệu thì node khác không đổi được kiểu đó.
+    const NodeId alone = gate(Gate::Xor);
+    Node& node = *graph.find(alone);
+    const NodeId condition = add<BranchNode>(graph);
+    node.setChoice(0, 3);
+    node.setLocal(0, toBytes("5"));
+    node.setLocal(1, toBytes("3"));
+    evaluate(graph);
+    CHECK(node.outputValue(0) == toBytes("6") && node.choices()[0].visible && !graph.canConnect(alone, 0, condition, 0));
+    node.setChoice(0, 0);
+    CHECK(node.inputs()[0].local.empty() && node.inputs()[0].kind == InputKind::Hex);
+    node.setLocal(0, toBytes("ab"));
+    node.setChoice(0, 1);  // bytes và text giữ nguyên dữ liệu
+    CHECK(node.inputs()[0].local == toBytes("ab"));
+    node.setLocal(0, {});
+    CHECK(graph.canConnect(alone, 0, condition, 0));
+
+    // Qua ranh giới nhóm: port của nhóm nối vào cổng bên trong.
+    Bench bench;
+    const auto& types = builtinNodes();
+    Graph& inside = bench.graph;
+    const NodeId source = bench.add("Text");
+    const NodeId flag = bench.add("Compare");
+    const NodeId flip = bench.add("NOT");
+    const NodeId view = bench.add("Text");
+    inside.find(source)->setLocal(0, toBytes("a"));
+    inside.find(flag)->setLocal(0, {1});
+    CHECK(inside.connect(source, 0, flip, 0) && inside.connect(flip, 0, view, 0));
+    bench.record();
+    const NodeId group = makeGroup(inside, bench.placed, {flip}, types).id;
+    const NodeId in = endOf(inside, bench.placed, group, GroupRole::Inputs);
+    const NodeId out = endOf(inside, bench.placed, group, GroupRole::Outputs);
+    evaluate(inside);
+    CHECK(inside.find(in)->inputs()[0].type == ValueType::Text && inside.find(out)->outputs()[0].type == ValueType::Text);
+    bench.record();
+    CHECK(inside.connect(flag, 0, in, 0));
+    evaluate(inside);
+    CHECK(inside.find(flip)->outputs()[0].type == ValueType::Bool && inside.find(in)->inputs()[0].type == ValueType::Bool);
+    CHECK(inside.find(out)->outputs()[0].type == ValueType::Bool && inside.find(view)->outputValue(0) == toBytes("true"));
+    bench.record();
+    bench.undo();
+    evaluate(inside);
+    CHECK(inside.find(flip)->outputs()[0].type == ValueType::Text && inside.find(view)->outputValue(0) == Bytes({0x9e}));
+    bench.redo();
+    evaluate(inside);
+    CHECK(inside.find(view)->outputValue(0) == toBytes("true"));
+}
+
 // Gom nhóm ngẫu nhiên không được làm đổi kết quả của node nào; tách ra thì dây trở lại như cũ.
 void testGroupRandom()
 {
     const auto& types = builtinNodes();
-    const char* names[] = {"Text", "Hex", "Hash", "Concat", "Branch", "Compare", "Select", "Slice", "Logic", "Check",
-                           "Number to Bytes", "Bytes to Number", "XOR", "Unpack"};
+    const char* names[] = {"Text", "Hex", "Hash", "Concat", "Branch", "Compare", "Select", "Slice", "AND", "Check",
+                           "Number to Bytes", "Bytes to Number", "XOR", "Unpack", "NOT", "OR", "Shift", "AND"};
     std::mt19937 random(7);
     const auto pick = [&](std::size_t count) { return static_cast<int>(random() % count); };
     int grouped = 0;
@@ -2156,6 +2313,10 @@ void testGroupRandom()
         for (std::size_t i = 0; i < bench.placed.size(); ++i)
             renamed[bench.placed[i].id] = loaded.nodes[i].id;
         CHECK(results(loaded.graph, renamed) == before && loaded.graph.links().size() == groupedLinks.size());
+        // Các cổng tự đổi kiểu theo dây, nhưng thứ tự dây trong file không được làm mất dây nào.
+        nlohmann::json shuffled = nlohmann::json::parse(saved);
+        std::shuffle(shuffled["links"].begin(), shuffled["links"].end(), random);
+        CHECK(importProject(shuffled.dump(), types).graph.links().size() == groupedLinks.size());
 
         // Chép cả nhóm sang graph khác.
         std::set<NodeId> top;
@@ -2356,6 +2517,46 @@ void testXorCrack()
     CHECK(node.error().empty() && node.status().find("does not look like text") != std::string::npos);
 }
 
+void testShift()
+{
+    Graph graph;
+    const NodeId id = add<ShiftNode>(graph);
+    Node& node = *graph.find(id);
+    const auto shift = [&](const char* operation, const char* bits, const char* a, const char* b) {
+        for (int c = 0; c < 2; ++c)
+            for (int o = 0; o < static_cast<int>(node.choices()[c].options.size()); ++o)
+                if (node.choices()[c].options[o] == (c == 0 ? operation : bits))
+                    node.setChoice(c, o);
+        node.setLocal(0, toBytes(a));
+        node.setLocal(1, toBytes(b));
+        evaluate(graph);
+        return node.error().empty() ? toString(node.outputValue(0)) : node.error();
+    };
+    CHECK(shift("a << b", "32 bits", "", "1").empty() && node.status() == "Enter a and b");
+    CHECK(shift("a << b", "8 bits", "129", "1") == "2" && shift("a >> b", "8 bits", "129", "1") == "64");  // bit rơi ra thì mất
+    CHECK(shift("a rotate left b", "8 bits", "129", "1") == "3" && shift("a rotate right b", "8 bits", "129", "1") == "192");
+    CHECK(node.label() == "a rotate right b (8 bits)");
+    CHECK(shift("a << b", "64 bits", "1", "63") == "9223372036854775808" && shift("a >> b", "64 bits", "18446744073709551615", "63") == "1");
+    CHECK(shift("a << b", "8 bits", "256", "1") == "a must be 0 to 255 for 8 bits" && shift("a << b", "8 bits", "-1", "1").starts_with("a must"));
+    CHECK(shift("a << b", "8 bits", "1", "8") == "b must be 0 to 7" && shift("a << b", "64 bits", "1", "-1") == "b must be 0 to 63");
+    CHECK(shift("a << b", "8 bits", "x", "1").starts_with("a must"));
+    // So với phép xoay của thư viện chuẩn, mọi cỡ và mọi số bit xoay.
+    std::mt19937_64 random(5);
+    const auto check = [&](auto zero, const char* bits) {
+        using T = decltype(zero);
+        for (int by = 0; by < static_cast<int>(sizeof(T) * 8); ++by) {
+            const auto value = static_cast<T>(random());
+            const std::string a = std::to_string(value), b = std::to_string(by);
+            CHECK(shift("a rotate left b", bits, a.c_str(), b.c_str()) == std::to_string(std::rotl(value, by)));
+            CHECK(shift("a rotate right b", bits, a.c_str(), b.c_str()) == std::to_string(std::rotr(value, by)));
+        }
+    };
+    check(std::uint8_t{}, "8 bits");
+    check(std::uint16_t{}, "16 bits");
+    check(std::uint32_t{}, "32 bits");
+    check(std::uint64_t{}, "64 bits");
+}
+
 void testMath()
 {
     Graph graph;
@@ -2380,10 +2581,6 @@ void testMath()
     for (const auto& [a, b, quotient, rest] : cases)
         CHECK(math("/", a, b) == quotient && math("mod", a, b) == rest);
     CHECK(math("/", "1", "0") == "Cannot divide by zero" && math("mod", "1", "0") == "Cannot divide by zero");
-    CHECK(math("AND", "12", "10") == "8" && math("OR", "12", "10") == "14" && math("XOR", "12", "10") == "6");
-    CHECK(math("AND", "-1", "255") == "255" && math("XOR", "18446744073709551615", "1") == "18446744073709551614");
-    CHECK(math("<<", "1", "63") == "9223372036854775808" && math("<<", "2", "63") == tooBig && math(">>", "256", "4") == "16");
-    CHECK(math("<<", "1", "64") == "b must be 0 to 63" && math(">>", "1", "-1") == "b must be 0 to 63");
     for (const char* bad : {"x", "1.5", "18446744073709551616", "-9223372036854775809", "--1", "-", "0x10"})
         CHECK(math("+", bad, "1") == "a must be a whole number that fits in 64 bits");
     CHECK(math("+", "1", "x").starts_with("b must"));
@@ -3530,9 +3727,9 @@ void testHistoryDelete()
 
     // Import thay cả graph: id trùng nhưng loại node khác.
     Project other;
-    other.graph.add(builtinNodes()[4].make());
+    other.graph.add(builtinNodes()[typeNamed("Text")].make());
     bench.graph = std::move(other.graph);
-    bench.placed = {{1, 4, 0, 0}};
+    bench.placed = {{1, typeNamed("Text"), 0, 0}};
     bench.record();
     bench.undo();
     CHECK(bench.graph.nodes().size() == 3 && bench.graph.find(1)->title() == "Random");
@@ -3712,9 +3909,9 @@ void testProjectChoices()
 {
     const auto& types = builtinNodes();
     Project project;
-    const NodeId random = project.graph.add(types[5].make());
-    const NodeId hash = project.graph.add(types[6].make());
-    project.nodes = {{random, 5, 0, 0}, {hash, 6, 0, 0}};
+    const NodeId random = project.graph.add(types[typeNamed("Random")].make());
+    const NodeId hash = project.graph.add(types[typeNamed("Hash")].make());
+    project.nodes = {{random, typeNamed("Random"), 0, 0}, {hash, typeNamed("Hash"), 0, 0}};
     choose(*project.graph.find(random), "24 bytes");
     project.graph.find(random)->runAction();
     choose(*project.graph.find(hash), "SHA3-512");
@@ -3902,7 +4099,8 @@ int main()
     testSelect();
     testBranchWriteFile();
     testCheck();
-    testLogic();
+    testGates();
+    testGateTypes();
     testProjectBranch();
     testConcat();
     testSlice();
@@ -3932,6 +4130,7 @@ int main()
     testXorCrack();
     testFlipBits();
     testMath();
+    testShift();
     testGroupActions();
     testRepeat();
     testRepeatText();

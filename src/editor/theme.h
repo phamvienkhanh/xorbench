@@ -38,7 +38,7 @@ struct Theme {
     ImU32 valueTrue;
     ImU32 valueFalse;
 
-    std::array<ImU32, 54> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
+    std::array<ImU32, 57> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
 
     // Kích thước tính bằng pixel ở scale 1.
     float nodeWidth;
@@ -113,7 +113,7 @@ inline Theme darkTheme()
         .valueTrue = IM_COL32(110, 210, 130, 255),
         .valueFalse = IM_COL32(240, 110, 110, 255),
 
-        .accents = {IM_COL32(105, 200, 125, 255), IM_COL32(240, 140, 85, 255), IM_COL32(170, 130, 250, 255),
+        .accents = {IM_COL32(105, 200, 125, 255), IM_COL32(240, 140, 85, 255),
                     IM_COL32(75, 180, 225, 255), IM_COL32(235, 120, 175, 255), IM_COL32(190, 205, 90, 255),
                     IM_COL32(125, 135, 240, 255), IM_COL32(200, 160, 130, 255),
                     IM_COL32(240, 100, 110, 255), IM_COL32(90, 215, 195, 255),
@@ -128,9 +128,11 @@ inline Theme darkTheme()
                     IM_COL32(240, 150, 225, 255), IM_COL32(205, 175, 240, 255),
                     // Compare
                     IM_COL32(160, 215, 160, 255),
-                    // Branch, Select, Check, Logic
+                    // Branch, Select, Check
                     IM_COL32(245, 125, 150, 255), IM_COL32(120, 190, 200, 255), IM_COL32(215, 200, 120, 255),
-                    IM_COL32(175, 155, 235, 255),
+                    // AND, OR, XOR, NOT
+                    IM_COL32(175, 155, 235, 255), IM_COL32(110, 195, 235, 255), IM_COL32(170, 130, 250, 255),
+                    IM_COL32(240, 135, 165, 255),
                     // Concat, Slice
                     IM_COL32(130, 210, 170, 255), IM_COL32(235, 165, 140, 255),
                     // Number to Bytes, Bytes to Number
@@ -165,6 +167,8 @@ inline Theme darkTheme()
                     IM_COL32(120, 205, 175, 255),
                     // Math
                     IM_COL32(240, 160, 90, 255),
+                    // Shift
+                    IM_COL32(225, 190, 110, 255),
                     // Number to Text
                     IM_COL32(175, 195, 220, 255)},
 

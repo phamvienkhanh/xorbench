@@ -3,7 +3,8 @@
 
 namespace {
 
-enum Operation { Add, Subtract, Multiply, Divide, Modulo, And, Or, Xor, ShiftLeft, ShiftRight };
+enum Operation { Add, Subtract, Multiply, Divide, Modulo };
+enum ShiftOperation { ShiftLeft, ShiftRight, RotateLeft, RotateRight };
 
 constexpr int maxDigits = 64;
 
@@ -12,8 +13,7 @@ constexpr int maxDigits = 64;
 MathNode::MathNode()
     : Node("Math", BodyKind::Preview, {{"a", ValueType::Number, InputKind::Line}, {"b", ValueType::Number, InputKind::Line}},
            {{"result", ValueType::Number}}, {},
-           {{"Operation",
-             {"a + b", "a - b", "a * b", "a / b", "a mod b", "a AND b", "a OR b", "a XOR b", "a << b", "a >> b"}}})
+           {{"Operation", {"a + b", "a - b", "a * b", "a / b", "a mod b"}}})
 {
 }
 
@@ -49,19 +49,50 @@ std::string MathNode::compute(const std::vector<bool>&, std::vector<Bytes>& out)
         result = choices()[0].selected == Modulo ? rest : (a - rest) / b;
         break;
     }
-    case And: result = a & b; break;
-    case Or: result = a | b; break;
-    case Xor: result = a ^ b; break;
-    case ShiftLeft:
-    case ShiftRight:
-        if (b < 0 || b > 63)
-            return "b must be 0 to 63";
-        result = choices()[0].selected == ShiftLeft ? a << static_cast<int>(b) : a >> static_cast<int>(b);
-        break;
     }
     if (overflow || !fitsNumber(result))
         return "The result does not fit in 64 bits";
     out[0] = toBytes(wideText(result));
+    return {};
+}
+
+ShiftNode::ShiftNode()
+    : Node("Shift", BodyKind::Preview, {{"a", ValueType::Number, InputKind::Line}, {"b", ValueType::Number, InputKind::Line}},
+           {{"result", ValueType::Number}}, {},
+           {{"Operation", {"a << b", "a >> b", "a rotate left b", "a rotate right b"}}, bitsChoice(true)})
+{
+}
+
+std::string ShiftNode::label() const
+{
+    return choices()[0].value() + " (" + std::to_string(bitsOf(choices()[1])) + " bits)";
+}
+
+std::string ShiftNode::compute(const std::vector<bool>&, std::vector<Bytes>& out)
+{
+    const WideInput a = parseWide(inputValue(0));
+    const WideInput b = parseWide(inputValue(1));
+    if (a.empty || b.empty) {
+        setStatus("Enter a and b");
+        return {};
+    }
+    const int bits = bitsOf(choices()[1]);
+    const Wide mask = (Wide{1} << bits) - 1;
+    if (!a.value || *a.value < 0 || *a.value > mask)
+        return outsideBits("a", bits);
+    if (!b.value || *b.value < 0 || *b.value >= bits)
+        return "b must be 0 to " + std::to_string(bits - 1);
+    const Wide value = *a.value;
+    const auto count = static_cast<int>(*b.value);
+    // Bit bị đẩy ra ngoài: phép dịch thì bỏ, phép xoay thì đưa về đầu kia.
+    Wide result = 0;
+    switch (choices()[0].selected) {
+    case ShiftLeft: result = value << count; break;
+    case ShiftRight: result = value >> count; break;
+    case RotateLeft: result = value << count | value >> (bits - count); break;
+    case RotateRight: result = value >> count | value << (bits - count); break;
+    }
+    out[0] = toBytes(wideText(result & mask));
     return {};
 }
 

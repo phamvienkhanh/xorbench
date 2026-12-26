@@ -1,6 +1,7 @@
 #include "core/graph.h"
 
 #include <algorithm>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <utility>
@@ -58,6 +59,7 @@ bool Graph::connect(NodeId from, int fromPort, NodeId to, int toPort)
     disconnect(to, toPort);
     links_.push_back({from, fromPort, to, toPort});
     find(to)->dirty_ = true;
+    updateAdaptedTypes();
     updateGroupTypes();
     return true;
 }
@@ -71,17 +73,39 @@ void Graph::disconnect(NodeId to, int toPort)
     updateGroupTypes();
 }
 
-// Kiểu của output thật ở đầu chuỗi các node chuyển tiếp, None nếu chuỗi chưa nối vào đâu.
-ValueType Graph::sourceType(NodeId id, int port) const
+// Đi ngược qua các node chuyển tiếp tới output thật, hoặc tới port đầu tiên chưa nối vào đâu.
+Graph::Origin Graph::origin(NodeId id, int port) const
 {
     while (nodes_.at(id)->forwards()) {
         const Link* link = linkTo(id, port);
         if (link == nullptr)
-            return ValueType::None;
+            break;
         id = link->from;
         port = link->fromPort;
     }
-    return nodes_.at(id)->outputs()[port].type;
+    return {id, port};
+}
+
+// Kiểu của output thật ở đầu chuỗi các node chuyển tiếp, None nếu chưa có hoặc còn đổi được.
+ValueType Graph::sourceType(NodeId id, int port) const
+{
+    const Origin source = origin(id, port);
+    const Node& node = *nodes_.at(source.id);
+    return node.forwards() || undecided(source.id) ? ValueType::None : node.outputs()[source.port].type;
+}
+
+// Node adaptsType() chưa có dữ liệu nào nên kiểu của nó còn đổi được.
+bool Graph::undecided(NodeId id) const
+{
+    const Node& node = *nodes_.at(id);
+    if (!node.adaptsType())
+        return false;
+    for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
+        const Link* link = linkTo(id, i);
+        if (link == nullptr ? !node.inputs()[i].local.empty() : sourceType(link->from, link->fromPort) != ValueType::None)
+            return false;
+    }
+    return true;
 }
 
 // Output này đi tới (kể cả qua các node chuyển tiếp) một input bool hoặc number thì trả về kiểu đó, không thì None.
@@ -98,6 +122,33 @@ ValueType Graph::shortTarget(NodeId id, int port) const
     return ValueType::None;
 }
 
+// Input này, và mọi nơi nó dẫn tới qua ranh giới nhóm, nhận được kiểu `from` không.
+// changing: các node adaptsType() sẽ phải đổi sang kiểu đó.
+bool Graph::suits(NodeId id, int port, ValueType from, std::set<NodeId>& changing) const
+{
+    const Node& node = *nodes_.at(id);
+    const auto suitsTargets = [&](int output) {
+        return std::all_of(links_.begin(), links_.end(), [&](const Link& l) {
+            return l.from != id || l.fromPort != output || suits(l.to, l.toPort, from, changing);
+        });
+    };
+    if (node.forwards())
+        return suitsTargets(port);
+    if (!node.adaptsType())
+        return canConvert(from, node.inputs()[port].type);
+    if (sameFamily(from, node.inputs()[port].type) || !changing.insert(id).second)
+        return true;
+    for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
+        const Link* link = i == port ? nullptr : linkTo(id, i);
+        if (link == nullptr || changing.contains(origin(link->from, link->fromPort).id))
+            continue;
+        const ValueType other = sourceType(link->from, link->fromPort);
+        if (other != ValueType::None && !sameFamily(other, from))
+            return false;
+    }
+    return suitsTargets(0);
+}
+
 // Qua ranh giới nhóm thì xét hai đầu thật của dây, vì kiểu của port nhóm chỉ suy ra từ chúng.
 bool Graph::compatible(const Link& link) const
 {
@@ -105,20 +156,68 @@ bool Graph::compatible(const Link& link) const
     // Kiểu của port ra đi theo dây bên trong; dây bên ngoài không còn hợp thì tự ngắt.
     if (target.groupRole() == GroupRole::Outputs)
         return true;
-    const ValueType to = target.forwards() ? shortTarget(link.to, link.toPort) : target.inputs()[link.toPort].type;
-    const ValueType from = sourceType(link.from, link.fromPort);
-    if (from != ValueType::None || !isShort(to))
-        return canConvert(from, to);
+    if (const ValueType from = sourceType(link.from, link.fromPort); from != ValueType::None) {
+        std::set<NodeId> changing;
+        return suits(link.to, link.toPort, from, changing);
+    }
 
     // Chưa có nguồn: một port không thể vừa là bool vừa là number.
-    NodeId id = link.from;
-    int port = link.fromPort;
-    while (const Link* outer = linkTo(id, port)) {
-        id = outer->from;
-        port = outer->fromPort;
-    }
-    const ValueType other = shortTarget(id, port);
+    const ValueType to = target.forwards()     ? shortTarget(link.to, link.toPort)
+                         : undecided(link.to) ? ValueType::None
+                                              : target.inputs()[link.toPort].type;
+    if (!isShort(to))
+        return true;
+    const Origin source = origin(link.from, link.fromPort);
+    const ValueType other = shortTarget(source.id, source.port);
     return other == ValueType::None || other == to;
+}
+
+// Kiểu của các node adaptsType(): theo dây nối vào, chưa có dữ liệu nào thì theo nơi nó nối tới.
+void Graph::updateAdaptedTypes()
+{
+    const auto wanted = [this](NodeId id) -> std::optional<ValueType> {
+        const Node& node = *nodes_.at(id);
+        std::optional<ValueType> type;
+        for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
+            const Link* link = linkTo(id, i);
+            const ValueType source = link == nullptr ? ValueType::None : sourceType(link->from, link->fromPort);
+            if (source == ValueType::None)
+                continue;
+            if (type && !sameFamily(*type, source))
+                return node.outputs()[0].type;  // dây không hợp sẽ bị ngắt, xem dropHiddenLinks()
+            type = type && *type != source ? ValueType::Bytes : source;
+        }
+        if (type || !undecided(id))
+            return type;
+        const std::function<std::optional<ValueType>(NodeId, int)> target = [&](NodeId from, int port) {
+            std::optional<ValueType> found;
+            for (const Link& l : links_) {
+                if (found || l.from != from || l.fromPort != port)
+                    continue;
+                const Node& to = *nodes_.at(l.to);
+                if (to.forwards())
+                    found = target(l.to, l.toPort);
+                else if (to.adaptsType())
+                    found = to.inputs()[l.toPort].type;
+            }
+            return found;
+        };
+        const ValueType needed = shortTarget(id, 0);
+        return needed != ValueType::None ? needed : target(id, 0);
+    };
+    // Node này đổi kiểu thì node kề nó có thể đổi theo; mỗi lượt đi được ít nhất một node.
+    bool changed = true;
+    for (std::size_t round = 0; changed && round <= nodes_.size(); ++round) {
+        changed = false;
+        for (const auto& [id, node] : nodes_) {
+            if (!node->adaptsType())
+                continue;
+            const std::optional<ValueType> type = wanted(id);
+            const ValueType before = node->outputs()[0].type;
+            node->adoptType(type.value_or(before), type.has_value());
+            changed = changed || node->outputs()[0].type != before;
+        }
+    }
 }
 
 // Kiểu của port nhóm: theo dây ở bên trong nhóm, chưa có thì theo dây ở bên ngoài.
@@ -195,6 +294,7 @@ void Graph::updateGroupTypes()
 
 void Graph::dropHiddenLinks()
 {
+    updateAdaptedTypes();
     updateGroupTypes();
     // Lọc trên bản chụp: compatible() cũng đọc links_.
     std::vector<Link> kept;

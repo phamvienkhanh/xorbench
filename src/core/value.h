@@ -49,6 +49,12 @@ inline bool isShort(ValueType type)
     return type == ValueType::Bool || type == ValueType::Number;
 }
 
+// Text và bytes coi như cùng kiểu.
+inline bool sameFamily(ValueType a, ValueType b)
+{
+    return a == b || (!isShort(a) && !isShort(b));
+}
+
 inline bool canConvert(ValueType from, ValueType to)
 {
     return from == to || from == ValueType::None || (to != ValueType::Bool && to != ValueType::Number);

@@ -46,7 +46,7 @@ target_compile_options(xorbench_core PRIVATE ${WARNINGS})
 
 add_library(xorbench_nodes STATIC
     src/nodes/io.cpp
-    src/nodes/xor.cpp
+    src/nodes/gates.cpp
     src/nodes/hex.cpp
     src/nodes/text.cpp
     src/nodes/random.cpp
@@ -107,6 +107,7 @@ target_compile_options(xorbench PRIVATE ${WARNINGS})
 include(CTest)
 if(BUILD_TESTING)
     add_executable(xorbench_tests tests/tests.cpp)
+    target_include_directories(xorbench_tests SYSTEM PRIVATE ${JSON_DIR})
     target_link_libraries(xorbench_tests PRIVATE xorbench_nodes xorbench_project)
     target_compile_options(xorbench_tests PRIVATE ${WARNINGS})
     add_test(NAME xorbench_tests COMMAND xorbench_tests)

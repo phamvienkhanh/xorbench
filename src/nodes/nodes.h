@@ -35,13 +35,28 @@ private:
     bool hasData_ = false;
 };
 
-class XorNode : public Node {
+enum class Gate { And, Or, Xor, Not };
+
+// AND, OR, XOR, NOT trên bytes, text, bool hoặc number, theo kiểu của dây nối vào.
+class GateNode : public Node {
 public:
-    XorNode();
+    explicit GateNode(Gate gate);
+    bool adaptsType() const override { return true; }
 
 private:
+    void adoptType(ValueType type, bool fixed) override;
+    void choiceChanged() override;
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    std::string computeBool(const std::vector<bool>& connected, Bytes& result);
+    std::string computeNumber(Bytes& result);
+
+    Gate gate_;
 };
+
+// Số rộng bao nhiêu bit, dùng cho NOT và Shift.
+Choice bitsChoice(bool visible);
+int bitsOf(const Choice& choice);
+std::string outsideBits(const std::string& name, int bits);
 
 class HexNode : public Node {
 public:
@@ -289,16 +304,6 @@ private:
     void choiceChanged() override;
 };
 
-class LogicNode : public Node {
-public:
-    LogicNode();
-    std::string label() const override;
-
-private:
-    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
-    void choiceChanged() override;
-};
-
 // Nối 2 đến 8 input theo thứ tự, có thể chèn separator ở giữa.
 class ConcatNode : public Node {
 public:
@@ -324,6 +329,16 @@ private:
 class MathNode : public Node {
 public:
     MathNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+// Dịch và xoay bit của số không dấu 8, 16, 32 hoặc 64 bit.
+class ShiftNode : public Node {
+public:
+    ShiftNode();
     std::string label() const override;
 
 private:

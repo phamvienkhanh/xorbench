@@ -3,6 +3,7 @@
 #include <compare>
 #include <map>
 #include <memory>
+#include <set>
 #include <vector>
 
 #include "core/node.h"
@@ -29,6 +30,7 @@ public:
     const std::vector<Link>& links() const { return links_; }
 
     // Port tồn tại, đang hiện, hợp kiểu và dây không tạo vòng lặp. Dây vào port nextRound thì được nối ngược.
+    // Dây nối vào node adaptsType() làm nó đổi kiểu, nếu các dây khác của nó cho phép.
     // Port của nhóm lấy kiểu theo port mà nó nối tới, tự cập nhật khi dây đổi.
     bool canConnect(NodeId from, int fromPort, NodeId to, int toPort) const;
 
@@ -42,6 +44,14 @@ public:
     const Link* linkTo(NodeId to, int toPort) const;
 
 private:
+    struct Origin {
+        NodeId id;
+        int port;
+    };
+    Origin origin(NodeId id, int port) const;
+    bool undecided(NodeId id) const;
+    bool suits(NodeId id, int port, ValueType from, std::set<NodeId>& changing) const;
+    void updateAdaptedTypes();
     bool reaches(NodeId from, NodeId target) const;
     ValueType sourceType(NodeId id, int port) const;
     ValueType shortTarget(NodeId id, int port) const;
