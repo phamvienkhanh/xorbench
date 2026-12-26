@@ -56,9 +56,10 @@ ctest --preset debug
 - Kéo trên nền canvas để khoanh vùng chọn nhiều node; kéo một node trong nhóm để di chuyển cả nhóm.
 - Giữ `Space` và kéo chuột để di chuyển canvas; click hoặc kéo trên minimap để nhảy tới vùng khác.
 - Lăn chuột trên canvas để zoom quanh con trỏ; thanh `- 100% +` phía trên minimap cũng zoom được, click vào số phần trăm để về 100%.
-- Click phải vào node: nhân bản, ngắt mọi dây, xóa. Click phải vào nền canvas: thêm node.
+- Click phải vào node: nhân bản, ngắt mọi dây, xóa. Click phải vào nền canvas: thêm node, có ô tìm kiếm (gõ tên rồi `Enter` để thêm kết quả đầu tiên).
+- Chọn node thì các dây của node sáng lên, các dây khác mờ đi.
 - Panel thuộc tính hiện khi có node được chọn; nút mũi tên ở hai mép canvas để đóng/mở panel.
-- Nút bánh răng: import/export project (JSON, không mã hóa), hiệu ứng trên dây, FPS.
+- Nút bánh răng: import/export project (JSON, không mã hóa), kiểu dây nối (cong, thẳng, gấp khúc chéo, vuông góc), hiệu ứng trên dây, FPS.
 - Node Random và Keygen chỉ tạo giá trị mới khi bấm `Generate`.
 - `Delete`: xóa các node đang chọn.
 - `Ctrl+Z` hoàn tác, `Ctrl+Shift+Z` hoặc `Ctrl+Y` làm lại; cũng có trong menu click phải vào nền canvas.

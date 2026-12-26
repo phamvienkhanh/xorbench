@@ -1,10 +1,10 @@
 #include <algorithm>
-#include <array>
 #include <cfloat>
 #include <cmath>
 #include <cstdio>
 #include <map>
 #include <utility>
+#include <vector>
 
 #include "editor/editor.h"
 #include "editor/widgets.h"
@@ -188,30 +188,25 @@ void drawGrid(ImDrawList* draw, const Theme& theme, ImVec2 min, ImVec2 max, ImVe
         draw->AddLine(ImVec2(min.x, y), ImVec2(max.x, y), theme.gridLine);
 }
 
-// Bốn điểm điều khiển của dây.
-std::array<ImVec2, 4> wireCurve(ImVec2 from, ImVec2 to, float scale)
+void drawWire(ImDrawList* draw, const Theme& theme, const std::vector<WirePoint>& path, ImU32 color, float scale,
+              bool glow = false)
 {
-    const float bend = std::max(std::fabs(to.x - from.x) * 0.5f, 50.0f * scale);
-    return {from, offset(from, bend, 0), offset(to, -bend, 0), to};
-}
-
-void drawWire(ImDrawList* draw, const Theme& theme, ImVec2 from, ImVec2 to, ImU32 color, float scale)
-{
-    const auto c = wireCurve(from, to, scale);
-    draw->AddBezierCubic(c[0], c[1], c[2], c[3], color, theme.wireThickness * scale);
+    std::vector<ImVec2> points;
+    for (const WirePoint p : path)
+        points.emplace_back(p.x, p.y);
+    const float thickness = theme.wireThickness * scale;
+    if (glow)
+        draw->AddPolyline(points.data(), static_cast<int>(points.size()), withAlpha(color, 60), thickness * 3.5f);
+    draw->AddPolyline(points.data(), static_cast<int>(points.size()), color, glow ? thickness * 1.3f : thickness);
 }
 
 // Một chấm sáng tại vị trí t (0 = output, 1 = input) trên dây.
-void drawFlowDot(ImDrawList* draw, const Theme& theme, ImVec2 from, ImVec2 to, float t, ImU32 color, float scale)
+void drawFlowDot(ImDrawList* draw, const Theme& theme, const std::vector<WirePoint>& path, float t, ImU32 color,
+                 float scale, bool faded)
 {
-    const auto c = wireCurve(from, to, scale);
-    const float u = 1.0f - t;
-    const float w[] = {u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t};
-    ImVec2 p;
-    for (int i = 0; i < 4; ++i)
-        p = offset(p, w[i] * c[i].x, w[i] * c[i].y);
-    draw->AddCircleFilled(p, 7.0f * scale, withAlpha(color, 70));
-    draw->AddCircleFilled(p, 3.0f * scale, theme.titleText);
+    const WirePoint at = wirePointAt(path, t);
+    draw->AddCircleFilled(ImVec2(at.x, at.y), 7.0f * scale, withAlpha(color, faded ? 15 : 70));
+    draw->AddCircleFilled(ImVec2(at.x, at.y), 3.0f * scale, withAlpha(theme.titleText, faded ? 60 : 255));
 }
 
 // Hình dạng theo kiểu dữ liệu: Bytes = tròn, Text = vuông, Bool = thoi.
@@ -640,10 +635,17 @@ void Editor::drawCanvas()
             marquee_.reset();
     }
 
-    std::map<std::pair<NodeId, int>, std::pair<ImVec2, ImVec2>> ends;
-    for (const Link& link : graph_.links())
-        ends[{link.to, link.toPort}] = {portPos(layouts.at(link.from), false, link.fromPort),
-                                        portPos(layouts.at(link.to), true, link.toPort)};
+    std::map<std::pair<NodeId, int>, WireEnds> ends;
+    for (const Link& link : graph_.links()) {
+        const NodeLayout& source = layouts.at(link.from);
+        const NodeLayout& dest = layouts.at(link.to);
+        const ImVec2 from = portPos(source, false, link.fromPort);
+        const ImVec2 to = portPos(dest, true, link.toPort);
+        const float lane = static_cast<float>(link.toPort) + static_cast<float>(link.fromPort) * 0.5f;
+        ends[{link.to, link.toPort}] = {{from.x, from.y},       {to.x, to.y},         source.frame.min.y,
+                                        source.frame.max.y,     dest.frame.min.y,     dest.frame.max.y,
+                                        lane};
+    }
     drawLinks(ends);
 
     const std::optional<PortRef> target = wireDrag_ ? wireTarget(origin) : std::nullopt;
@@ -714,8 +716,15 @@ void Editor::drawCanvas()
             target ? portPos(layouts.at(target->node), !fromInput, target->port) : mousePos;
         const ValueType type =
             fromInput ? node.inputs()[wireDrag_->port].type : node.outputs()[wireDrag_->port].type;
-        drawWire(draw, theme_, fromInput ? end : anchor, fromInput ? anchor : end, theme_.portColor(type),
-                 worldScale());
+        // Đầu chưa gắn vào node nào thì coi như một node cao bằng 0.
+        const Box held = layouts.at(wireDrag_->node).frame;
+        const Box other = target ? layouts.at(target->node).frame : Box{end, end};
+        const Box& source = fromInput ? other : held;
+        const Box& dest = fromInput ? held : other;
+        const ImVec2 from = fromInput ? end : anchor;
+        const ImVec2 to = fromInput ? anchor : end;
+        const WireEnds wire{{from.x, from.y}, {to.x, to.y}, source.min.y, source.max.y, dest.min.y, dest.max.y};
+        drawWire(draw, theme_, wirePath(settings_.wire, wire, worldScale()), theme_.portColor(type), worldScale());
     }
 
     if (!placed_.empty())
@@ -750,20 +759,28 @@ void Editor::drawCanvas()
 }
 
 // ends: hai đầu dây trên màn hình, theo node và port nhận.
-void Editor::drawLinks(const std::map<std::pair<NodeId, int>, std::pair<ImVec2, ImVec2>>& ends)
+void Editor::drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends)
 {
     constexpr double pulseTime = 0.9;  // giây để một chấm đi hết dây khi dữ liệu đổi
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const double now = ImGui::GetTime();
     std::map<std::pair<NodeId, int>, Flow> flows;
 
-    for (const Link& link : graph_.links()) {
+    // Đang chọn node thì dây của node sáng lên và nằm trên, các dây khác mờ đi.
+    const auto focused = [this](const Link& l) { return selection_.contains(l.from) || selection_.contains(l.to); };
+    std::vector<Link> links = graph_.links();
+    std::stable_partition(links.begin(), links.end(), [&](const Link& l) { return !focused(l); });
+
+    for (const Link& link : links) {
+        const bool glow = focused(link);
+        const bool faded = !selection_.empty() && !glow;
         const std::pair key(link.to, link.toPort);
-        const auto [from, to] = ends.at(key);
+        const std::vector<WirePoint> path = wirePath(settings_.wire, ends.at(key), worldScale());
         const Node& source = *graph_.find(link.from);
         const ImU32 color = theme_.portColor(source.outputs()[link.fromPort].type);
         const bool blocked = source.outputState(link.fromPort) != OutputState::Ready;
-        drawWire(draw, theme_, from, to, blocked ? withAlpha(color, 70) : color, worldScale());
+        const int alpha = blocked ? (glow ? 130 : faded ? 30 : 70) : faded ? 60 : 255;
+        drawWire(draw, theme_, path, withAlpha(color, alpha), worldScale(), glow && !blocked);
 
         Flow flow{link.from, link.fromPort, source.revision(), now};
         const auto old = flows_.find(key);
@@ -778,14 +795,14 @@ void Editor::drawLinks(const std::map<std::pair<NodeId, int>, std::pair<ImVec2, 
             for (int i = 0; i < 3; ++i) {
                 const auto t = static_cast<float>((now - flow.start) / pulseTime - i * 0.12);
                 if (t > 0.0f && t < 1.0f)
-                    drawFlowDot(draw, theme_, from, to, t, color, worldScale());
+                    drawFlowDot(draw, theme_, path, t, color, worldScale(), faded);
             }
         } else if (settings_.flow == FlowMode::Always) {
-            const int count = std::max(static_cast<int>(distance(from, to) / (90.0f * worldScale())), 1);
+            const int count = std::max(static_cast<int>(wireLength(path) / (90.0f * worldScale())), 1);
             const auto phase = static_cast<float>(std::fmod(now, 1.0));
             for (int i = 0; i < count; ++i)
-                drawFlowDot(draw, theme_, from, to, (static_cast<float>(i) + phase) / static_cast<float>(count), color,
-                            worldScale());
+                drawFlowDot(draw, theme_, path, (static_cast<float>(i) + phase) / static_cast<float>(count), color,
+                            worldScale(), faded);
         }
     }
     flows_ = std::move(flows);
@@ -879,31 +896,67 @@ void Editor::handleContextClick(ImVec2 origin)
     ImGui::OpenPopup("add_menu");
 }
 
+// Một node trong menu thêm node; chọn thì thêm vào canvas.
+bool Editor::addMenuItem(int type, const char* shortcut)
+{
+    const float size = ImGui::GetTextLineHeight() + 4.0f * scale_;
+    drawBadge(ImGui::GetWindowDrawList(), theme_, offset(ImGui::GetCursorScreenPos(), 0, -2.0f * scale_), size,
+              theme_.accent(type), types_[type].icon);
+    ImGui::Dummy(ImVec2(size, ImGui::GetTextLineHeight()));
+    ImGui::SameLine();
+    const bool chosen = ImGui::MenuItem(types_[type].name.c_str(), shortcut);
+    if (chosen)
+        addNode(type, addPos_);
+    return chosen;
+}
+
 void Editor::drawAddMenu()
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
     if (ImGui::BeginPopup("add_menu")) {
-        const float size = ImGui::GetTextLineHeight() + 4.0f * scale_;
-        for (const std::string& group : groups_) {
-            if (!ImGui::BeginMenu(group.c_str()))
-                continue;
-            for (int i = 0; i < static_cast<int>(types_.size()); ++i) {
-                if (types_[i].group != group)
-                    continue;
-                drawBadge(ImGui::GetWindowDrawList(), theme_, offset(ImGui::GetCursorScreenPos(), 0, -2.0f * scale_), size,
-                          theme_.accent(i), types_[i].icon);
-                ImGui::Dummy(ImVec2(size, ImGui::GetTextLineHeight()));
-                ImGui::SameLine();
-                if (ImGui::MenuItem(types_[i].name.c_str()))
-                    addNode(i, addPos_);
-            }
-            ImGui::EndMenu();
+        if (ImGui::IsWindowAppearing()) {
+            addSearch_.clear();
+            ImGui::SetKeyboardFocusHere();
         }
-        ImGui::Separator();
-        if (ImGui::MenuItem("Undo", "Ctrl+Z", false, history_.canUndo()))
-            undo();
-        if (ImGui::MenuItem("Redo", "Ctrl+Shift+Z", false, history_.canRedo()))
-            redo();
+        ImGui::SetNextItemWidth(220.0f * scale_);
+        ImGui::InputTextWithHint("##add_search", "Search nodes", &addSearch_);
+        const bool enter = ImGui::IsItemDeactivated()
+                           && (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+
+        if (addSearch_.empty()) {
+            for (const std::string& group : groups_) {
+                if (!ImGui::BeginMenu(group.c_str()))
+                    continue;
+                for (int i = 0; i < static_cast<int>(types_.size()); ++i)
+                    if (types_[i].group == group)
+                        addMenuItem(i, nullptr);
+                ImGui::EndMenu();
+            }
+            ImGui::Separator();
+            if (ImGui::MenuItem("Undo", "Ctrl+Z", false, history_.canUndo()))
+                undo();
+            if (ImGui::MenuItem("Redo", "Ctrl+Shift+Z", false, history_.canRedo()))
+                redo();
+        } else {
+            // Đang tìm: danh sách phẳng, Enter thêm kết quả đầu tiên.
+            int first = -1;
+            bool chosen = false;
+            for (int i = 0; i < static_cast<int>(types_.size()); ++i) {
+                if (!containsIgnoreCase(types_[i].name, addSearch_))
+                    continue;
+                chosen |= addMenuItem(i, first < 0 ? "Enter" : nullptr);
+                if (first < 0)
+                    first = i;
+            }
+            if (first < 0)
+                ImGui::TextDisabled("No matching nodes");
+            else if (enter && !chosen) {
+                addNode(first, addPos_);
+                ImGui::CloseCurrentPopup();
+            }
+        }
         ImGui::EndPopup();
     }
     ImGui::PopStyleVar();
@@ -930,8 +983,19 @@ void Editor::drawSettings()
         ImGui::PopStyleColor();
 
         ImGui::Spacing();
-        ImGui::TextDisabled("DATA FLOW ON WIRES");
+        ImGui::TextDisabled("WIRE STYLE");
         bool changed = false;
+        int wire = static_cast<int>(settings_.wire);
+        changed |= ImGui::RadioButton("Curved", &wire, static_cast<int>(WireStyle::Curved));
+        ImGui::SameLine(half + ImGui::GetStyle().WindowPadding.x);
+        changed |= ImGui::RadioButton("Straight", &wire, static_cast<int>(WireStyle::Straight));
+        changed |= ImGui::RadioButton("Angled", &wire, static_cast<int>(WireStyle::Angled));
+        ImGui::SameLine(half + ImGui::GetStyle().WindowPadding.x);
+        changed |= ImGui::RadioButton("Stepped", &wire, static_cast<int>(WireStyle::Stepped));
+        settings_.wire = static_cast<WireStyle>(wire);
+
+        ImGui::Spacing();
+        ImGui::TextDisabled("DATA FLOW ON WIRES");
         int flow = static_cast<int>(settings_.flow);
         changed |= ImGui::RadioButton("Off", &flow, static_cast<int>(FlowMode::Off));
         changed |= ImGui::RadioButton("When data changes", &flow, static_cast<int>(FlowMode::OnChange));

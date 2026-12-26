@@ -113,6 +113,14 @@ std::vector<std::string> wrapLines(const std::string& text, float fontSize, floa
     return lines;
 }
 
+bool containsIgnoreCase(const std::string& text, const std::string& part)
+{
+    const auto same = [](char a, char b) {
+        return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
+    };
+    return part.empty() || std::search(text.begin(), text.end(), part.begin(), part.end(), same) != text.end();
+}
+
 ImU32 boolColor(const Theme& theme, const Bytes& value)
 {
     if (value.empty())

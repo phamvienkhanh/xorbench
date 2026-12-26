@@ -28,6 +28,9 @@ Settings loadSettings(const std::filesystem::path& path)
         if (flow >= 0 && flow <= static_cast<int>(FlowMode::Always))
             settings.flow = static_cast<FlowMode>(flow);
         settings.showFps = root.at("showFps").get<bool>();
+        const int wire = root.value("wire", 0);  // file lưu bởi bản cũ không có trường này
+        if (wire >= 0 && wire <= static_cast<int>(WireStyle::Stepped))
+            settings.wire = static_cast<WireStyle>(wire);
         return settings;
     } catch (const json::exception&) {
         return {};
@@ -39,7 +42,11 @@ bool saveSettings(const std::filesystem::path& path, const Settings& settings)
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
     std::ofstream out(path);
-    out << json{{"flow", static_cast<int>(settings.flow)}, {"showFps", settings.showFps}}.dump(2) << '\n';
+    out << json{{"flow", static_cast<int>(settings.flow)},
+                {"showFps", settings.showFps},
+                {"wire", static_cast<int>(settings.wire)}}
+               .dump(2)
+        << '\n';
     out.close();
     return !out.fail();
 }

@@ -9,10 +9,19 @@ enum class FlowMode {
     Always,
 };
 
+// Hình dạng của dây nối.
+enum class WireStyle {
+    Curved,
+    Straight,
+    Angled,   // hai đầu ngang, ở giữa chéo
+    Stepped,  // chỉ có đoạn ngang và dọc
+};
+
 // Lựa chọn của người dùng, lưu riêng với file project.
 struct Settings {
     FlowMode flow = FlowMode::OnChange;
     bool showFps = true;
+    WireStyle wire = WireStyle::Curved;
 };
 
 // $XDG_CONFIG_HOME/xorbench/settings.json hoặc ~/.config/...; rỗng nếu không xác định được.

@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -9,6 +10,7 @@
 
 #include "core/evaluator.h"
 #include "editor/hex_edit.h"
+#include "editor/wire.h"
 #include "nodes/nodes.h"
 #include "project/history.h"
 #include "project/project.h"
@@ -1373,11 +1375,66 @@ void testSettings()
     CHECK(loadSettings(path).flow == FlowMode::OnChange);  // chưa có file
     CHECK(saveSettings(path, {FlowMode::Always, false}));
     CHECK(loadSettings(path).flow == FlowMode::Always);
-    CHECK(!loadSettings(path).showFps);
+    CHECK(!loadSettings(path).showFps && loadSettings(path).wire == WireStyle::Curved);
+    for (const WireStyle style : {WireStyle::Straight, WireStyle::Angled, WireStyle::Stepped}) {
+        CHECK(saveSettings(path, {FlowMode::Off, true, style}));
+        CHECK(loadSettings(path).wire == style && loadSettings(path).flow == FlowMode::Off);
+    }
+    writeFile(path, "{\"flow\": 2, \"showFps\": false}");  // file của bản cũ
+    CHECK(loadSettings(path).flow == FlowMode::Always && loadSettings(path).wire == WireStyle::Curved);
+    writeFile(path, "{\"flow\": 2, \"showFps\": false, \"wire\": 7}");
+    CHECK(loadSettings(path).flow == FlowMode::Always && loadSettings(path).wire == WireStyle::Curved);
     writeFile(path, "{\"flow\": 9, \"showFps\": true}");
     CHECK(loadSettings(path).flow == FlowMode::OnChange);
     writeFile(path, "broken");
     CHECK(loadSettings(path).showFps);
+}
+
+void testWirePath()
+{
+    const auto near = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
+    // Node rộng 200, cao 100; port cách mép trên 40. Node gửi ở (0, 0), node nhận ở (x, y).
+    const auto between = [](float x, float y, float lane = 0) {
+        return WireEnds{{200, 40}, {x, y + 40}, 0, 100, y, y + 100, lane};
+    };
+    const WirePoint targets[] = {{400, 0}, {400, 300}, {400, -300}, {215, 200}, {200, 300}, {-300, 300}, {-300, -300}, {-300, 0}, {0, 0}};
+    for (const WireStyle style : {WireStyle::Curved, WireStyle::Straight, WireStyle::Angled, WireStyle::Stepped}) {
+        for (const WirePoint target : targets) {
+            for (const float lane : {0.0f, 1.5f, 40.0f}) {
+                const WireEnds ends = between(target.x, target.y, lane);
+                const auto path = wirePath(style, ends, 1.0f);
+                CHECK(near(path.front().x, ends.from.x) && near(path.front().y, ends.from.y));
+                CHECK(near(path.back().x, ends.to.x) && near(path.back().y, ends.to.y));
+                for (const WirePoint p : path)
+                    CHECK(std::isfinite(p.x) && std::isfinite(p.y));
+                const WirePoint start = wirePointAt(path, 0);
+                const WirePoint end = wirePointAt(path, 1);
+                CHECK(near(start.x, ends.from.x) && near(end.x, ends.to.x) && near(end.y, ends.to.y));
+                if (style != WireStyle::Angled && style != WireStyle::Stepped)
+                    continue;
+                // Rời port output và vào port input theo chiều ngang, từ trái sang phải.
+                CHECK(path[1].x > path[0].x && near(path[1].y, path[0].y));
+                const WirePoint last = path[path.size() - 2];
+                CHECK(last.x < path.back().x && near(last.y, path.back().y));
+            }
+        }
+    }
+
+    // Đi ngược: đoạn ngang nằm trong khoảng trống giữa hai node, hoặc bên dưới cả hai.
+    const auto middle = [&](float y) { return wirePointAt(wirePath(WireStyle::Stepped, between(-300, y), 1.0f), 0.5f).y; };
+    CHECK(middle(300) > 100 && middle(300) < 300);
+    CHECK(middle(-300) > -200 && middle(-300) < 0);
+    CHECK(middle(0) > 100 && middle(50) > 150);
+
+    // Dây khác làn rẽ ở chỗ khác nhau.
+    const auto turn = [&](float y, float lane) { return wirePointAt(wirePath(WireStyle::Stepped, between(400, y, lane), 1.0f), 0.5f).x; };
+    CHECK(near(turn(300, 0), 300) && turn(300, 1) < turn(300, 0) && turn(-300, 1) > turn(-300, 0));
+
+    // Chấm chạy đều: nửa thời gian là nửa chiều dài. Dây dài bằng 0 cũng không lỗi.
+    const std::vector<WirePoint> bent = {{0, 0}, {30, 0}, {30, 10}};
+    CHECK(near(wireLength(bent), 40) && near(wirePointAt(bent, 0.5f).x, 20) && near(wirePointAt(bent, 0.875f).y, 5));
+    const WireEnds none{{5, 5}, {5, 5}, 5, 5, 5, 5};
+    CHECK(near(wirePointAt(wirePath(WireStyle::Straight, none, 1.0f), 0.5f).x, 5));
 }
 
 void testRevision()
@@ -1463,6 +1520,7 @@ int main()
     testHistoryAutoWrite();
     testBackgroundJob();
     testSettings();
+    testWirePath();
     testRevision();
     testHexEdit();
     fs::remove_all(tempDir());

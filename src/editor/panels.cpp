@@ -9,14 +9,6 @@
 
 namespace {
 
-bool containsIgnoreCase(const std::string& text, const std::string& part)
-{
-    const auto same = [](char a, char b) {
-        return std::tolower(static_cast<unsigned char>(a)) == std::tolower(static_cast<unsigned char>(b));
-    };
-    return part.empty() || std::search(text.begin(), text.end(), part.begin(), part.end(), same) != text.end();
-}
-
 // Tiêu đề nhỏ của một nhóm trong panel.
 void sectionLabel(const char* text)
 {

@@ -13,6 +13,7 @@
 #include "core/registry.h"
 #include "editor/hex_edit.h"
 #include "editor/theme.h"
+#include "editor/wire.h"
 #include "imgui.h"
 #include "project/history.h"
 #include "project/project.h"
@@ -87,10 +88,11 @@ private:
     void handleContextClick(ImVec2 origin);
     void drawContextMenu();
     void drawAddMenu();
+    bool addMenuItem(int type, const char* shortcut);
     void drawSettings();
     void drawImportConfirm();
     void drawNotice(ImVec2 canvasMin, ImVec2 size);
-    void drawLinks(const std::map<std::pair<NodeId, int>, std::pair<ImVec2, ImVec2>>& ends);
+    void drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends);
     void toggleLibrary();
     void setZoom(float zoom, ImVec2 anchor);
     float worldScale() const { return scale_ * zoom_; }  // số pixel trên một đơn vị world
@@ -154,6 +156,7 @@ private:
     bool textFocus_ = false;
 
     std::string search_;
+    std::string addSearch_;  // ô tìm kiếm trong menu thêm node
     std::set<std::string> collapsedGroups_;
     std::vector<std::string> groups_;  // theo thứ tự xuất hiện trong types_
 

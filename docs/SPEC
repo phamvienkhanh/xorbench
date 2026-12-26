@@ -272,3 +272,28 @@ Tiêu chí hoàn thành:
 Tiêu chí hoàn thành:
 - build không warning.
 - unit test cho undo/redo từng loại thay đổi, import, giới hạn số bước và Auto write.
+
+## Bước 10: kiểu dây nối
+- chọn trong settings, mục WIRE STYLE: Curved (mặc định), Straight, Angled (hai đầu ngang, ở giữa chéo), Stepped (chỉ có đoạn ngang và dọc, góc bo nhẹ).
+- áp dụng cho mọi dây, kể cả dây đang kéo. Lưu cùng các settings khác, không lưu trong file project.
+- dây đi ngược (node nhận nằm bên trái) ở Angled và Stepped: ra khỏi port một đoạn, vòng qua khoảng trống giữa hai node. Hai node ngang hàng thì vòng bên dưới.
+- ở Stepped, đoạn dọc lệch nhau theo thứ tự port để các dây không trùng nhau.
+- dây không tự tránh các node khác, chỉ đi phía sau chúng.
+- chấm dữ liệu chạy theo đúng hình dạng dây với tốc độ đều.
+
+Tiêu chí hoàn thành:
+- build không warning.
+- unit test cho lưu và đọc lại lựa chọn, và hình dạng dây (đúng hai đầu, kể cả khi đi ngược).
+
+## Bước 11:
+- menu chuột phải nên có khung tìm kiếm để tìm nhanh node.
+- khi focus vào node thì giảm độ sáng của các kết nối không thuộc về node, tăng độ sáng của các kết nối của node.
+- lên ý tưởng cho node nối bytes/text, và node slice bytes/text.
+
+Chi tiết đã chốt:
+- khung tìm kiếm nằm trong menu trên nền canvas, gõ được ngay khi menu mở. Kết quả là danh sách phẳng, Enter thêm kết quả đầu tiên, Esc đóng menu.
+- chọn nhiều node thì dây của mọi node đang chọn đều sáng. Không chọn node nào thì mọi dây như bình thường.
+- dây của nhánh không hoạt động vẫn mờ, chỉ sáng hơn một chút khi thuộc node đang chọn.
+
+
+file export project nen luu them thong tin settings cua project.

@@ -219,7 +219,7 @@ void Editor::recordHistory()
 void Editor::undo()
 {
     evaluate(graph_);
-    recordHistory();  // thay đổi của frame trước chưa kịp ghi
+    history_.record(graph_, projectNodes());  // thay đổi của frame trước chưa kịp ghi
     std::vector<ProjectNode> nodes = projectNodes();
     history_.undo(graph_, nodes, types_);
     restorePlaced(nodes);
@@ -228,7 +228,7 @@ void Editor::undo()
 void Editor::redo()
 {
     evaluate(graph_);
-    recordHistory();
+    history_.record(graph_, projectNodes());
     std::vector<ProjectNode> nodes = projectNodes();
     history_.redo(graph_, nodes, types_);
     restorePlaced(nodes);
@@ -251,7 +251,7 @@ void Editor::handleKeys()
     if (io.WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
         return;
 
-    if (io.KeyCtrl && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+    if (io.KeyCtrl && !ImGui::IsMouseDown(ImGuiMouseButton_Left) && dragNode_ == 0 && !wireDrag_) {
         if (ImGui::IsKeyPressed(ImGuiKey_Y) || (io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z)))
             redo();
         else if (ImGui::IsKeyPressed(ImGuiKey_Z))

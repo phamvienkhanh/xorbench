@@ -29,6 +29,9 @@ std::string ellipsizeStart(const std::string& text, float fontSize, float width)
 // Ngắt dòng theo chiều rộng, tối đa maxLines dòng; còn thừa thì dòng cuối kết thúc bằng "...".
 std::vector<std::string> wrapLines(const std::string& text, float fontSize, float width, int maxLines);
 
+// Tìm không phân biệt hoa thường; dùng cho các ô tìm kiếm node.
+bool containsIgnoreCase(const std::string& text, const std::string& part);
+
 // Màu của một giá trị Bool: đúng, sai hoặc chưa có kết quả.
 ImU32 boolColor(const Theme& theme, const Bytes& value);
 
