@@ -56,6 +56,8 @@ const std::vector<NodeType>& builtinNodes()
          []() -> std::unique_ptr<Node> { return std::make_unique<GroupEndNode>(GroupRole::Inputs); }},
         {"Group Outputs", "", "", NodeIcon::GroupOutputs,
          []() -> std::unique_ptr<Node> { return std::make_unique<GroupEndNode>(GroupRole::Outputs); }},
+        {"Encode", "Base64, Base64URL, hex", "Tools", NodeIcon::Encode, make<EncodeNode>},
+        {"Decode", "Base64, Base64URL, hex", "Tools", NodeIcon::Decode, make<DecodeNode>},
     };
     return types;
 }

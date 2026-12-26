@@ -52,6 +52,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/logic.cpp
     src/nodes/slice.cpp
     src/nodes/number.cpp
+    src/nodes/encode.cpp
     src/nodes/unpack.cpp
     src/nodes/group.cpp
     src/nodes/hash.cpp

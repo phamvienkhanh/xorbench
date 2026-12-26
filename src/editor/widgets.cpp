@@ -323,6 +323,22 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
             draw->AddRect(at(0.48f, y), at(0.48f + width, y + 0.13f), ink, size * 0.03f, line);
         }
         break;
+    case NodeIcon::Encode:
+    case NodeIcon::Decode: {
+        // Khối byte ở trên, chữ A ở dưới, mũi tên chỉ chiều chuyển.
+        for (const float x : {0.14f, 0.32f, 0.50f})
+            draw->AddRectFilled(at(x, 0.16f), at(x + 0.13f, 0.38f), ink, size * 0.03f);
+        const ImVec2 letter[] = {at(0.16f, 0.86f), at(0.32f, 0.50f), at(0.48f, 0.86f)};
+        draw->AddPolyline(letter, 3, ink, line * 1.2f);
+        stroke(at(0.23f, 0.74f), at(0.41f, 0.74f));
+        const bool down = icon == NodeIcon::Encode;
+        const float head = down ? 0.80f : 0.26f;
+        const float back = down ? -0.14f : 0.14f;
+        stroke(at(0.78f, 0.26f), at(0.78f, 0.80f));
+        const ImVec2 arrow[] = {at(0.66f, head + back), at(0.78f, head), at(0.90f, head + back)};
+        draw->AddPolyline(arrow, 3, ink, line);
+        break;
+    }
     case NodeIcon::NumberToBytes:
     case NodeIcon::BytesToNumber: {
         // Số 1 và một khối byte, mũi tên chỉ chiều chuyển.

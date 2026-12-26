@@ -334,6 +334,25 @@ private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
+// Byte thành chữ Base64, Base64URL hoặc hex, và ngược lại.
+class EncodeNode : public Node {
+public:
+    EncodeNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class DecodeNode : public Node {
+public:
+    DecodeNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
 // Khung của một nhóm. Không có port riêng, xem project/group.h.
 class GroupNode : public Node {
 public:

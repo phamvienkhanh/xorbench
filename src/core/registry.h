@@ -31,6 +31,8 @@ enum class NodeIcon {
     NumberToBytes,
     BytesToNumber,
     Unpack,
+    Encode,
+    Decode,
     Group,
     GroupInputs,
     GroupOutputs,

@@ -1365,6 +1365,53 @@ struct Bench {
     }
 };
 
+void testEncode()
+{
+    enum { Base64, Base64Url, Hex };
+    const auto encode = [](const Bytes& data, int format) {
+        return toString(run(std::make_unique<EncodeNode>(), {data}, {format}).out[0]);
+    };
+    const auto decode = [](const std::string& text, int format) {
+        return run(std::make_unique<DecodeNode>(), {toBytes(text)}, {format});
+    };
+    // RFC 4648, mục 10.
+    const std::pair<const char*, const char*> vectors[] = {{"", ""},          {"f", "Zg=="},        {"fo", "Zm8="},
+                                                           {"foo", "Zm9v"},   {"foob", "Zm9vYg=="}, {"fooba", "Zm9vYmE="},
+                                                           {"foobar", "Zm9vYmFy"}};
+    for (const auto& [plain, text] : vectors) {
+        CHECK(encode(toBytes(plain), Base64) == text);
+        CHECK(decode(text, Base64).error.empty() && decode(text, Base64).out[0] == toBytes(plain));
+    }
+    CHECK(encode(unhex("fbff"), Base64) == "+/8=" && encode(unhex("fbff"), Base64Url) == "-_8");
+    CHECK(encode(unhex("00ff1a"), Hex) == "00ff1a");
+
+    Bytes data;
+    for (int size = 0; size <= 300; ++size) {
+        for (const int format : {Base64, Base64Url, Hex}) {
+            const Run back = decode(encode(data, format), format);
+            CHECK(back.error.empty() && back.out[0] == data);
+        }
+        data.push_back(static_cast<std::uint8_t>(size * 37));
+    }
+
+    CHECK(decode("Zg", Base64).out[0] == toBytes("f"));  // thiếu dấu = vẫn nhận
+    CHECK(decode("Zm9v\r\n Ym Fy\n", Base64).out[0] == toBytes("foobar"));
+    CHECK(decode("00 FF\n1a", Hex).out[0] == unhex("00ff1a"));
+
+    CHECK(decode("Zm9!", Base64).error == "Bad character '!' at position 4");
+    CHECK(decode("Zm9!", Base64).out[0].empty());
+    CHECK(decode("Zm9v\nY-==", Base64).error == "Bad character '-' at line 2, column 2");
+    CHECK(decode("+/8=", Base64Url).error == "Bad character '+' at position 1");
+    CHECK(decode("é1ệ", Hex).error == "Bad character 'é' at position 1");
+    CHECK(decode("aa ệ", Hex).error == "Bad character 'ệ' at position 4");
+    CHECK(decode(std::string("aa\x01"), Hex).error == "Bad character 0x01 at position 3");
+    CHECK(decode("aa\xff", Hex).error == "Bad character 0xFF at position 3");
+    CHECK(decode("abc", Hex).error.find("3 digits") != std::string::npos);
+    CHECK(decode("Zg==Zg==", Base64).error == "Bad character 'Z' at position 5");
+    CHECK(!decode("Zg=", Base64).error.empty() && !decode("Zm9v=", Base64).error.empty());
+    CHECK(!decode("Zm9vY", Base64).error.empty());
+}
+
 void testUnpack()
 {
     Graph graph;
@@ -2288,6 +2335,7 @@ int main()
     testNumbersKept();
     testInputLabels();
     testNumberBytes();
+    testEncode();
     testUnpack();
     testUnpackWires();
     testGroup();

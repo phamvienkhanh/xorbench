@@ -412,3 +412,13 @@ Chi tiết đã chốt:
 - so với lệnh `openssl` và thư viện `cryptography` của Python: RSA 2048, 3072, 4096 bit với OAEP, PSS, PKCS#1 v1.5; ECDSA và ECDH trên cả 8 đường cong. Khóa tạo từ cả ba phía.
 - 3091 phép kiểm tra đều khớp, không phải sửa node nào.
 - unit test giữ lại một bộ khóa và kết quả cố định trong `tests/key_vectors.h`, gồm một khóa chung ECDH bắt đầu bằng byte 0.
+
+## Bước 21: node Encode và Decode
+- chuyển bytes thành text và ngược lại: Base64, Base64URL, hex.
+
+Chi tiết đã chốt:
+- hai node Encode và Decode trong nhóm Tools, chọn Format ở panel. Tên hiện trên node đi theo Format.
+- Encode: Base64 có dấu `=` ở cuối, Base64URL thì không, hex dùng chữ thường.
+- Decode bỏ qua khoảng trắng và xuống dòng. Dấu `=` có thể thiếu hẳn, nhưng nếu có thì phải đủ. Hex nhận cả chữ hoa.
+- ký tự sai thì báo ký tự nào, ở vị trí nào; text nhiều dòng thì báo dòng và cột.
+- unit test theo RFC 4648, chuyển qua lại với mọi độ dài từ 0 đến 300 byte, và các trường hợp sai.
