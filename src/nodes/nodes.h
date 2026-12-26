@@ -275,4 +275,26 @@ private:
     void choiceChanged() override;
 };
 
+// Nối 2 đến 8 input theo thứ tự, có thể chèn separator ở giữa.
+class ConcatNode : public Node {
+public:
+    ConcatNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+};
+
+// Lấy một đoạn của data. Vượt quá dữ liệu là lỗi, không tự cắt ngắn.
+class SliceNode : public Node {
+public:
+    SliceNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+};
+
 const std::vector<NodeType>& builtinNodes();

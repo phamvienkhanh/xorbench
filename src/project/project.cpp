@@ -115,12 +115,15 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
                          {"to", link.to},
                          {"input", project.graph.nodes().at(link.to)->inputs()[link.toPort].name}});
 
-    const json root = {{"format", "xorbench"},
-                       {"version", formatVersion},
-                       {"pan", {{"x", project.panX}, {"y", project.panY}}},
-                       {"zoom", project.zoom},
-                       {"nodes", nodes},
-                       {"links", links}};
+    json root = {{"format", "xorbench"},
+                 {"version", formatVersion},
+                 {"pan", {{"x", project.panX}, {"y", project.panY}}},
+                 {"zoom", project.zoom},
+                 {"nodes", nodes},
+                 {"links", links}};
+    if (project.wires)
+        root["settings"] = {{"wire", static_cast<int>(project.wires->style)},
+                            {"flow", static_cast<int>(project.wires->flow)}};
     return root.dump(2) + "\n";
 }
 
@@ -137,6 +140,15 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
     project.panY = loadCoordinate(root.at("pan").at("y"));
     // File lưu trước khi có zoom thì không có trường này.
     project.zoom = static_cast<float>(std::clamp<double>(root.value("zoom", 1.0), minZoom, maxZoom));
+
+    if (root.contains("settings")) {
+        const int wire = root.at("settings").at("wire").get<int>();
+        const int flow = root.at("settings").at("flow").get<int>();
+        // Giá trị lạ có thể đến từ bản mới hơn: bỏ qua, vì không ảnh hưởng tới dữ liệu.
+        if (wire >= 0 && wire <= static_cast<int>(WireStyle::Stepped) && flow >= 0
+            && flow <= static_cast<int>(FlowMode::Always))
+            project.wires = WireSettings{static_cast<WireStyle>(wire), static_cast<FlowMode>(flow)};
+    }
 
     std::map<int, NodeId> ids;  // id trong file -> id trong graph
     for (const json& item : root.at("nodes")) {

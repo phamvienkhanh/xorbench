@@ -8,6 +8,8 @@
 #include <string>
 #include <thread>
 
+#include <unistd.h>
+
 #include "core/evaluator.h"
 #include "editor/hex_edit.h"
 #include "editor/wire.h"
@@ -39,7 +41,8 @@ NodeId add(Graph& graph)
 fs::path tempDir()
 {
     static const fs::path dir = [] {
-        const fs::path d = fs::temp_directory_path() / "xorbench_tests";
+        // Kèm pid để hai bản build chạy test cùng lúc không xóa file của nhau.
+        const fs::path d = fs::temp_directory_path() / ("xorbench_tests_" + std::to_string(getpid()));
         fs::remove_all(d);
         fs::create_directories(d);
         return d;
@@ -319,6 +322,16 @@ void testProject()
         return false;
     };
     CHECK(!rejects(saved, "", ""));
+
+    // Cách hiện dây đi theo project; file cũ không có, giá trị lạ thì bỏ qua.
+    CHECK(!loaded.wires);
+    project.wires = WireSettings{WireStyle::Stepped, FlowMode::Always};
+    const std::string withWires = exportProject(project, types);
+    CHECK(importProject(withWires, types).wires == project.wires);
+    std::string unknown = withWires;
+    unknown.replace(unknown.find("\"wire\": 3"), 9, "\"wire\": 9");
+    CHECK(!importProject(unknown, types).wires);
+    CHECK(rejects(withWires, "\"wire\": 3", "\"wire\": \"x\""));
     CHECK(rejects("", "", ""));
     CHECK(rejects("[]", "", ""));
     CHECK(rejects("{}", "", ""));
@@ -1112,6 +1125,117 @@ void testProjectBranch()
     CHECK((loaded.graph.find(loaded.nodes[3].id)->outputValue(0) == Bytes{9}));
 }
 
+void testConcat()
+{
+    Graph graph;
+    const NodeId id = add<ConcatNode>(graph);
+    Node& node = *graph.find(id);
+    const auto result = [&] {
+        evaluate(graph);
+        return node.outputValue(0);
+    };
+    CHECK(result().empty() && node.error().empty());
+    node.setLocal(0, {1, 2});
+    node.setLocal(1, {3});
+    CHECK((result() == Bytes{1, 2, 3}));
+    node.setLocal(8, {0xff});
+    CHECK((result() == Bytes{1, 2, 0xff, 3}));
+
+    node.setLocal(3, {4});  // port d đang ẩn
+    CHECK((result() == Bytes{1, 2, 0xff, 3}));
+    node.setChoice(0, 2);  // bốn input, c rỗng
+    CHECK(node.inputs()[3].visible && !node.inputs()[4].visible && node.inputs()[8].visible);
+    CHECK((result() == Bytes{1, 2, 0xff, 3, 0xff, 0xff, 4}));
+
+    // Giảm số input thì dây ở port bị ẩn tự ngắt.
+    const NodeId text = add<TextNode>(graph);
+    graph.find(text)->setLocal(0, toBytes("x"));
+    CHECK(graph.connect(text, 0, id, 3));
+    node.setChoice(0, 0);
+    CHECK((result() == Bytes{1, 2, 0xff, 3}) && graph.links().empty());
+
+    node.setChoice(1, 1);
+    CHECK(node.label() == "Concat Text" && node.outputs()[0].type == ValueType::Text);
+    CHECK(node.inputs()[7].type == ValueType::Text && node.inputs()[8].type == ValueType::Text);
+    node.setLocal(0, toBytes("xin"));
+    node.setLocal(1, toBytes("chào"));
+    node.setLocal(8, toBytes(" "));
+    CHECK(result() == toBytes("xin chào"));
+}
+
+void testSlice()
+{
+    Graph graph;
+    const NodeId id = add<SliceNode>(graph);
+    Node& node = *graph.find(id);
+    const auto slice = [&](const char* start, const char* length) {
+        node.setLocal(1, toBytes(start));
+        node.setLocal(2, toBytes(length));
+        evaluate(graph);
+        return node.outputValue(0);
+    };
+    const auto fails = [&](const char* start, const char* length) {
+        return slice(start, length).empty() && !node.error().empty();
+    };
+    CHECK(slice("-16", "16").empty() && node.error().empty());  // chưa có dữ liệu
+
+    node.setLocal(0, {0, 1, 2, 3, 4});
+    CHECK((slice("", "") == Bytes{0, 1, 2, 3, 4}));
+    CHECK((slice(" 1\n", "2") == Bytes{1, 2}) && node.status() == "2 of 5 bytes, from 1");
+    CHECK((slice("3", "") == Bytes{3, 4}));
+    CHECK((slice("-2", "") == Bytes{3, 4}) && (slice("-5", "1") == Bytes{0}));
+    CHECK(slice("5", "").empty() && node.error().empty());  // ngay cuối: đoạn rỗng
+    CHECK(slice("2", "0").empty() && node.error().empty());
+    CHECK(fails("6", "") && fails("-6", "") && fails("3", "3") && fails("-1", "2"));
+    CHECK(fails("x", "") && fails("", "-1") && fails("1.5", "") && fails("", "9223372036854775807"));
+    CHECK(fails("-9223372036854775808", "") && fails("99999999999999999999", ""));
+
+    node.setChoice(0, 1);
+    node.setLocal(0, toBytes("chào bạn"));
+    CHECK(node.outputs()[0].type == ValueType::Text);
+    CHECK(slice("0", "4") == toBytes("chào") && slice("-3", "") == toBytes("bạn"));
+    CHECK(node.status() == "3 of 8 characters, from 5");
+    CHECK(fails("0", "9"));
+
+    // Dữ liệu rỗng từ dây: thiếu byte vẫn phải báo lỗi.
+    const NodeId source = add<HexNode>(graph);
+    CHECK(graph.connect(source, 0, id, 0));
+    CHECK(fails("-16", ""));
+    CHECK(slice("", "").empty() && node.error().empty());
+}
+
+// Ghép IV, ciphertext và tag thành một khối rồi tách ra để giải mã.
+void testPackAes()
+{
+    Graph graph;
+    const NodeId encrypt = add<AesEncryptNode>(graph);
+    const NodeId decrypt = add<AesDecryptNode>(graph);
+    const NodeId packed = add<ConcatNode>(graph);
+    const Bytes key(32, 7);
+    const Bytes iv(12, 9);
+    graph.find(encrypt)->setLocal(0, toBytes("hello"));
+    graph.find(encrypt)->setLocal(1, key);
+    graph.find(encrypt)->setLocal(2, iv);
+    graph.find(decrypt)->setLocal(1, key);
+    graph.find(packed)->setChoice(0, 1);
+    graph.find(packed)->setLocal(0, iv);
+    CHECK(graph.connect(encrypt, 0, packed, 1));
+    CHECK(graph.connect(encrypt, 1, packed, 2));
+    const auto cut = [&](const char* start, const char* length, int input) {
+        const NodeId id = add<SliceNode>(graph);
+        graph.find(id)->setLocal(1, toBytes(start));
+        graph.find(id)->setLocal(2, toBytes(length));
+        CHECK(graph.connect(packed, 0, id, 0));
+        CHECK(graph.connect(id, 0, decrypt, input));
+    };
+    cut("12", "5", 0);
+    cut("0", "12", 2);
+    cut("-16", "", 4);
+    evaluate(graph);
+    CHECK(graph.find(packed)->outputValue(0).size() == 12 + 5 + 16);
+    CHECK(graph.find(decrypt)->error().empty() && graph.find(decrypt)->outputValue(0) == toBytes("hello"));
+}
+
 // Một graph có lịch sử, thao tác giống như editor.
 struct Bench {
     Graph graph;
@@ -1514,6 +1638,9 @@ int main()
     testCheck();
     testLogic();
     testProjectBranch();
+    testConcat();
+    testSlice();
+    testPackAes();
     testHistory();
     testHistoryDelete();
     testHistoryLimit();

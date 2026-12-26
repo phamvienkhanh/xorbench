@@ -122,6 +122,7 @@ private:
     void finishDialog(const std::string& path);
     void importFrom(const std::string& path);
     void exportTo(const std::string& path);
+    bool otherWires(const Project& project) const;
     void applyProject(Project project);
     void notify(std::string text, bool failed);
 
@@ -164,7 +165,8 @@ private:
     Settings settings_;
     std::map<std::pair<NodeId, int>, Flow> flows_;  // theo node và port nhận
 
-    std::optional<Project> pendingImport_;  // chờ người dùng xác nhận thay project
+    std::optional<Project> pendingImport_;  // chờ người dùng xác nhận
+    bool importWires_ = false;              // dùng cả cách hiện dây lưu trong project đó
     std::string notice_;
     bool noticeFailed_ = false;
     double noticeUntil_ = 0;

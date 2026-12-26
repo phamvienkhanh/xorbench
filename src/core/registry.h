@@ -26,6 +26,8 @@ enum class NodeIcon {
     Select,
     Check,
     Logic,
+    Concat,
+    Slice,
 };
 
 // Một loại node mà người dùng có thể thêm vào.

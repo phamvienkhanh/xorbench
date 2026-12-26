@@ -1,8 +1,8 @@
 #include "nodes/nodes.h"
 
 #include <algorithm>
-#include <charconv>
-#include <cstdint>
+
+#include "nodes/parse.h"
 
 // Các node tạo điều kiện (Check, Logic) và dùng điều kiện (Branch, Select).
 
@@ -80,7 +80,7 @@ CheckNode::CheckNode()
     : Node("Check", BodyKind::Preview,
            {{"data", ValueType::Bytes, InputKind::Hex},
             {"value", ValueType::Bytes, InputKind::Hex, {}, false},
-            {"length", ValueType::Text, InputKind::Text, {}, false}},
+            {"length", ValueType::Text, InputKind::Line, {}, false}},
            {{"result", ValueType::Bool}}, {},
            {{"Condition", {"Is empty", "Contains", "Starts with", "Length is", "Length at least", "Length at most"}},
             {"Check as", {"Bytes", "Text"}}})
@@ -134,17 +134,14 @@ std::string CheckNode::compute(const std::vector<bool>& connected, std::vector<B
         return {};
     }
 
-    std::string text = toString(inputValue(2));
-    text.erase(0, text.find_first_not_of(" \t\r\n"));
-    text.erase(text.find_last_not_of(" \t\r\n") + 1);
-    if (text.empty()) {
+    const NumberInput input = parseNumber(inputValue(2));
+    if (input.empty) {
         setStatus("Enter a length in bytes");
         return {};
     }
-    std::uint64_t length = 0;
-    const auto parsed = std::from_chars(text.data(), text.data() + text.size(), length);
-    if (parsed.ec != std::errc{} || parsed.ptr != text.data() + text.size())
-        return "Length must be a whole number";
+    if (!input.value || *input.value < 0)
+        return "Length must be a whole number, 0 or more";
+    const auto length = static_cast<std::uint64_t>(*input.value);
     out[0] = boolBytes(kind == LengthIs        ? data.size() == length
                        : kind == LengthAtLeast ? data.size() >= length
                                                : data.size() <= length);

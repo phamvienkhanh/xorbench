@@ -275,7 +275,7 @@ Tiêu chí hoàn thành:
 
 ## Bước 10: kiểu dây nối
 - chọn trong settings, mục WIRE STYLE: Curved (mặc định), Straight, Angled (hai đầu ngang, ở giữa chéo), Stepped (chỉ có đoạn ngang và dọc, góc bo nhẹ).
-- áp dụng cho mọi dây, kể cả dây đang kéo. Lưu cùng các settings khác, không lưu trong file project.
+- áp dụng cho mọi dây, kể cả dây đang kéo. Lưu cùng các settings khác, và kèm theo file project khi export (xem bước 12).
 - dây đi ngược (node nhận nằm bên trái) ở Angled và Stepped: ra khỏi port một đoạn, vòng qua khoảng trống giữa hai node. Hai node ngang hàng thì vòng bên dưới.
 - ở Stepped, đoạn dọc lệch nhau theo thứ tự port để các dây không trùng nhau.
 - dây không tự tránh các node khác, chỉ đi phía sau chúng.
@@ -294,6 +294,16 @@ Chi tiết đã chốt:
 - khung tìm kiếm nằm trong menu trên nền canvas, gõ được ngay khi menu mở. Kết quả là danh sách phẳng, Enter thêm kết quả đầu tiên, Esc đóng menu.
 - chọn nhiều node thì dây của mọi node đang chọn đều sáng. Không chọn node nào thì mọi dây như bình thường.
 - dây của nhánh không hoạt động vẫn mờ, chỉ sáng hơn một chút khi thuộc node đang chọn.
+- Concat (nhóm Tools): nối 2 đến 8 input theo thứ tự port, chọn số input bằng dropdown. `separator` để trống thì nối liền. Input rỗng vẫn được tính, nên separator quanh nó vẫn có.
+- Slice (nhóm Tools): lấy một đoạn của `data`. `start` trống là từ đầu, số âm thì đếm từ cuối. `length` trống là lấy tới hết. Vượt quá dữ liệu thì báo lỗi, không tự cắt ngắn.
+- Concat và Slice chọn Bytes hoặc Text bằng dropdown. Ở Text, Slice đếm theo ký tự UTF-8.
+- unit test cho Concat, Slice, và ghép rồi tách IV, ciphertext, tag để giải mã AES-GCM.
+
+## Bước 12: lưu settings vào file project
+- file project khi export lưu thêm kiểu dây và hiệu ứng dữ liệu trên dây. Không lưu lựa chọn hiện fps, vì đó là ý thích riêng của từng máy.
+- khi import, nếu hai lựa chọn này khác settings hiện tại thì hỏi có dùng không, mặc định là không. Giống nhau thì không hỏi.
+- chọn dùng thì settings của app đổi theo và được lưu lại. Undo sau khi import không trả lại settings cũ.
+- file project cũ chưa có phần này vẫn import được.
+- unit test cho lưu và đọc lại, file cũ, và giá trị lạ.
 
 
-file export project nen luu them thong tin settings cua project.

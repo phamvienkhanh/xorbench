@@ -59,6 +59,7 @@ ctest --preset debug
 - Click phải vào node: nhân bản, ngắt mọi dây, xóa. Click phải vào nền canvas: thêm node, có ô tìm kiếm (gõ tên rồi `Enter` để thêm kết quả đầu tiên).
 - Chọn node thì các dây của node sáng lên, các dây khác mờ đi.
 - Panel thuộc tính hiện khi có node được chọn; nút mũi tên ở hai mép canvas để đóng/mở panel.
+- File project lưu cả kiểu dây và hiệu ứng trên dây. Khi import, nếu chúng khác settings hiện tại thì app hỏi có dùng không.
 - Nút bánh răng: import/export project (JSON, không mã hóa), kiểu dây nối (cong, thẳng, gấp khúc chéo, vuông góc), hiệu ứng trên dây, FPS.
 - Node Random và Keygen chỉ tạo giá trị mới khi bấm `Generate`.
 - `Delete`: xóa các node đang chọn.

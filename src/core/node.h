@@ -15,6 +15,7 @@ enum class InputKind {
     Data,      // chỉ nhận qua dây
     Hex,       // người dùng nhập byte dạng hex
     Text,      // người dùng nhập text
+    Line,      // text ngắn trên một dòng, ví dụ một con số
     OpenPath,  // đường dẫn file để đọc
     SavePath,  // đường dẫn file để ghi
 };
@@ -166,6 +167,7 @@ protected:
         inputs_[i].type = type;
         inputs_[i].kind = kind;
     }
+    void setOutputType(int i, ValueType type) { outputs_[i].type = type; }
     void showInput(int i, bool visible) { inputs_[i].visible = visible; }
     void showOutput(int i, bool visible) { outputs_[i].visible = visible; }
     void showChoice(int i, bool visible) { choices_[i].visible = visible; }

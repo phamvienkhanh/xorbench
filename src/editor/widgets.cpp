@@ -270,6 +270,21 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.74f, 0.5f), at(0.90f, 0.5f));
         break;
     }
+    case NodeIcon::Concat:
+        // Hai khối ghép sát nhau, dấu cộng ở trên.
+        draw->AddRectFilled(at(0.16f, 0.50f), at(0.48f, 0.80f), ink, size * 0.05f);
+        draw->AddRect(at(0.52f, 0.50f), at(0.84f, 0.80f), ink, size * 0.05f, line);
+        stroke(at(0.5f, 0.14f), at(0.5f, 0.40f));
+        stroke(at(0.37f, 0.27f), at(0.63f, 0.27f));
+        break;
+    case NodeIcon::Slice:
+        // Một dải dữ liệu, đoạn giữa được cắt ra.
+        draw->AddRectFilled(at(0.12f, 0.36f), at(0.30f, 0.64f), withAlpha(ink, 100), size * 0.04f);
+        draw->AddRectFilled(at(0.39f, 0.30f), at(0.61f, 0.70f), ink, size * 0.04f);
+        draw->AddRectFilled(at(0.70f, 0.36f), at(0.88f, 0.64f), withAlpha(ink, 100), size * 0.04f);
+        stroke(at(0.345f, 0.16f), at(0.345f, 0.84f));
+        stroke(at(0.655f, 0.16f), at(0.655f, 0.84f));
+        break;
     case NodeIcon::Hmac:
         // Chìa khóa: hash có kèm key.
         draw->AddCircle(at(0.32f, 0.5f), size * 0.16f, ink, 0, line);

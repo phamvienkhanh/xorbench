@@ -212,8 +212,15 @@ void Editor::drawProperties()
     // Các input hex và text, cùng lưới output, chia đều phần còn trống của panel.
     auto filling = static_cast<int>(std::count_if(node.inputs().begin(), node.inputs().end(), fillsPanel))
                    + shownOutputs;
+    // Chừa chỗ cho các ô một dòng chưa vẽ: tên port và ô nhập.
+    auto lines = static_cast<int>(std::count_if(node.inputs().begin(), node.inputs().end(), [](const InputPort& input) {
+        return input.visible && input.kind == InputKind::Line;
+    }));
+    const float lineHeight = ImGui::GetStyle().ItemSpacing.y + ImGui::GetTextLineHeightWithSpacing()
+                             + ImGui::GetFrameHeightWithSpacing();
     const auto slotHeight = [&] {
-        return (ImGui::GetContentRegionAvail().y - footerHeight_) / static_cast<float>(std::max(filling, 1));
+        const float used = footerHeight_ + static_cast<float>(lines) * lineHeight;
+        return (ImGui::GetContentRegionAvail().y - used) / static_cast<float>(std::max(filling, 1));
     };
     for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
         const InputPort& input = node.inputs()[i];
@@ -228,6 +235,8 @@ void Editor::drawProperties()
         ImGui::PopID();
         if (fillsPanel(input))
             --filling;
+        if (input.kind == InputKind::Line)
+            --lines;
     }
     ImGui::PushID("output");
     for (int i = 0; showsOutput(node) && i < static_cast<int>(node.outputs().size()); ++i) {
@@ -318,6 +327,15 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
             node.setLocal(i, toBytes(text));
         if (linked)
             ImGui::PopStyleColor();
+        break;
+    }
+    case InputKind::Line: {
+        ImGui::BeginDisabled(linked);
+        std::string text = toUtf8(linked ? node.inputValue(i) : input.local);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (ImGui::InputText("##line", &text) && !linked)
+            node.setLocal(i, toBytes(text));
+        ImGui::EndDisabled();
         break;
     }
     case InputKind::OpenPath:

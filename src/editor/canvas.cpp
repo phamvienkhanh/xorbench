@@ -1016,15 +1016,27 @@ void Editor::drawImportConfirm()
 {
     if (!pendingImport_)
         return;
-    if (!ImGui::IsPopupOpen("Replace project?"))
-        ImGui::OpenPopup("Replace project?");
+    if (!ImGui::IsPopupOpen("Import project?"))
+        ImGui::OpenPopup("Import project?");
     ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f * scale_, 14.0f * scale_));
-    if (ImGui::BeginPopupModal("Replace project?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
-        ImGui::TextUnformatted("Importing replaces everything on the canvas.\nUndo (Ctrl+Z) brings it back.");
+    if (ImGui::BeginPopupModal("Import project?", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        const bool replaces = !placed_.empty();
+        if (replaces)
+            ImGui::TextUnformatted("Importing replaces everything on the canvas.\nUndo (Ctrl+Z) brings it back.");
+        if (otherWires(*pendingImport_)) {
+            constexpr const char* styles[] = {"Curved", "Straight", "Angled", "Stepped"};
+            constexpr const char* flows[] = {"off", "when data changes", "always"};
+            if (replaces)
+                ImGui::Spacing();
+            ImGui::TextUnformatted("This project was saved with other wire settings:");
+            ImGui::TextDisabled("%s wires, data flow %s", styles[static_cast<int>(pendingImport_->wires->style)],
+                                flows[static_cast<int>(pendingImport_->wires->flow)]);
+            ImGui::Checkbox("Use these settings", &importWires_);
+        }
         ImGui::Spacing();
         const ImVec2 size(140.0f * scale_, 0);
-        if (ImGui::Button("Replace", size)) {
+        if (ImGui::Button(replaces ? "Replace" : "Import", size)) {
             applyProject(std::move(*pendingImport_));
             ImGui::CloseCurrentPopup();
         }

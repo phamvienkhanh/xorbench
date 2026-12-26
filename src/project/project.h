@@ -1,10 +1,12 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
 #include "core/graph.h"
 #include "core/registry.h"
+#include "project/settings.h"
 
 inline constexpr float minZoom = 0.25f;
 inline constexpr float maxZoom = 3.0f;
@@ -16,6 +18,14 @@ struct ProjectNode {
     float y;
 };
 
+// Phần settings đi theo project: cách hiện dây.
+struct WireSettings {
+    WireStyle style;
+    FlowMode flow;
+
+    bool operator==(const WireSettings&) const = default;
+};
+
 // Những gì được lưu vào file project. Thứ tự nodes là thứ tự vẽ.
 struct Project {
     Graph graph;
@@ -23,6 +33,7 @@ struct Project {
     float panX = 0;
     float panY = 0;
     float zoom = 1;
+    std::optional<WireSettings> wires;  // không có trong file lưu bởi bản cũ
 };
 
 std::string exportProject(const Project& project, const std::vector<NodeType>& types);

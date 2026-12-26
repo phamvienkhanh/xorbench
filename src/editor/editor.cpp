@@ -369,8 +369,15 @@ void Editor::importFrom(const std::string& path)
         notify(std::string("Import failed: ") + e.what(), true);
         return;
     }
-    if (placed_.empty())
-        applyProject(std::move(*pendingImport_));  // không có gì để mất, khỏi hỏi
+    importWires_ = false;
+    if (placed_.empty() && !otherWires(*pendingImport_))
+        applyProject(std::move(*pendingImport_));  // không có gì để mất hay để chọn, khỏi hỏi
+}
+
+// Project lưu cách hiện dây khác với settings hiện tại.
+bool Editor::otherWires(const Project& project) const
+{
+    return project.wires && *project.wires != WireSettings{settings_.wire, settings_.flow};
 }
 
 void Editor::exportTo(const std::string& path)
@@ -383,6 +390,7 @@ void Editor::exportTo(const std::string& path)
     project.panY = pan_.y;
     project.zoom = zoom_;
     project.nodes = projectNodes();
+    project.wires = WireSettings{settings_.wire, settings_.flow};
     const std::string text = exportProject(project, types_);
     graph_ = std::move(project.graph);
 
@@ -413,6 +421,13 @@ void Editor::applyProject(Project project)
     dialogMessage_.clear();
     evaluate(graph_);
     notify("Project imported", false);
+
+    if (importWires_ && project.wires) {
+        settings_.wire = project.wires->style;
+        settings_.flow = project.wires->flow;
+        if (!saveSettings(settingsFile_, settings_))
+            notify("Cannot save settings to " + settingsFile_.string(), true);
+    }
 }
 
 void Editor::notify(std::string text, bool failed)

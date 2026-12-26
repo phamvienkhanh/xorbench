@@ -46,6 +46,8 @@ const std::vector<NodeType>& builtinNodes()
         {"Select", "Pick a or b", "Tools", NodeIcon::Select, make<SelectNode>},
         {"Check", "Test data", "Tools", NodeIcon::Check, make<CheckNode>},
         {"Logic", "AND, OR, NOT", "Tools", NodeIcon::Logic, make<LogicNode>},
+        {"Concat", "Join pieces", "Tools", NodeIcon::Concat, make<ConcatNode>},
+        {"Slice", "Cut out a piece", "Tools", NodeIcon::Slice, make<SliceNode>},
     };
     return types;
 }
