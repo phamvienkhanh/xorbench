@@ -586,6 +586,47 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
 }
 
 // Công tắc, nút hành động và thông báo của node.
+// Hành động của node ảnh hưởng tới đâu, để phân biệt hai node cùng loại: tên file hoặc port nó nối tới.
+std::string Editor::actionTarget(NodeId id) const
+{
+    const Node& node = *graph_.nodes().at(id);
+    for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i)
+        if (node.inputs()[i].kind == InputKind::SavePath) {
+            const std::string path = toUtf8(node.inputValue(i));
+            return path.empty() ? "no file" : path.substr(path.find_last_of('/') + 1);
+        }
+    for (const Link& link : graph_.links())
+        if (link.from == id)
+            return "to " + graph_.nodes().at(link.to)->inputs()[link.toPort].shownName();
+    return "not connected";
+}
+
+// Nhóm có nhiều node cần bấm: mỗi node một hàng với nút riêng, ngoài nút chạy tất cả.
+void Editor::drawGroupActions(NodeId group)
+{
+    const std::vector<NodeId> actions = inFlowOrder(graph_, actionsIn(graph_, placed_, group));
+    if (actions.size() < 2)
+        return;
+    sectionLabel("ACTIONS");
+    const float width = 90.0f * scale_;
+    for (const NodeId id : actions) {
+        const Node& node = *graph_.find(id);
+        ImGui::PushID(id);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(node.label().c_str());
+        ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - width);
+        ImGui::BeginDisabled(!node.canAct());
+        if (ImGui::Button(node.actionLabel(), ImVec2(width, 0)))
+            runAction(id);
+        ImGui::EndDisabled();
+        const std::string note = !node.error().empty() ? node.error() : node.status();
+        ImGui::PushStyleColor(ImGuiCol_Text, node.error().empty() ? theme_.previewText : theme_.errorText);
+        ImGui::TextWrapped("%s", (actionTarget(id) + (note.empty() ? "" : " - " + note)).c_str());
+        ImGui::PopStyleColor();
+        ImGui::PopID();
+    }
+}
+
 void Editor::drawNodeFooter(NodeId id, Node& node)
 {
     if (std::any_of(node.toggles().begin(), node.toggles().end(), [](const Toggle& t) { return t.visible; }))
@@ -598,20 +639,22 @@ void Editor::drawNodeFooter(NodeId id, Node& node)
             node.setToggle(i, on);
     }
 
-    if (node.actionLabel() != nullptr) {
+    if (node.groupRole() == GroupRole::Shell)
+        drawGroupActions(id);
+    const NodeView view = viewOf(placedOf(id));
+    if (!view.action.empty()) {
         const ImU32 accent = theme_.accent(typeOf(id));
-        ImGui::BeginDisabled(!node.canAct());
+        ImGui::BeginDisabled(!view.canAct);
         ImGui::PushStyleColor(ImGuiCol_Button, accent);
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, withAlpha(accent, 220));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, withAlpha(accent, 180));
         ImGui::PushStyleColor(ImGuiCol_Text, theme_.canvasBg);
-        if (ImGui::Button(node.actionLabel(), ImVec2(-FLT_MIN, 32.0f * scale_)))
+        if (ImGui::Button(view.action.c_str(), ImVec2(-FLT_MIN, 32.0f * scale_)))
             runAction(id);
         ImGui::PopStyleColor(4);
         ImGui::EndDisabled();
     }
 
-    const NodeView view = viewOf(placedOf(id));
     if (view.failed) {
         const float pad = 10.0f * scale_;
         const ImVec2 min = ImGui::GetCursorScreenPos();

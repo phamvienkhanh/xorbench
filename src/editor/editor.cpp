@@ -67,6 +67,7 @@ void Editor::frame(float scale)
         showGroup(*std::exchange(openGroup_, std::nullopt));
     handleKeys();
     evaluate(graph_);
+    runQueued(graph_, queue_);
     recordHistory();
 
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -287,9 +288,11 @@ std::string Editor::groupError(NodeId group) const
 NodeView Editor::viewOf(const Placed& p) const
 {
     const Node& node = *graph_.nodes().at(p.id);
+    std::string action = node.actionLabel() != nullptr ? node.actionLabel() : "";
+    bool canAct = node.canAct();
     const auto view = [&](NodeId input, NodeId output, std::string message, bool failed, bool inactive) {
         return NodeView{p.id,   input,  output,  node, *graph_.nodes().at(input), *graph_.nodes().at(output),
-                        std::move(message), failed, inactive};
+                        std::move(message), failed, inactive, action, canAct};
     };
     if (node.groupRole() == GroupRole::Shell) {
         const NodeId in = endOf(graph_, placed_, p.id, GroupRole::Inputs);
@@ -307,7 +310,32 @@ NodeView Editor::viewOf(const Placed& p) const
         }
         const std::string error = groupError(p.id);
         const bool off = visible > 0 && inactive == visible;
-        return view(in, out, !error.empty() ? error : off ? "Inactive branch" : waiting > 0 ? "Waiting for input" : "",
+
+        // Nút của khung chạy mọi hành động bên trong. Chỉ có một thì khung hiện như chính node đó.
+        const std::vector<NodeId> actions = actionsIn(graph_, placed_, p.id);
+        bool working = false;
+        bool sameLabel = true;
+        canAct = false;
+        for (const NodeId id : actions) {
+            const Node& inner = *graph_.nodes().at(id);
+            working = working || inner.busy() || std::find(queue_.begin(), queue_.end(), id) != queue_.end();
+            canAct = canAct || inner.canAct();
+            sameLabel = sameLabel && std::string(inner.actionLabel()) == graph_.nodes().at(actions[0])->actionLabel();
+        }
+        canAct = canAct && !working;
+        if (!actions.empty())
+            action = sameLabel ? graph_.nodes().at(actions[0])->actionLabel() : "Run";
+        if (actions.size() > 1)
+            action += " all (" + std::to_string(actions.size()) + ")";
+        const std::string status = working               ? "Working..."
+                                   : actions.size() == 1 ? graph_.nodes().at(actions[0])->status()
+                                                         : "";
+        return view(in, out,
+                    !error.empty()                   ? error
+                    : off                            ? "Inactive branch"
+                    : working                        ? status
+                    : waiting > 0 && status.empty()  ? "Waiting for input"
+                                                     : status,
                     !error.empty(), off);
     }
     const std::string message = !node.error().empty() ? node.error()
@@ -424,7 +452,10 @@ void Editor::disconnectSelected()
 void Editor::runAction(NodeId id)
 {
     evaluate(graph_);  // input vừa sửa phải có hiệu lực trước khi chạy
-    graph_.find(id)->runAction();
+    if (graph_.find(id)->groupRole() == GroupRole::Shell)
+        queue_ = inFlowOrder(graph_, actionsIn(graph_, placed_, id));
+    else
+        graph_.find(id)->runAction();
 }
 
 std::vector<ProjectNode> Editor::projectNodes() const
@@ -467,6 +498,7 @@ void Editor::redo()
 
 void Editor::restorePlaced(const std::vector<ProjectNode>& nodes)
 {
+    queue_.clear();  // các node vừa đổi, đừng chạy tiếp việc của trạng thái cũ
     placed_.clear();
     for (const ProjectNode& node : nodes)
         placed_.push_back({node.id, node.type, ImVec2(node.x, node.y), node.group});

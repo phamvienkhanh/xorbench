@@ -1,6 +1,9 @@
 #include "project/group.h"
 
+#include <functional>
 #include <tuple>
+
+#include "core/evaluator.h"
 
 namespace {
 
@@ -278,4 +281,43 @@ std::set<NodeId> copyNodes(const Graph& source, std::vector<ProjectNode> from, c
     for (const NodeId id : top)
         made.insert(copies.at(id));
     return made;
+}
+
+std::vector<NodeId> inFlowOrder(const Graph& graph, const std::vector<NodeId>& ids)
+{
+    std::vector<NodeId> ordered;
+    std::set<NodeId> visited;
+    const std::function<void(NodeId)> visit = [&](NodeId id) {
+        if (!visited.insert(id).second)
+            return;
+        for (const Link& link : graph.links())
+            if (link.to == id)
+                visit(link.from);
+        if (std::find(ids.begin(), ids.end(), id) != ids.end())
+            ordered.push_back(id);
+    };
+    for (const NodeId id : ids)
+        visit(id);
+    return ordered;
+}
+
+void runQueued(Graph& graph, std::vector<NodeId>& queue)
+{
+    while (!queue.empty()) {
+        const NodeId id = queue.front();
+        if (Node* node = graph.find(id)) {
+            std::set<NodeId> before{id};
+            for (bool grown = true; grown;) {
+                grown = false;
+                for (const Link& link : graph.links())
+                    grown = (before.contains(link.to) && before.insert(link.from).second) || grown;
+            }
+            before.erase(id);
+            if (std::any_of(before.begin(), before.end(), [&](NodeId b) { return graph.find(b)->busy(); }))
+                return;
+            node->runAction();
+            evaluate(graph);
+        }
+        queue.erase(queue.begin());
+    }
 }

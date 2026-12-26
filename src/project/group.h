@@ -46,6 +46,24 @@ std::set<NodeId> withContents(const Items& placed, std::set<NodeId> ids)
     return ids;
 }
 
+// Những node có nút hành động (Generate, Write...) bên trong một nhóm, kể cả nhóm lồng nhau.
+template <class Items>
+std::vector<NodeId> actionsIn(const Graph& graph, const Items& placed, NodeId group)
+{
+    std::vector<NodeId> found;
+    for (const NodeId id : withContents(placed, {group}))
+        if (graph.nodes().at(id)->actionLabel() != nullptr)
+            found.push_back(id);
+    return found;
+}
+
+// Xếp lại để node phía trước đứng trước, ví dụ tạo khóa rồi mới ghi khóa ra file.
+std::vector<NodeId> inFlowOrder(const Graph& graph, const std::vector<NodeId>& ids);
+
+// Chạy hành động của các node trong hàng đợi, lần lượt từ đầu. Dừng ở node còn phải chờ một việc chạy nền
+// phía trước nó, gọi lại sau để chạy tiếp. Node không chạy được (đang chờ input, ở nhánh tắt) thì bỏ qua.
+void runQueued(Graph& graph, std::vector<NodeId>& queue);
+
 struct GroupResult {
     NodeId id = 0;      // khung của nhóm mới
     std::string error;  // rỗng = thành công

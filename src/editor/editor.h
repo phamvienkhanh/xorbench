@@ -38,6 +38,8 @@ struct NodeView {
     std::string message;
     bool failed;
     bool inactive;
+    std::string action{};  // chữ trên nút hành động, rỗng = không có nút
+    bool canAct = false;
 };
 
 // Toàn bộ giao diện: panel thư viện (trái), canvas (giữa), panel thuộc tính (phải), footbar (dưới).
@@ -128,6 +130,8 @@ private:
     void drawLibraryCard(int type);
     void drawSavedGroups();
     void drawNodeFooter(NodeId id, Node& node);
+    void drawGroupActions(NodeId group);
+    std::string actionTarget(NodeId id) const;
     void drawGroupPorts(NodeId id, Node& end);
     void drawHexGrid(NodeId id, int input, const Bytes& data, bool editable, float height);
     void drawCanvas();
@@ -222,6 +226,7 @@ private:
 
     Graph graph_;
     std::vector<Placed> placed_;
+    std::vector<NodeId> queue_;  // node trong nhóm chờ chạy hành động, xem runQueued()
     std::set<NodeId> selection_;
     Project clipboard_;  // các node đã chép, dán được cả sau khi mở project khác
     std::set<NodeId> clipboardIds_;  // những node nằm ngoài cùng trong clipboard_

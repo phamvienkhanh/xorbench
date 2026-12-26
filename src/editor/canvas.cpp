@@ -208,7 +208,7 @@ NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, floa
         y += pad;
         break;
     }
-    if (node.actionLabel() != nullptr)
+    if (!view.action.empty())
         layout.action = box(theme.buttonHeight * scale);
 
     if (!view.message.empty()) {
@@ -507,8 +507,8 @@ void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
         break;
     }
 
-    if (node.actionLabel() != nullptr)
-        drawButton(draw, theme, layout.action, node.actionLabel(), node.canAct(), scale);
+    if (!view.action.empty())
+        drawButton(draw, theme, layout.action, view.action, view.canAct, scale);
 
     if (!view.message.empty()) {
         if (view.failed)
@@ -1191,14 +1191,15 @@ void Editor::handleCanvasClick(ImVec2 origin)
             }
         } else if (output >= 0) {
             wireDrag_ = WireDrag{view.outputId, output, false};
+        } else if (!view.action.empty() && layout.action.contains(mouse)) {
+            if (view.canAct)
+                runAction(id);
         } else if (node.body() == BodyKind::Group
                    && (layout.body.contains(mouse) || ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))) {
             openGroup_ = id;
         } else if (node.body() == BodyKind::Note && layout.action.contains(mouse)) {
             resizeNote_ = id;
             grab_ = ImVec2((layout.frame.max.x - mouse.x) / worldScale(), (layout.frame.max.y - mouse.y) / worldScale());
-        } else if (node.actionLabel() != nullptr && layout.action.contains(mouse)) {
-            runAction(id);
         } else if (node.body() == BodyKind::Path && layout.body.contains(mouse)
                    && graph_.linkTo(id, pathInput(node)) == nullptr) {
             openDialog(id, pathInput(node));

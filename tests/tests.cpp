@@ -2405,6 +2405,51 @@ void testFlipBits()
     }
 }
 
+// Chạy các node cần bấm nút từ khung nhóm, theo đúng thứ tự và chờ việc chạy nền.
+void testGroupActions()
+{
+    Bench bench;
+    Graph& graph = bench.graph;
+    const std::filesystem::path file = tempDir() / "group-key.pem";
+    // Thêm Write File trước để id không tình cờ trùng với thứ tự cần chạy.
+    const NodeId write = bench.add("Write File");
+    const NodeId keygen = bench.add("RSA Keygen");
+    const NodeId random = bench.add("Random");
+    const NodeId hash = bench.add("Hash");
+    const NodeId alone = bench.add("Random");
+    graph.find(write)->setLocal(1, toBytes(file.string()));
+    CHECK(graph.connect(keygen, 0, write, 0) && graph.connect(random, 0, hash, 0));
+    const NodeId inner = makeGroup(graph, bench.placed, {keygen, write}, builtinNodes()).id;
+    const NodeId outer = makeGroup(graph, bench.placed, {inner, random, hash}, builtinNodes()).id;
+    CHECK(inner != 0 && outer != 0 && actionsIn(graph, bench.placed, inner).size() == 2);
+    std::vector<NodeId> queue = inFlowOrder(graph, actionsIn(graph, bench.placed, outer));
+    CHECK(queue.size() == 3 && std::find(queue.begin(), queue.end(), alone) == queue.end());
+    CHECK(std::find(queue.begin(), queue.end(), keygen) < std::find(queue.begin(), queue.end(), write));
+
+    evaluate(graph);
+    for (int i = 0; i < 20000 && !queue.empty(); ++i) {
+        evaluate(graph);
+        runQueued(graph, queue);
+        if (!queue.empty()) {
+            CHECK(queue.front() == write);
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    }
+    CHECK(queue.empty() && !graph.find(keygen)->stored().empty() && graph.find(random)->stored().size() == 16);
+    CHECK(graph.find(hash)->error().empty() && graph.find(alone)->stored().empty());
+    CHECK(graph.find(write)->status().starts_with("Written"));
+    std::ifstream in(file, std::ios::binary);
+    const std::string written((std::istreambuf_iterator<char>(in)), {});
+    CHECK(!written.empty() && toBytes(written) == graph.find(keygen)->outputValue(0));
+
+    // Node không chạy được thì bỏ qua, node đã xóa cũng vậy.
+    graph.remove(random);
+    queue = {random, write};
+    graph.find(write)->setLocal(1, {});
+    runQueued(graph, queue);
+    CHECK(queue.empty());
+}
+
 void testDrafts()
 {
     const fs::path folder = tempDir() / "drafts";
@@ -3107,6 +3152,7 @@ int main()
     testAnalyze();
     testXorCrack();
     testFlipBits();
+    testGroupActions();
     testNodeGroups();
     testNote();
     testPackAes();

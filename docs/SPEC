@@ -558,3 +558,12 @@ Chi tiết đã chốt:
 - `byte` là vị trí tính từ 0, số âm đếm từ cuối. `bit` từ 0 (thấp nhất) tới 7. Cả hai là number, nhận được dây.
 - node ghi byte trước và sau khi đảo. Vị trí ngoài dữ liệu thì báo lỗi.
 - Compare: khi so Bytes và hai bên dài bằng nhau thì ghi thêm số bit khác nhau, ví dụ `131 of 256 bits differ (51.2%)`.
+
+## Bước 35: kích hoạt node bên trong nhóm
+- nhóm có node cần kích hoạt như Random hay Write File thì phải kích hoạt được từ bên ngoài, kể cả khi có nhiều node như vậy.
+
+Chi tiết đã chốt:
+- khung nhóm có một nút chạy các node bên trong, tính cả nhóm lồng nhau. Có một node thì nút giống nút của node đó (`Generate`, `Write`); có nhiều thì là `Generate all (2)`, `Write all (2)` hoặc `Run all (3)`.
+- chạy tất cả theo thứ tự dữ liệu đi: tạo khóa xong, kể cả khi tạo ở nền, rồi mới ghi khóa ra file. Node đang chờ input hoặc ở nhánh tắt thì bỏ qua.
+- panel của nhóm có nhiều node thì có mục ACTIONS: mỗi node một hàng, có nút riêng, ghi nó nối tới đâu hoặc ghi vào file nào, và trạng thái hay lỗi của nó.
+- undo, redo hoặc mở project khác khi đang chạy dở thì các node còn lại không chạy nữa.
