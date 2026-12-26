@@ -58,6 +58,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/group.cpp
     src/nodes/hash.cpp
     src/nodes/aes.cpp
+    src/nodes/chacha.cpp
     src/nodes/pkey.cpp
     src/nodes/rsa.cpp
     src/nodes/ec.cpp

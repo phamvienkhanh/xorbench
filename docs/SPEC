@@ -435,3 +435,12 @@ Chi tiết đã chốt:
 - giới hạn mức nặng nhất: 1 GiB RAM và khoảng vài giây. Vượt quá thì báo lỗi.
 - undo khôi phục Write File đang bật Auto write trong lúc KDF chưa tính xong: kết quả tới sau không tự ghi file, node nhắc bấm Write.
 - unit test theo RFC 5869, RFC 6070, RFC 7914 và vector của Argon2; so thêm với thư viện Python bằng tham số ngẫu nhiên.
+
+## Bước 23: node ChaCha20 Encrypt và ChaCha20 Decrypt
+- mã hóa và giải mã ChaCha20-Poly1305 theo RFC 8439, có `aad` và `tag` như AES-GCM.
+
+Chi tiết đã chốt:
+- hai node nằm ở nhóm riêng ChaCha20 trong thư viện.
+- key 32 byte, nonce 12 byte, tag 16 byte; sai độ dài thì báo cần bao nhiêu và đang có bao nhiêu.
+- sai key, nonce, aad, tag hoặc dữ liệu bị sửa thì báo lỗi và không đưa ra dữ liệu.
+- unit test theo vector của RFC 8439, so thêm với thư viện Python.

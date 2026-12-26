@@ -1545,6 +1545,45 @@ void testKdfAutoWrite()
     CHECK(readFile(out).size() == 32);
 }
 
+void testChaCha()
+{
+    // RFC 8439, mục 2.8.2.
+    const Bytes plain = toBytes("Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the "
+                                "future, sunscreen would be it.");
+    const Bytes key = unhex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
+    const Bytes nonce = unhex("070000004041424344454647");
+    const Bytes aad = unhex("50515253c0c1c2c3c4c5c6c7");
+    const auto encrypt = [](const std::vector<Bytes>& in) { return run(std::make_unique<ChaChaEncryptNode>(), in); };
+    const auto decrypt = [](const std::vector<Bytes>& in) { return run(std::make_unique<ChaChaDecryptNode>(), in); };
+    const Run sealed = encrypt({plain, key, nonce, aad});
+    CHECK(hex(sealed.out[0])
+          == "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a"
+             "9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9d"
+             "e576d26586cec64b6116");
+    CHECK(hex(sealed.out[1]) == "1ae10b594f09e26a7e902ecbd0600691");
+
+    for (const Bytes& data : {Bytes{}, Bytes{7}, Bytes(1000, 0x5a)}) {
+        for (const Bytes& extra : {Bytes{}, aad}) {
+            const Run e = encrypt({data, key, nonce, extra});
+            CHECK(e.error.empty() && e.out[0].size() == data.size() && e.out[1].size() == 16);
+            const Run d = decrypt({e.out[0], key, nonce, extra, e.out[1]});
+            CHECK(d.error.empty() && d.out[0] == data);
+        }
+    }
+    // Sai bất kỳ input nào cũng phải báo lỗi và không lộ dữ liệu.
+    const std::vector<Bytes> good = {sealed.out[0], key, nonce, aad, sealed.out[1]};
+    CHECK(decrypt(good).out[0] == plain);
+    for (std::size_t i = 0; i < good.size(); ++i) {
+        std::vector<Bytes> bad = good;
+        bad[i][0] ^= 1;
+        CHECK(decrypt(bad).error.starts_with("Authentication failed") && decrypt(bad).out[0].empty());
+    }
+    CHECK(encrypt({plain, Bytes(16), nonce}).error == "Key must be 32 bytes, got 16");
+    CHECK(encrypt({plain, key, Bytes(8)}).error == "Nonce must be 12 bytes, got 8");
+    CHECK(decrypt({plain, key, nonce, {}, Bytes(4)}).error == "Tag must be 16 bytes, got 4");
+    CHECK(encrypt({}).error.empty());  // node vừa thêm thì chưa báo lỗi
+}
+
 void testUnpack()
 {
     Graph graph;
@@ -2468,6 +2507,7 @@ int main()
     testNumbersKept();
     testInputLabels();
     testNumberBytes();
+    testChaCha();
     testEncode();
     testKdf();
     testKdfChanges();

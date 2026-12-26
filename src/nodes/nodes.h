@@ -107,6 +107,23 @@ private:
     void choiceChanged() override;
 };
 
+// ChaCha20-Poly1305 theo RFC 8439.
+class ChaChaEncryptNode : public Node {
+public:
+    ChaChaEncryptNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class ChaChaDecryptNode : public Node {
+public:
+    ChaChaDecryptNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
 class RsaKeygenNode : public Node {
 public:
     RsaKeygenNode();
