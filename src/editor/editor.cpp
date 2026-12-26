@@ -54,6 +54,18 @@ void Editor::applyTheme()
     applyColors(theme_);
 }
 
+double Editor::waitTime() const
+{
+    if (animating_ || !queue_.empty() || command_ || openGroup_ || ImGui::IsAnyMouseDown())
+        return 0;
+    const bool busy = std::any_of(graph_.nodes().begin(), graph_.nodes().end(), [](const auto& n) { return n.second->busy(); });
+    if (busy || openFile_ || saveFile_)
+        return 0.03;
+    if (ImGui::GetIO().WantTextInput || ImGui::GetTime() < noticeUntil_)  // con trỏ nhấp nháy, thông báo tự tắt
+        return 0.1;
+    return 1;  // tự lưu bản nháp
+}
+
 void Editor::frame(float scale)
 {
     scale_ = scale;
@@ -263,11 +275,6 @@ std::vector<NodeId> Editor::groupPath() const
 }
 
 // Dây có hiện ở nhóm đang mở không.
-bool Editor::linkShown(const Link& link) const
-{
-    return shown(placedOf(boxOf(graph_, placed_, link.from, false)));
-}
-
 bool Editor::touches(const Link& link, const std::set<NodeId>& boxes) const
 {
     return boxes.contains(boxOf(graph_, placed_, link.from, false)) || boxes.contains(boxOf(graph_, placed_, link.to, true));

@@ -55,6 +55,8 @@ public:
     // Người dùng muốn đóng cửa sổ. closed() thành true khi không còn gì để hỏi.
     void requestClose() { command_ = ProjectCommand::Quit; }
     bool closed() const { return closed_; }
+    // Sau frame này, nếu không có phím hay chuột thì bao nhiêu giây nữa mới cần vẽ lại. 0 = vẽ tiếp ngay.
+    double waitTime() const;
     std::string windowTitle() const;
 
 private:
@@ -154,7 +156,7 @@ private:
     void toggleLibrary();
     void setZoom(float zoom, ImVec2 anchor);
     float worldScale() const { return scale_ * zoom_; }  // số pixel trên một đơn vị world
-    void drawMinimap(ImVec2 canvasMin, ImVec2 size);
+    void drawMinimap(ImVec2 canvasMin, ImVec2 size, const std::map<NodeId, ImVec2>& sizes);
     std::optional<PortRef> wireTarget(ImVec2 origin) const;
     bool acceptsWire(NodeId node, int port) const;
     void finishWireDrag(ImVec2 origin);
@@ -164,7 +166,6 @@ private:
     const Placed& placedOf(NodeId id) const;
     NodeView viewOf(const Placed& p) const;
     std::string groupError(NodeId group) const;
-    bool linkShown(const Link& link) const;
     bool touches(const Link& link, const std::set<NodeId>& boxes) const;
     void showGroup(NodeId group);
     void fitView();
@@ -283,6 +284,8 @@ private:
     std::filesystem::path recentPath_;               // cho ProjectCommand::OpenRecent
     Settings settings_;
     std::map<std::pair<NodeId, int>, Flow> flows_;  // theo node và port nhận
+    bool animating_ = false;  // frame vừa rồi có chấm sáng chạy trên dây
+    float frameTime_ = 0;     // thời gian mỗi frame, lấy trung bình và bỏ qua những lúc app nghỉ
 
     std::filesystem::path projectFile_;  // rỗng = chưa lưu lần nào
     bool modified_ = false;              // tính một lần mỗi frame, để hiển thị

@@ -172,8 +172,11 @@ void Editor::drawFooter()
     const auto count = static_cast<std::size_t>(
         std::count_if(placed_.begin(), placed_.end(), [this](const Placed& p) { return shown(p); }));
     if (settings_.showFps) {
-        const float fps = ImGui::GetIO().Framerate;
-        std::snprintf(text, sizeof text, "%.0f FPS  %.1f ms", fps, fps > 0 ? 1000.0f / fps : 0.0f);
+        const float last = ImGui::GetIO().DeltaTime;
+        if (last < 0.1f)  // lâu hơn là lúc app nghỉ vì không có gì để vẽ lại, xem waitTime()
+            frameTime_ = frameTime_ == 0 ? last : frameTime_ * 0.95f + last * 0.05f;
+        const float fps = frameTime_ > 0 ? 1.0f / frameTime_ : 0.0f;
+        std::snprintf(text, sizeof text, "%.0f FPS  %.1f ms", fps, frameTime_ * 1000.0f);
         label(text);
     }
     if (selection_.empty())

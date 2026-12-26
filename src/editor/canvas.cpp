@@ -21,6 +21,10 @@ struct Box {
     ImVec2 max;
 
     bool contains(ImVec2 p) const { return p.x >= min.x && p.x < max.x && p.y >= min.y && p.y < max.y; }
+    bool touches(const Box& b, float margin) const
+    {
+        return b.min.x < max.x + margin && b.max.x > min.x - margin && b.min.y < max.y + margin && b.max.y > min.y - margin;
+    }
 };
 
 // Vị trí các phần của một node trên màn hình. Box rỗng = không có phần đó.
@@ -743,9 +747,10 @@ void Editor::drawCanvas()
 
     std::map<std::pair<NodeId, int>, WireEnds> ends;
     for (const Link& link : graph_.links()) {
-        if (!linkShown(link))
+        const auto box = layouts.find(boxOf(graph_, placed_, link.from, false));
+        if (box == layouts.end())  // ở nhóm khác
             continue;
-        const NodeLayout& source = layouts.at(boxOf(graph_, placed_, link.from, false));
+        const NodeLayout& source = box->second;
         const NodeLayout& dest = layouts.at(boxOf(graph_, placed_, link.to, true));
         const ImVec2 from = portPos(source, false, link.fromPort);
         const ImVec2 to = portPos(dest, true, link.toPort);
@@ -764,6 +769,8 @@ void Editor::drawCanvas()
     }
     drawLinks(ends);
 
+    // Phần ngoài màn hình không cần vẽ; lề chừa cho bóng và port.
+    const Box screen{canvasMin, offset(canvasMin, size.x, size.y)};
     const std::optional<PortRef> target = wireDrag_ ? wireTarget(origin) : std::nullopt;
     for (const Placed& p : placed_) {
         if (!shown(p) || isNote(p.id))
@@ -771,6 +778,8 @@ void Editor::drawCanvas()
         const NodeView& view = views.at(p.id);
         const Node& node = view.node;
         const NodeLayout& layout = layouts.at(p.id);
+        if (!screen.touches(layout.frame, 16.0f * worldScale()) && textEdit_ != p.id)
+            continue;
         const NodeState state{
             theme_.accent(p.type),
             types_[p.type].icon,
@@ -849,7 +858,13 @@ void Editor::drawCanvas()
     }
 
     if (!empty)
-        drawMinimap(canvasMin, size);
+    {
+        std::map<NodeId, ImVec2> sizes;
+        for (const auto& [id, layout] : layouts)
+            sizes[id] = ImVec2((layout.frame.max.x - layout.frame.min.x) / worldScale(),
+                               (layout.frame.max.y - layout.frame.min.y) / worldScale());
+        drawMinimap(canvasMin, size, sizes);
+    }
     if (!selection_.empty())
         drawPanelButton(draw, theme_, panelButton, false, !propertiesCollapsed_, scale_);
     drawPanelButton(draw, theme_, libraryButton, true, !libraryCollapsed_, scale_);
@@ -870,11 +885,13 @@ void Editor::drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends)
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const double now = ImGui::GetTime();
     std::map<std::pair<NodeId, int>, Flow> flows;
+    const Box screen{ImGui::GetWindowPos(), offset(ImGui::GetWindowPos(), canvasSize_.x, canvasSize_.y)};
+    animating_ = false;
 
     // Đang chọn node thì dây của node sáng lên và nằm trên, các dây khác mờ đi.
-    const auto focused = [this](const Link& l) { return touches(l, selection_); };
+    const auto focused = [this](const Link& l) { return !selection_.empty() && touches(l, selection_); };
     std::vector<Link> links = graph_.links();
-    std::erase_if(links, [this](const Link& l) { return !linkShown(l); });
+    std::erase_if(links, [&](const Link& l) { return !ends.contains({l.to, l.toPort}); });
     std::stable_partition(links.begin(), links.end(), [&](const Link& l) { return !focused(l); });
 
     // Chỉ chọn ghi chú thì không làm mờ dây.
@@ -884,13 +901,10 @@ void Editor::drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends)
         const bool glow = focused(link);
         const bool faded = focusing && !glow;
         const std::pair key(link.to, link.toPort);
-        const std::vector<WirePoint> path = wirePath(settings_.wire, ends.at(key), worldScale());
         const Node& source = *graph_.find(link.from);
         const ImU32 color = theme_.portColor(source.outputs()[link.fromPort].type);
         const bool blocked = source.outputState(link.fromPort) != OutputState::Ready;
         const int alpha = blocked ? (glow ? 130 : faded ? 30 : 70) : faded ? 60 : 255;
-        drawWire(draw, theme_, path, withAlpha(color, alpha), worldScale(), glow && !blocked);
-
         Flow flow{link.from, link.fromPort, source.revision(), now};
         const auto old = flows_.find(key);
         if (old != flows_.end() && old->second.from == flow.from && old->second.fromPort == flow.fromPort
@@ -898,8 +912,19 @@ void Editor::drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends)
             flow.start = old->second.start;
         flows.emplace(key, flow);
 
+        const std::vector<WirePoint> path = wirePath(settings_.wire, ends.at(key), worldScale());
+        Box around{ImVec2(path[0].x, path[0].y), ImVec2(path[0].x, path[0].y)};
+        for (const WirePoint point : path)
+            around = {ImVec2(std::min(around.min.x, point.x), std::min(around.min.y, point.y)),
+                      ImVec2(std::max(around.max.x, point.x), std::max(around.max.y, point.y))};
+        if (!screen.touches(around, 10.0f * worldScale()))
+            continue;
+        drawWire(draw, theme_, path, withAlpha(color, alpha), worldScale(), glow && !blocked);
+
         if (blocked || source.outputValue(link.fromPort).empty())
             continue;
+        animating_ = animating_ || settings_.flow == FlowMode::Always
+                     || (settings_.flow == FlowMode::OnChange && now - flow.start < pulseTime * 1.3);
         if (settings_.flow == FlowMode::OnChange) {
             for (int i = 0; i < 3; ++i) {
                 const auto t = static_cast<float>((now - flow.start) / pulseTime - i * 0.12);
@@ -933,20 +958,18 @@ void Editor::drawNotice(ImVec2 canvasMin, ImVec2 size)
                   noticeFailed_ ? theme_.errorText : theme_.titleText, notice_.c_str(), nullptr, wrap);
 }
 
-void Editor::drawMinimap(ImVec2 canvasMin, ImVec2 size)
+// sizes: kích thước world của các node đang hiện.
+void Editor::drawMinimap(ImVec2 canvasMin, ImVec2 size, const std::map<NodeId, ImVec2>& sizes)
 {
     const Box box = minimapBox(theme_, canvasMin, size, scale_);
     const ImVec2 view(size.x / worldScale(), size.y / worldScale());
 
     // Vùng world cần thể hiện: mọi node và phần canvas đang nhìn thấy.
-    std::map<NodeId, ImVec2> sizes;
     ImVec4 world(-pan_.x, -pan_.y, view.x - pan_.x, view.y - pan_.y);
     for (const Placed& p : placed_) {
         if (!shown(p))
             continue;
-        const NodeLayout layout = layoutNode(viewOf(p), theme_, ImVec2(0, 0), worldScale());
-        const ImVec2 extent(layout.frame.max.x / worldScale(), layout.frame.max.y / worldScale());
-        sizes[p.id] = extent;
+        const ImVec2 extent = sizes.at(p.id);
         world = ImVec4(std::min(world.x, p.pos.x), std::min(world.y, p.pos.y),
                        std::max(world.z, p.pos.x + extent.x), std::max(world.w, p.pos.y + extent.y));
     }

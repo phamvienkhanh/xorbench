@@ -8,6 +8,7 @@
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
 #include "imgui_impl_opengl3.h"
+#include "imgui_internal.h"
 #include "nodes/nodes.h"
 
 namespace {
@@ -68,8 +69,18 @@ int main()
         Editor editor(builtinNodes(), settingsPath());
 
         std::string title;
+        double lastEvent = 0;
         while (!editor.closed()) {
-            glfwPollEvents();
+            // Không có gì thay đổi thì ngủ tới khi có phím, chuột hoặc tới lúc Editor cần. Sau mỗi lần như vậy
+            // vẽ liên tục thêm một lúc, vì ImGui cần vài frame và chú thích hiện trễ.
+            const double now = glfwGetTime();
+            const double wait = now - lastEvent < 0.5 ? 0 : editor.waitTime();
+            if (wait > 0)
+                glfwWaitEventsTimeout(wait);
+            else
+                glfwPollEvents();
+            if (!ImGui::GetCurrentContext()->InputEventsQueue.empty())
+                lastEvent = glfwGetTime();
             if (glfwWindowShouldClose(window)) {
                 // Editor hỏi về thay đổi chưa lưu trước khi đóng thật.
                 glfwSetWindowShouldClose(window, GLFW_FALSE);

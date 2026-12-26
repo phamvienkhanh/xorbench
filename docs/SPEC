@@ -656,3 +656,10 @@ Chi tiết đã chốt:
 - áp dụng cho Read File, Text, hash, HMAC, AES, ChaCha20, ký và xác minh, các cổng logic, Compare, Check, Length, Concat, Encode, Decode, Pad, Unpad, Analyze, Flip Bits. Write File vẫn ghi trực tiếp.
 - đổi dữ liệu khi đang tính dở thì kết quả cũ bị bỏ và node tính lại.
 - đo lại với 100 MB: khung hình dài nhất còn khoảng 7 ms, riêng Analyze 17 ms.
+
+## Bước 46: Chỉ vẽ khi cần
+Chi tiết đã chốt:
+- không có gì thay đổi thì app ngủ, chờ phím hoặc chuột. Có chấm sáng chạy trên dây thì vẽ liên tục; đang tính ở nền hoặc đang gõ chữ thì vẽ thưa hơn. Hiệu ứng dây `Always` làm app luôn phải vẽ.
+- node, dây và chấm sáng ở ngoài màn hình thì không vẽ.
+- FPS chỉ tính trong lúc app đang vẽ liên tục.
+- đo lại: 500 node còn 1,3 đến 2,9 ms mỗi khung hình, 2000 node còn 6 đến 9 ms.
