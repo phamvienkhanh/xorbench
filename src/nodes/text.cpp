@@ -5,10 +5,10 @@ TextNode::TextNode()
 {
 }
 
-std::string TextNode::compute(const std::vector<bool>&, std::vector<Bytes>& out)
+std::string TextNode::compute(const std::vector<bool>&, std::vector<Bytes>&)
 {
-    out[0] = inputValue(0);  // giữ nguyên byte, kể cả khi không phải UTF-8
-    if (toUtf8(out[0]) != toString(out[0]))
+    passInput(0, 0);  // giữ nguyên byte, kể cả khi không phải UTF-8
+    if (!isUtf8(inputValue(0)))
         setStatus("Some bytes are not UTF-8 text");
     return {};
 }

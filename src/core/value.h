@@ -1,8 +1,10 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 // Mọi giá trị đi qua dây đều là một dãy byte; kiểu của port cho biết cách hiểu nó.
@@ -10,6 +12,14 @@
 // Bool nối vào Bytes hoặc Text thì thành chữ "true"/"false"; Number thì thành chữ số thập phân.
 // Port Bool chỉ nhận Bool, port Number chỉ nhận Number.
 using Bytes = std::vector<std::uint8_t>;
+// Giá trị trên dây không đổi sau khi tạo ra, nên các node và các luồng dùng chung một bản thay vì chép.
+using SharedBytes = std::shared_ptr<const Bytes>;
+
+inline SharedBytes share(Bytes value)
+{
+    static const SharedBytes empty = std::make_shared<const Bytes>();
+    return value.empty() ? empty : std::make_shared<const Bytes>(std::move(value));
+}
 
 enum class ValueType {
     Bytes,
@@ -60,10 +70,13 @@ inline bool canConvert(ValueType from, ValueType to)
     return from == to || from == ValueType::None || (to != ValueType::Bool && to != ValueType::Number);
 }
 
-inline Bytes convert(const Bytes& value, ValueType from, ValueType to)
+inline SharedBytes convert(const SharedBytes& value, ValueType from, ValueType to)
 {
-    return from == ValueType::Bool && to != ValueType::Bool ? toBytes(boolText(value)) : value;
+    return from == ValueType::Bool && to != ValueType::Bool ? share(toBytes(boolText(*value))) : value;
 }
+
+// Không có byte nào toUtf8() phải thay.
+bool isUtf8(const Bytes& bytes);
 
 // Text để hiển thị: byte không phải UTF-8 hợp lệ và byte 0 được thay bằng U+FFFD.
 std::string toUtf8(const Bytes& bytes);

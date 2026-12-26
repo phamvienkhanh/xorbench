@@ -5,8 +5,8 @@ HexNode::HexNode()
 {
 }
 
-std::string HexNode::compute(const std::vector<bool>&, std::vector<Bytes>& out)
+std::string HexNode::compute(const std::vector<bool>&, std::vector<Bytes>&)
 {
-    out[0] = inputValue(0);
+    passInput(0, 0);
     return {};
 }

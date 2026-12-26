@@ -2167,6 +2167,38 @@ void testGroupTypes()
 }
 
 // Cổng nối với cổng, với node cần đúng một kiểu, và tự chọn kiểu khi chưa nối.
+void testSharedValues()
+{
+    Graph graph;
+    const NodeId hex = add<HexNode>(graph), text = add<TextNode>(graph), check = add<CheckNode>(graph);
+    const NodeId branch = add<BranchNode>(graph), last = add<HexNode>(graph), length = add<LengthNode>(graph);
+    CHECK(graph.connect(hex, 0, text, 0) && graph.connect(text, 0, check, 0) && graph.connect(check, 0, branch, 0));
+    CHECK(graph.connect(text, 0, branch, 1) && graph.connect(branch, 0, last, 0) && graph.connect(last, 0, length, 0));
+    graph.find(hex)->setLocal(0, toBytes("data"));
+    graph.find(check)->setChoice(0, 1);
+    graph.find(check)->setLocal(1, toBytes("at"));
+    evaluate(graph);
+    // Mọi node trên đường đi giữ cùng một bản dữ liệu.
+    const SharedBytes first = graph.find(hex)->sharedOutput(0);
+    CHECK(toString(*first) == "data" && graph.find(text)->sharedOutput(0) == first && graph.find(branch)->sharedOutput(0) == first);
+    CHECK(graph.find(last)->sharedInput(0) == first && graph.find(branch)->outputValue(1).empty());
+
+    // Bản cũ không đổi khi nguồn đổi, và không ai nhận lại dữ liệu của nhánh vừa tắt.
+    graph.find(hex)->setLocal(0, toBytes("other"));
+    evaluate(graph);
+    CHECK(toString(*first) == "data" && toString(graph.find(text)->outputValue(0)) == "other");
+    CHECK(graph.find(branch)->outputValue(0).empty() && toString(graph.find(branch)->outputValue(1)) == "other");
+    CHECK(graph.find(last)->inactive() && graph.find(last)->outputValue(0).empty());
+
+    // Tính lại mà ra đúng dữ liệu cũ thì revision không tăng.
+    const unsigned revision = graph.find(text)->revision();
+    graph.find(hex)->setLocal(0, toBytes("other"));
+    evaluate(graph);
+    CHECK(graph.find(text)->revision() == revision);
+
+    CHECK(isUtf8(toBytes("ti\u1EBFng Vi\u1EC7t")) && isUtf8({}) && !isUtf8({0xC3}) && !isUtf8({'a', 0, 'b'}) && !isUtf8({0xED, 0xA0, 0x80}));
+}
+
 void testGateTypes()
 {
     Graph graph;
@@ -4100,6 +4132,7 @@ int main()
     testBranchWriteFile();
     testCheck();
     testGates();
+    testSharedValues();
     testGateTypes();
     testProjectBranch();
     testConcat();

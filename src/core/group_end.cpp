@@ -112,7 +112,8 @@ std::string GroupEndNode::compute(const std::vector<bool>& connected, std::vecto
     const bool delivered = std::exchange(delivered_, false);
     for (int i = 0; i < maxGroupPorts; ++i) {
         const auto slot = static_cast<std::size_t>(i);
-        out[slot] = inputValue(i);
+        if (!plan_.on || (role_ == GroupRole::Inputs && i != plan_.splitPort))
+            passInput(i, i);
         // Port chưa có dữ liệu thì node bên kia chờ, thay vì nhận dữ liệu rỗng như thể đã nối dây.
         const bool missing = !connected[slot] && inputValue(i).empty();
         setOutputState(i, given_[slot] ? *given_[slot] : missing ? OutputState::Waiting : inputState(i));
@@ -126,12 +127,13 @@ std::string GroupEndNode::compute(const std::vector<bool>& connected, std::vecto
     if (role_ == GroupRole::Outputs)
         return repeat(out, delivered);
     if (plan_.splitPort >= 0) {
-        Bytes& data = out[static_cast<std::size_t>(plan_.splitPort)];
+        const Bytes& data = inputValue(plan_.splitPort);
         Piece piece = pieceAt(data, plan_, 0);
         for (std::int64_t i = 0; i < piece_ && piece.next < data.size(); ++i)
             piece = pieceAt(data, plan_, piece.next);
-        data = Bytes(data.begin() + static_cast<std::ptrdiff_t>(piece.begin),
-                     data.begin() + static_cast<std::ptrdiff_t>(piece.end));
+        out[static_cast<std::size_t>(plan_.splitPort)] =
+            Bytes(data.begin() + static_cast<std::ptrdiff_t>(piece.begin),
+                  data.begin() + static_cast<std::ptrdiff_t>(piece.end));
     }
     return {};
 }
@@ -141,7 +143,6 @@ std::string GroupEndNode::repeat(std::vector<Bytes>& out, bool delivered)
     bool waiting = false;
     for (int i = 0; i < maxGroupPorts; ++i) {
         waiting = waiting || (outputs()[i].visible && outputState(i) == OutputState::Waiting);
-        out[static_cast<std::size_t>(i)].clear();
         setOutputState(i, OutputState::Waiting);
     }
     stopped_ = false;

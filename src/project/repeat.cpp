@@ -165,8 +165,8 @@ struct Copy {
                     return fail();
                 if (state != OutputState::Ready)  // ở nhánh tắt thì vòng sau dùng lại giá trị cũ
                     continue;
-                result.kept[k] = convert(source.outputValue(link->fromPort), source.outputs()[link->fromPort].type,
-                                         previous->inputs()[PreviousRoundNode::next].type);
+                result.kept[k] = *convert(source.sharedOutput(link->fromPort), source.outputs()[link->fromPort].type,
+                                          previous->inputs()[PreviousRoundNode::next].type);
                 previous->give(result.kept[k]);
             }
         }

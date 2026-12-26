@@ -557,12 +557,21 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
         break;
     case InputKind::Text: {
         // Chỉ đọc (không disable) khi đã nối, để vẫn cuộn được.
-        std::string text = toUtf8(linked ? node.inputValue(i) : input.local);
+        // Dữ liệu từ dây có thể rất dài, mà ô text phải xử lý lại toàn bộ ở mỗi frame.
+        constexpr std::size_t most = 64 * 1024;
+        const std::size_t size = node.inputValue(i).size();
+        const bool cut = linked && size > most;
+        std::string text = cut ? toUtf8(Bytes(node.inputValue(i).begin(), node.inputValue(i).begin() + most))
+                               : toUtf8(linked ? node.inputValue(i) : input.local);
+        if (cut) {
+            ImGui::TextDisabled("First 64 KB of %zu bytes", size);
+            height -= ImGui::GetTextLineHeightWithSpacing();
+        }
         if (linked)
             ImGui::PushStyleColor(ImGuiCol_Text, theme_.labelText);
         const ImGuiInputTextFlags flags = ImGuiInputTextFlags_WordWrap | (linked ? ImGuiInputTextFlags_ReadOnly : 0);
-        const ImVec2 size(-FLT_MIN, std::max(height - spacing, 80.0f * scale_));
-        if (ImGui::InputTextMultiline("##text", &text, size, flags) && !linked)
+        const ImVec2 box(-FLT_MIN, std::max(height - spacing, 80.0f * scale_));
+        if (ImGui::InputTextMultiline("##text", &text, box, flags) && !linked)
             node.setLocal(i, toBytes(text));
         if (linked)
             ImGui::PopStyleColor();

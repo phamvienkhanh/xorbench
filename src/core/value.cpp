@@ -24,6 +24,17 @@ std::size_t charSize(const Bytes& b, std::size_t i)
 
 }  // namespace
 
+bool isUtf8(const Bytes& bytes)
+{
+    for (std::size_t i = 0; i < bytes.size();) {
+        const std::size_t size = charSize(bytes, i);
+        if (size == 0)
+            return false;
+        i += size;
+    }
+    return true;
+}
+
 std::string toUtf8(const Bytes& bytes)
 {
     std::string text;

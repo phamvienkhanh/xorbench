@@ -140,8 +140,10 @@ public:
     const Bytes& stored() const { return stored_; }
 
     // Giá trị input đang có hiệu lực (từ dây hoặc local) và output của lần tính gần nhất.
-    const Bytes& inputValue(int i) const { return inputValues_[i]; }
-    const Bytes& outputValue(int i) const { return outputValues_[i]; }
+    const Bytes& inputValue(int i) const { return *inputValues_[i]; }
+    const Bytes& outputValue(int i) const { return *outputValues_[i]; }
+    const SharedBytes& sharedInput(int i) const { return inputValues_[i]; }  // giữ được sau khi node đổi hoặc bị xóa
+    const SharedBytes& sharedOutput(int i) const { return outputValues_[i]; }
     const std::string& error() const { return error_; }
     const std::string& status() const { return status_; }
     unsigned revision() const { return revision_; }  // tăng mỗi khi output đổi
@@ -226,7 +228,8 @@ protected:
     Node(std::string title, BodyKind body, std::vector<InputPort> inputs, std::vector<OutputPort> outputs,
          std::vector<Toggle> toggles = {}, std::vector<Choice> choices = {}, std::vector<Number> numbers = {})
         : title_(std::move(title)), body_(body), inputs_(std::move(inputs)), outputs_(std::move(outputs)),
-          toggles_(std::move(toggles)), choices_(std::move(choices)), numbers_(std::move(numbers)), inputValues_(inputs_.size()), outputValues_(outputs_.size()),
+          toggles_(std::move(toggles)), choices_(std::move(choices)), numbers_(std::move(numbers)), inputValues_(inputs_.size(), share({})), outputValues_(outputs_.size(), share({})),
+          passed_(outputs_.size()),
           inputStates_(inputs_.size()), outputStates_(outputs_.size())
     {
     }
@@ -254,6 +257,8 @@ protected:
     // Được gọi khi stored() đổi từ bên ngoài (nạp project, undo, nhân bản), trước khi nối dây.
     virtual void storedChanged() {}
     void keepStored(Bytes value) { stored_ = std::move(value); }  // gọi trong compute()
+    // Gọi trong compute() thay cho việc chép inputValue(input) vào out[output].
+    void passInput(int input, int output) { passed_[output] = inputValues_[input]; }
     // Gọi trong compute() khi output đổi chỗ: dây ở output i chuyển sang moves[i], -1 = ngắt.
     void moveOutputs(std::vector<int> moves) { outputMoves_ = std::move(moves); }
     // Như trên với input. Node được tính lại ngay với dây ở chỗ mới, kết quả của lần này bị bỏ.
@@ -327,8 +332,9 @@ private:
     std::vector<Number> numbers_;
     Bytes stored_;
 
-    std::vector<Bytes> inputValues_;
-    std::vector<Bytes> outputValues_;
+    std::vector<SharedBytes> inputValues_;
+    std::vector<SharedBytes> outputValues_;
+    std::vector<SharedBytes> passed_;  // xem passInput(), chỉ có giá trị trong lúc tính
     std::vector<OutputState> inputStates_;
     std::vector<OutputState> outputStates_;
     std::vector<int> outputMoves_;

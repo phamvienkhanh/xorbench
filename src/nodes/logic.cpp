@@ -27,7 +27,7 @@ BranchNode::BranchNode()
 {
 }
 
-std::string BranchNode::compute(const std::vector<bool>& connected, std::vector<Bytes>& out)
+std::string BranchNode::compute(const std::vector<bool>& connected, std::vector<Bytes>&)
 {
     if (inputValue(0).empty()) {
         // Chưa biết điều kiện thì không đi vào nhánh nào, kể cả nhánh false.
@@ -37,7 +37,7 @@ std::string BranchNode::compute(const std::vector<bool>& connected, std::vector<
         return {};
     }
     const int taken = isTrue(inputValue(0)) ? 0 : 1;
-    out[taken] = inputValue(1);
+    passInput(1, taken);
     setOutputState(1 - taken, OutputState::Inactive);
     setStatus("Data goes to \"" + outputs()[taken].name + "\"");
     return {};
@@ -57,7 +57,7 @@ bool SelectNode::needsInput(int i) const
     return i == 0 || (!inputValue(0).empty() && i == (isTrue(inputValue(0)) ? 1 : 2));
 }
 
-std::string SelectNode::compute(const std::vector<bool>& connected, std::vector<Bytes>& out)
+std::string SelectNode::compute(const std::vector<bool>& connected, std::vector<Bytes>&)
 {
     if (inputValue(0).empty()) {
         setOutputState(0, OutputState::Waiting);
@@ -65,7 +65,7 @@ std::string SelectNode::compute(const std::vector<bool>& connected, std::vector<
         return {};
     }
     const int chosen = isTrue(inputValue(0)) ? 1 : 2;
-    out[0] = inputValue(chosen);
+    passInput(chosen, 0);
     setStatus("Using " + inputs()[chosen].name);
     return {};
 }

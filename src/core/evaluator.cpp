@@ -34,13 +34,14 @@ void evaluate(Graph& graph)
         for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
             const Link* link = graph.linkTo(id, i);
             if (link == nullptr) {
-                node.inputValues_[i] = node.inputs()[i].local;
+                if (*node.inputValues_[i] != node.inputs()[i].local)
+                    node.inputValues_[i] = share(node.inputs()[i].local);
                 continue;
             }
             const Node& source = *graph.find(link->from);
             connected[i] = true;
             if (node.inputs()[i].nextRound) {
-                node.inputValues_[i].clear();
+                node.inputValues_[i] = share({});
                 continue;
             }
             node.inputValues_[i] =
@@ -76,6 +77,7 @@ void evaluate(Graph& graph)
             graph.moveInputs(id, node.inputMoves_);
             node.inputMoves_.clear();
             graph.dropHiddenLinks();
+            node.passed_.assign(node.passed_.size(), nullptr);
             visited.erase(id);
             self(self, id);
             return;
@@ -86,11 +88,17 @@ void evaluate(Graph& graph)
             graph.dropHiddenLinks();
             node.outputMoves_.clear();
         }
-        if (!node.error_.empty())
-            out.assign(out.size(), Bytes{});
-        if (out != node.outputValues_)
+        bool changed = false;
+        for (std::size_t i = 0; i < out.size(); ++i) {
+            const SharedBytes passed = std::exchange(node.passed_[i], nullptr);
+            SharedBytes value = !node.error_.empty() ? share({}) : passed != nullptr ? passed : share(std::move(out[i]));
+            if (value == node.outputValues_[i] || *value == *node.outputValues_[i])
+                continue;
+            node.outputValues_[i] = std::move(value);
+            changed = true;
+        }
+        if (changed)
             ++node.revision_;
-        node.outputValues_ = std::move(out);
 
         if (std::exchange(node.keepDependents_, false))
             return;
