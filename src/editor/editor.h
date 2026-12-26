@@ -132,7 +132,7 @@ private:
     void drawSavedGroups();
     void drawNodeFooter(NodeId id, Node& node);
     void drawGroupActions(NodeId group);
-    void drawRepeat(const RepeatPlan& plan, Node& end);
+    void drawRepeat(const RepeatPlan& plan, const Node& in, Node& out);
     std::string actionTarget(NodeId id) const;
     void drawGroupPorts(NodeId id, Node& end);
     void drawHexGrid(NodeId id, int input, const Bytes& data, bool editable, float height);

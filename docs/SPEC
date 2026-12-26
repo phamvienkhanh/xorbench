@@ -573,6 +573,8 @@ Chi tiết đã chốt:
 
 Chi tiết đã chốt:
 - không thêm node mới, mà thêm lựa chọn `Repeat` vào panel của nhóm. `N times` chạy N vòng rồi lấy kết quả của vòng cuối.
+- `Each block` cắt một input thành khối (mặc định 16 byte, chọn input ở `split`), mỗi vòng một khối. Output không đi vào vòng sau thì được ghép lại từ mọi khối; output đi vào vòng sau, bool và number thì lấy của vòng cuối. Khối cuối có thể ngắn hơn. Dữ liệu rỗng thì chạy 0 vòng.
+- ví dụ CBC: nhóm có XOR và AES-ECB (tắt padding), input `data` và `prev`; nối ciphertext ra hai output, một tên `prev`. IV nối vào `prev` từ bên ngoài. Unit test dựng CBC và CTR theo cách này và so với node AES.
 - output và input của nhóm trùng tên thì tự nối với nhau: output của vòng này là input của vòng sau. Vòng đầu lấy giá trị nối vào từ bên ngoài. Panel ghi rõ những port nào được nối.
 - input kiểu number tên `round` nhận số thứ tự vòng, từ 0.
 - mở nhóm ra thì bên trong hiện dữ liệu của vòng đầu.

@@ -2631,6 +2631,141 @@ void testRepeatRounds()
     CHECK(out.error().empty() && graph.find(view)->outputValue(0).size() == 257);
 }
 
+// Dựng CBC và CTR từ AES-ECB bằng nhóm lặp theo khối, so với node AES.
+void testRepeatBlocks()
+{
+    const auto& types = builtinNodes();
+    std::mt19937 random(11);
+    const auto bytes = [&](std::size_t size) {
+        Bytes data(size);
+        for (std::uint8_t& byte : data)
+            byte = static_cast<std::uint8_t>(random());
+        return data;
+    };
+    const Bytes key = bytes(16);
+    const Bytes iv = bytes(16);
+    const Bytes plain = bytes(16 * 40);
+    const auto aes = [&](const std::string& mode, const Bytes& data, const Bytes& start) {
+        Graph graph;
+        const NodeId id = add<AesEncryptNode>(graph);
+        Node& node = *graph.find(id);
+        choose(node, mode);
+        node.setToggle(0, false);
+        node.setLocal(0, data);
+        node.setLocal(1, key);
+        node.setLocal(2, start);
+        evaluate(graph);
+        CHECK(node.error().empty());
+        return node.outputValue(0);
+    };
+    const auto port = [](const Node& node, const std::string& name) {
+        for (int i = 0; i < maxGroupPorts; ++i)
+            if (node.inputs()[i].visible && node.inputs()[i].shownName() == name)
+                return i;
+        return -1;
+    };
+
+    // CBC: khối ciphertext trước được XOR vào khối sau. Hai output cùng một giá trị: một để ghép, một để đi tiếp.
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId data = bench.add("Hex");
+    const NodeId start = bench.add("Hex");
+    const NodeId mix = bench.add("XOR");
+    const NodeId ecb = bench.add("AES Encrypt");
+    const NodeId view = bench.add("Hex");
+    graph.find(data)->setLocal(0, plain);
+    graph.find(start)->setLocal(0, iv);
+    choose(*graph.find(ecb), "ECB");
+    graph.find(ecb)->setToggle(0, false);
+    graph.find(ecb)->setLocal(1, key);
+    // iv nối trước nên là port đầu tiên của nhóm: phải chọn đúng port để cắt.
+    CHECK(graph.connect(start, 0, mix, 1) && graph.connect(data, 0, mix, 0) && graph.connect(mix, 0, ecb, 0)
+          && graph.connect(ecb, 0, view, 0));
+    const NodeId group = makeGroup(graph, bench.placed, {mix, ecb}, types).id;
+    const NodeId outId = endOf(graph, bench.placed, group, GroupRole::Outputs);
+    Node& in = *graph.find(endOf(graph, bench.placed, group, GroupRole::Inputs));
+    Node& out = *graph.find(outId);
+    const auto finish = [&] { finishRepeats(graph, bench.placed); };
+    CHECK(addPort(out) && graph.connect(ecb, 0, outId, 1));
+    out.setOutputLabel(1, "prev");
+    in.setInputLabel(port(in, "b"), "prev");
+    out.setChoice(0, 2);
+    finish();
+    CHECK(out.error().empty() && out.status() == "Ran 40 rounds");
+    const Bytes cbc = graph.find(view)->outputValue(0);
+    CHECK(cbc == aes("CBC", plain, iv));
+    CHECK(out.outputValue(1) == Bytes(cbc.end() - 16, cbc.end()));  // prev: của khối cuối
+    CHECK(graph.find(mix)->inputValue(0) == Bytes(plain.begin(), plain.begin() + 16));  // bên trong hiện khối đầu
+
+    // Khối cuối thiếu byte thì AES báo lỗi ở đúng vòng đó.
+    graph.find(data)->setLocal(0, Bytes(plain.begin(), plain.begin() + 40));
+    finish();
+    CHECK(out.error().starts_with("Round 3: "));
+    graph.find(data)->setLocal(0, plain);
+    for (const std::int64_t bad : {0, -5, 1 << 21}) {
+        out.setNumber(1, bad);
+        finish();
+        CHECK(out.error() == "block size must be 1 to 1048576");
+    }
+    out.setNumber(1, 16);
+    // Không còn trùng tên: hai input đều cắt được, mặc định là input đầu, đổi được sang input kia.
+    in.setInputLabel(port(in, "prev"), "iv");
+    CHECK(repeatPlan(graph, bench.placed, group).blockPort == 0);
+    out.setNumber(2, 1);
+    CHECK(repeatPlan(graph, bench.placed, group).blockPort == 1);
+    out.setNumber(2, std::nullopt);
+    in.setInputLabel(port(in, "iv"), "prev");
+    finish();
+    CHECK(graph.find(view)->outputValue(0) == cbc);
+
+    // Dữ liệu quá nhiều khối, và dữ liệu rỗng.
+    out.setNumber(1, 1);
+    graph.find(data)->setLocal(0, Bytes(100'001, 0));
+    CHECK(graph.connect(data, 0, view, 0));
+    choose(*graph.find(ecb), "ECB");
+    graph.find(ecb)->setToggle(0, true);
+    graph.find(mix)->setToggle(0, true);
+    finish();
+    CHECK(out.error() == "100001 blocks, at most 100000: use a larger block size");
+    graph.find(data)->setLocal(0, {});
+    finish();
+    CHECK(out.error().empty() && out.outputValue(0).empty() && out.status() == "Ran 0 rounds");
+
+    // CTR: mã hóa nonce cùng số thứ tự khối rồi XOR với dữ liệu.
+    Bench other;
+    Graph& ctr = other.graph;
+    const NodeId plainId = other.add("Hex");
+    const NodeId counter = other.add("Number to Bytes");
+    const NodeId join = other.add("Concat");
+    const NodeId cipher = other.add("AES Encrypt");
+    const NodeId stream = other.add("XOR");
+    const NodeId shown = other.add("Hex");
+    ctr.find(plainId)->setLocal(0, plain);
+    const Bytes nonce = bytes(8);
+    ctr.find(join)->setLocal(0, nonce);
+    choose(*ctr.find(cipher), "ECB");
+    ctr.find(cipher)->setToggle(0, false);
+    ctr.find(cipher)->setLocal(1, key);
+    for (int c = 0; c < static_cast<int>(ctr.find(counter)->choices().size()); ++c)
+        for (int o = 0; o < static_cast<int>(ctr.find(counter)->choices()[c].options.size()); ++o) {
+            const std::string& option = ctr.find(counter)->choices()[c].options[o];
+            if (option.starts_with("8 byte") || option.starts_with("Big"))
+                ctr.find(counter)->setChoice(c, o);
+        }
+    CHECK(ctr.connect(counter, 0, join, 1) && ctr.connect(join, 0, cipher, 0) && ctr.connect(cipher, 0, stream, 1)
+          && ctr.connect(plainId, 0, stream, 0) && ctr.connect(stream, 0, shown, 0));
+    const NodeId box = makeGroup(ctr, other.placed, {counter, join, cipher, stream}, types).id;
+    const NodeId boxIn = endOf(ctr, other.placed, box, GroupRole::Inputs);
+    Node& boxOut = *ctr.find(endOf(ctr, other.placed, box, GroupRole::Outputs));
+    CHECK(addPort(*ctr.find(boxIn)) && ctr.connect(boxIn, 1, counter, 0));
+    ctr.find(boxIn)->setInputLabel(1, "round");
+    boxOut.setChoice(0, 2);
+    finishRepeats(ctr, other.placed);
+    Bytes first = nonce;
+    first.resize(16, 0);
+    CHECK(boxOut.error().empty() && ctr.find(shown)->outputValue(0) == aes("CTR", plain, first));
+}
+
 void testDrafts()
 {
     const fs::path folder = tempDir() / "drafts";
@@ -3336,6 +3471,7 @@ int main()
     testGroupActions();
     testRepeat();
     testRepeatRounds();
+    testRepeatBlocks();
     testNodeGroups();
     testNote();
     testPackAes();

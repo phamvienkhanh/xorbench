@@ -11,6 +11,7 @@
 namespace {
 
 constexpr std::int64_t maxRounds = 100'000;
+constexpr std::int64_t maxBlock = 1 << 20;
 
 GroupEndNode& endNode(Graph& graph, const std::vector<ProjectNode>& placed, NodeId group, GroupRole role)
 {
@@ -60,10 +61,27 @@ struct Copy {
         GroupEndNode& in = endNode(project.graph, project.nodes, group, GroupRole::Inputs);
         GroupEndNode& out = endNode(project.graph, project.nodes, group, GroupRole::Outputs);
         RepeatResult result{{}, std::vector<Bytes>(maxGroupPorts), std::vector<OutputState>(maxGroupPorts)};
+        const Bytes data = plan.blockPort >= 0 ? given[static_cast<std::size_t>(plan.blockPort)].value : Bytes{};
+        std::vector<bool> joined(maxGroupPorts, false);
+        for (int i = 0; i < maxGroupPorts; ++i)
+            joined[static_cast<std::size_t>(i)] = joinsBlocks(plan, out, i);
+        if (plan.rounds > maxRounds) {
+            result.error = std::to_string(plan.rounds) + " blocks, at most " + std::to_string(maxRounds)
+                           + ": use a larger block size";
+            return result;
+        }
+        for (const auto& [from, to] : plan.feedback)  // không có khối nào thì giá trị ban đầu đi thẳng ra
+            result.values[static_cast<std::size_t>(from)] = given[static_cast<std::size_t>(to)].value;
         for (std::int64_t round = 0; round < plan.rounds && !progress.cancel; ++round) {
             progress.round = round + 1;
             if (plan.roundPort >= 0)
                 given[static_cast<std::size_t>(plan.roundPort)] = {toBytes(std::to_string(round)), OutputState::Ready};
+            if (plan.blockPort >= 0) {
+                const std::size_t start = static_cast<std::size_t>(round) * plan.blockSize;
+                const std::size_t end = std::min(data.size(), start + plan.blockSize);
+                given[static_cast<std::size_t>(plan.blockPort)].value.assign(
+                    data.begin() + static_cast<std::ptrdiff_t>(start), data.begin() + static_cast<std::ptrdiff_t>(end));
+            }
             for (int i = 0; i < maxGroupPorts; ++i)
                 in.provide(i, given[static_cast<std::size_t>(i)].value, given[static_cast<std::size_t>(i)].state);
             settle(progress);
@@ -72,8 +90,14 @@ struct Copy {
                     continue;
                 if (out.outputState(i) == OutputState::Waiting)
                     return {"Round " + std::to_string(round + 1) + ": " + firstError(), result.values, result.states};
-                result.values[static_cast<std::size_t>(i)] = out.outputValue(i);
-                result.states[static_cast<std::size_t>(i)] = out.outputState(i);
+                const Bytes& value = out.outputValue(i);
+                Bytes& total = result.values[static_cast<std::size_t>(i)];
+                if (!joined[static_cast<std::size_t>(i)]) {
+                    total = value;
+                    result.states[static_cast<std::size_t>(i)] = out.outputState(i);
+                } else if (out.outputState(i) == OutputState::Ready) {  // khối ở nhánh tắt thì không góp gì
+                    total.insert(total.end(), value.begin(), value.end());
+                }
             }
             for (const auto& [from, to] : plan.feedback)
                 // Output ở nhánh tắt thì vòng sau dùng lại giá trị cũ.
@@ -86,8 +110,12 @@ struct Copy {
 };
 
 RepeatRun prepare(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types,
-                  NodeId group, const RepeatPlan& plan)
+                  NodeId group, RepeatPlan plan)
 {
+    if (plan.blockPort >= 0) {
+        const std::size_t size = graph.nodes().at(endOf(graph, placed, group, GroupRole::Inputs))->inputValue(plan.blockPort).size();
+        plan.rounds = static_cast<std::int64_t>((size + plan.blockSize - 1) / plan.blockSize);
+    }
     const auto copy = std::make_shared<Copy>(Copy{{}, 0, plan, {}, types});
     // Vị trí và thứ tự vẽ không ảnh hưởng kết quả.
     std::vector<ProjectNode> nodes = placed;
@@ -109,7 +137,8 @@ RepeatRun prepare(const Graph& graph, const std::vector<ProjectNode>& placed, co
                   + toString(given.value);
     }
     // Phần còn lại của plan suy ra được từ tên port, đã có trong nội dung nhóm.
-    std::string key = std::to_string(plan.rounds) + "\n" + exportProject(copy->project, types) + values;
+    std::string key = std::to_string(plan.rounds) + " " + std::to_string(plan.blockPort) + " "
+                      + std::to_string(plan.blockSize) + "\n" + exportProject(copy->project, types) + values;
     return {std::move(key), plan.rounds, [copy](RepeatProgress& progress) { return copy->run(progress); }};
 }
 
@@ -151,10 +180,38 @@ RepeatPlan repeatPlan(const Graph& graph, const std::vector<ProjectNode>& placed
         for (const InputPort& input : graph.nodes().at(id)->inputs())
             if (input.kind == InputKind::SavePath)
                 fail("Write File cannot run inside a repeated group");
-    plan.rounds = out.numbers()[0].value.value_or(0);
-    if (plan.rounds < 1 || plan.rounds > maxRounds)
-        fail("rounds must be 1 to " + std::to_string(maxRounds));
+    if (out.choices()[0].selected == 1) {
+        plan.rounds = out.numbers()[0].value.value_or(0);
+        if (plan.rounds < 1 || plan.rounds > maxRounds)
+            fail("rounds must be 1 to " + std::to_string(maxRounds));
+        return plan;
+    }
+
+    const std::int64_t size = out.numbers()[1].value.value_or(0);
+    if (size < 1 || size > maxBlock)
+        fail("block size must be 1 to " + std::to_string(maxBlock));
+    plan.blockSize = static_cast<std::size_t>(std::clamp<std::int64_t>(size, 1, maxBlock));
+    const std::int64_t chosen = out.numbers()[2].value.value_or(-1);
+    for (int i = 0; i < maxGroupPorts; ++i)
+        if (canSplit(plan, in, i) && (plan.blockPort < 0 || i == chosen))
+            plan.blockPort = i;
+    if (plan.blockPort < 0)
+        fail("Each block needs a bytes or text input to split");
     return plan;
+}
+
+bool joinsBlocks(const RepeatPlan& plan, const Node& out, int port)
+{
+    const OutputPort& output = out.outputs()[port];
+    return plan.blockPort >= 0 && output.visible && !isShort(output.type)
+           && std::none_of(plan.feedback.begin(), plan.feedback.end(), [port](const auto& f) { return f.first == port; });
+}
+
+bool canSplit(const RepeatPlan& plan, const Node& in, int port)
+{
+    const InputPort& input = in.inputs()[port];
+    return input.visible && (input.type == ValueType::Bytes || input.type == ValueType::Text)
+           && std::none_of(plan.feedback.begin(), plan.feedback.end(), [port](const auto& f) { return f.second == port; });
 }
 
 void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types)

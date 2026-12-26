@@ -327,7 +327,7 @@ void Editor::drawProperties()
     }
     const RepeatPlan plan = node.groupRole() == GroupRole::Shell ? repeatPlan(graph_, projectNodes(), id) : RepeatPlan{};
     if (node.groupRole() == GroupRole::Shell)
-        drawRepeat(plan, out);
+        drawRepeat(plan, in, out);
     drawChoices(node);
     if (node.body() == BodyKind::Note) {
         ImGui::Spacing();
@@ -594,19 +594,40 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
 
 // Công tắc, nút hành động và thông báo của node.
 // Cách lặp của nhóm, và những port được nối giữa hai vòng.
-void Editor::drawRepeat(const RepeatPlan& plan, Node& end)
+void Editor::drawRepeat(const RepeatPlan& plan, const Node& in, Node& out)
 {
-    drawChoices(end);
+    drawChoices(out);
     if (!plan.on)
         return;
-    drawNumbers(end, -1);
+    const bool blocks = plan.blockSize > 0;
+    drawNumbers(out, blocks ? -2 : -1);
     std::string hint;
+    if (plan.blockPort >= 0) {
+        ImGui::TextDisabled("split");
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (ImGui::BeginCombo("##split", in.inputs()[plan.blockPort].shownName().c_str())) {
+            for (int i = 0; i < maxGroupPorts; ++i) {
+                if (!canSplit(plan, in, i))
+                    continue;
+                ImGui::PushID(i);
+                if (ImGui::Selectable(in.inputs()[i].shownName().c_str(), i == plan.blockPort))
+                    out.setNumber(2, i);
+                ImGui::PopID();
+            }
+            ImGui::EndCombo();
+        }
+        for (int o = 0; o < maxGroupPorts; ++o)
+            if (joinsBlocks(plan, out, o))
+                hint += "\"" + out.outputs()[o].shownName() + "\" joins the results of all blocks\n";
+    }
     for (const auto& [output, input] : plan.feedback)
-        hint += "\"" + end.outputs()[output].shownName() + "\" goes into the next round\n";
+        hint += "\"" + out.outputs()[output].shownName() + "\" goes into the next round\n";
     if (plan.roundPort >= 0)
         hint += "\"round\" counts 0, 1, 2, ...\n";
-    if (plan.feedback.empty())
+    if (plan.feedback.empty() && !blocks)
         hint += "Give an output and an input the same name to use a result in the next round\n";
+    if (hint.empty())
+        return;
     hint.pop_back();
     ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
     ImGui::TextWrapped("%s", hint.c_str());

@@ -22,14 +22,15 @@ std::vector<Choice> repeatChoice(GroupRole role)
 {
     if (role != GroupRole::Outputs)
         return {};
-    return {{"Repeat", {"Off", "N times"}}};
+    return {{"Repeat", {"Off", "N times", "Each block"}}};
 }
 
 std::vector<Number> repeatNumbers(GroupRole role)
 {
     if (role != GroupRole::Outputs)
         return {};
-    return {{"rounds", -1, "", 10}};
+    // Hai số sau chỉ dùng khi lặp theo khối; "split" là vị trí của port, trống = port đầu tiên cắt được.
+    return {{"rounds", -1, "", 10}, {"block size", -2, "", 16}, {"split", -3, ""}};
 }
 
 }  // namespace
@@ -85,6 +86,10 @@ std::string GroupEndNode::compute(const std::vector<bool>& connected, std::vecto
     if (plan_.roundPort >= 0) {
         out[static_cast<std::size_t>(plan_.roundPort)] = toBytes("0");
         setOutputState(plan_.roundPort, OutputState::Ready);
+    }
+    if (plan_.blockPort >= 0) {
+        Bytes& data = out[static_cast<std::size_t>(plan_.blockPort)];
+        data.resize(std::min(data.size(), plan_.blockSize));
     }
     return {};
 }

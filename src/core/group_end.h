@@ -17,8 +17,10 @@ inline constexpr int maxGroupPorts = 16;
 struct RepeatPlan {
     bool on = false;
     std::string error;
-    std::int64_t rounds = 0;
+    std::int64_t rounds = 0;  // khi cắt khối thì tính theo dữ liệu lúc chạy
     int roundPort = -1;                          // input nhận số thứ tự vòng, từ 0
+    int blockPort = -1;                          // input được cắt thành khối, mỗi vòng một khối; -1 = không cắt
+    std::size_t blockSize = 0;
     std::vector<std::pair<int, int>> feedback;  // output của vòng này là input của vòng sau
 
     bool operator==(const RepeatPlan&) const = default;
