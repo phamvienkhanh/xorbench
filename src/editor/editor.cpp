@@ -30,6 +30,9 @@ Editor::Editor(const std::vector<NodeType>& types, std::filesystem::path setting
 {
     groupsFolder_ = settingsFile_.parent_path() / "groups";
     savedGroups_ = listGroups(groupsFolder_);
+    const std::filesystem::path drafts = settingsFile_.parent_path() / "drafts";
+    leftDrafts_ = leftDrafts(drafts);
+    draftFile_ = newDraftFile(drafts);
     applyTheme();
     for (const NodeType& type : types_)
         if (!type.group.empty() && std::find(groups_.begin(), groups_.end(), type.group) == groups_.end())
@@ -43,6 +46,10 @@ Editor::~Editor()
         openFile_->kill();
     if (saveFile_)
         saveFile_->kill();
+    // Tới được đây là app đóng đàng hoàng, người dùng đã được hỏi về thay đổi chưa lưu.
+    std::error_code ec;
+    if (drafted_)
+        std::filesystem::remove(draftFile_, ec);
 }
 
 void Editor::applyTheme()
@@ -116,6 +123,7 @@ void Editor::frame(float scale)
 
     if (command_)
         runCommand(*std::exchange(command_, std::nullopt));
+    updateDraft();
 }
 
 // Panel thuộc tính chỉ hiện khi có node được chọn và người dùng không đóng nó.
@@ -632,6 +640,13 @@ void Editor::runCommand(ProjectCommand command)
     case ProjectCommand::Open:
         openProjectDialog(DialogPurpose::OpenProject);
         break;
+    case ProjectCommand::OpenRecent:
+        if (std::error_code ec; !std::filesystem::exists(recentPath_, ec)) {
+            std::erase(settings_.recent, recentPath_.string());
+            saveSettings(settingsFile_, settings_);
+        }
+        openFrom(recentPath_.string());  // file không còn thì hàm này báo lỗi
+        break;
     case ProjectCommand::Save:
         if (!projectFile_.empty()) {
             saveTo(projectFile_);
@@ -675,7 +690,7 @@ void Editor::openFrom(const std::string& path)
     leaveProject(ProjectCommand::Open);
 }
 
-bool Editor::saveTo(const std::filesystem::path& path)
+std::string Editor::projectText()
 {
     evaluate(graph_);  // ngắt các dây ở port vừa bị ẩn
     // Project cần sở hữu graph, nên mượn graph hiện tại trong lúc xuất.
@@ -687,15 +702,21 @@ bool Editor::saveTo(const std::filesystem::path& path)
     project.zoom = place.zoom;
     project.nodes = projectNodes();
     project.wires = WireSettings{settings_.wire, settings_.flow};
-    const std::string text = exportProject(project, types_);
+    std::string text = exportProject(project, types_);
     graph_ = std::move(project.graph);
+    return text;
+}
 
+bool Editor::saveTo(const std::filesystem::path& path)
+{
+    const std::string text = projectText();
     if (!replaceFile(path, text)) {
         notify("Cannot write " + path.string(), true);
         return false;
     }
     projectFile_ = path;
     history_.markSaved(graph_, projectNodes());
+    rememberProject();
     notify("Saved " + path.string(), false);
     return true;
 }
@@ -707,6 +728,66 @@ bool Editor::otherWires(const Project& project) const
 }
 
 // Rời project hiện tại để New, Open hoặc Quit; drawProjectPrompt() hỏi nếu cần.
+void Editor::rememberProject()
+{
+    addRecent(settings_, projectFile_);
+    if (!saveSettings(settingsFile_, settings_))
+        notify("Cannot save settings to " + settingsFile_.string(), true);
+}
+
+// Khi có thay đổi chưa lưu thì ghi bản nháp, cách nhau ít nhất 10 giây. Không còn gì chưa lưu thì xóa nó.
+void Editor::updateDraft()
+{
+    if (!modified_) {
+        std::error_code ec;
+        if (std::exchange(drafted_, false))
+            std::filesystem::remove(draftFile_, ec);
+        return;
+    }
+    const bool changed = !drafted_ || draftVersion_ != history_.version() || ImGui::IsAnyItemActive();
+    const bool dragging = dragNode_ != 0 || wireDrag_;
+    if (!changed || dragging || ImGui::GetTime() < draftTime_ + 10.0)
+        return;
+    if (!saveDraft() && !std::exchange(draftFailed_, true))
+        notify("Cannot save a draft to " + draftFile_.string(), true);
+}
+
+bool Editor::saveDraft()
+{
+    draftTime_ = ImGui::GetTime();
+    draftVersion_ = history_.version();
+    const bool written = writeDraft(draftFile_, {projectFile_, projectText()});
+    drafted_ = drafted_ || written;
+    return written;
+}
+
+// Mở bản nháp đầu tiên của lần chạy trước như một project có thay đổi chưa lưu.
+void Editor::restoreDraft()
+{
+    const std::filesystem::path file = leftDrafts_.front().file;
+    leftDrafts_.clear();
+    std::optional<Draft> draft = readDraft(file);
+    if (!draft) {
+        notify("Cannot read " + file.string(), true);
+        return;
+    }
+    try {
+        Project project = importProject(draft->project, types_);
+        projectFile_ = draft->original;
+        importWires_ = false;
+        applyProject(std::move(project));
+    } catch (const std::exception& e) {
+        notify(std::string("Cannot restore: ") + e.what(), true);
+        return;
+    }
+    history_.markUnsaved();
+    modified_ = true;  // updateDraft() còn chạy trong frame này
+    // Chỉ bỏ file cũ khi đã có bản nháp mới, để tắt đột ngột lần nữa cũng không mất.
+    std::error_code ec;
+    if (saveDraft())
+        std::filesystem::remove(file, ec);
+}
+
 void Editor::leaveProject(ProjectCommand command)
 {
     if (command != ProjectCommand::Open)
@@ -747,6 +828,7 @@ void Editor::finishPending()
     } else {
         projectFile_ = pendingFile_;
         applyProject(std::move(*project));
+        rememberProject();
         notify("Opened " + projectFile_.string(), false);
     }
 }

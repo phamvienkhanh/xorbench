@@ -186,6 +186,7 @@ void Editor::drawFooter()
     drawSettings();
     drawProjectPrompt();
     drawQuestion();
+    drawRestorePrompt();
 }
 
 // corner: góc dưới bên trái của menu.
@@ -198,6 +199,19 @@ void Editor::drawProjectMenu(ImVec2 corner)
             command_ = ProjectCommand::New;
         if (ImGui::MenuItem("Open...", "Ctrl+O"))
             command_ = ProjectCommand::Open;
+        if (ImGui::BeginMenu("Open recent", !settings_.recent.empty())) {
+            for (const std::string& path : settings_.recent) {
+                const std::filesystem::path file(path);
+                const std::string folder = ellipsizeStart(file.parent_path().string(), ImGui::GetFontSize(), 320.0f * scale_);
+                ImGui::PushID(path.c_str());
+                if (ImGui::MenuItem(file.stem().string().c_str(), folder.c_str())) {
+                    recentPath_ = file;
+                    command_ = ProjectCommand::OpenRecent;
+                }
+                ImGui::PopID();
+            }
+            ImGui::EndMenu();
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Save", "Ctrl+S"))
             command_ = ProjectCommand::Save;
@@ -364,4 +378,51 @@ void Editor::drawQuestion()
     ImGui::PopStyleVar(2);
     if (action)
         action();
+}
+
+// Lần chạy trước bị tắt đột ngột khi còn thay đổi chưa lưu.
+void Editor::drawRestorePrompt()
+{
+    if (leftDrafts_.empty() || pending_)
+        return;
+    constexpr const char* title = "Unsaved work";
+    if (!ImGui::IsPopupOpen(title))
+        ImGui::OpenPopup(title);
+
+    enum { Wait, Restore, Later, Discard } answer = Wait;
+    ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(14.0f * scale_, 14.0f * scale_));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 10.0f * scale_);
+    if (ImGui::BeginPopupModal(title, nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+        const LeftDraft& draft = leftDrafts_.front();
+        ImGui::TextUnformatted("XorBench did not close properly last time.");
+        ImGui::Text("Restore unsaved changes to \"%s\" from %s?",
+                    draft.name.empty() ? "Untitled" : toUtf8(toBytes(draft.name)).c_str(), draft.time.c_str());
+        if (leftDrafts_.size() > 1)
+            ImGui::TextDisabled("%zu more will be offered next time", leftDrafts_.size() - 1);
+        ImGui::Spacing();
+        const ImVec2 size(140.0f * scale_, 0);
+        if (ImGui::Button("Restore", size))
+            answer = Restore;
+        ImGui::SameLine();
+        if (ImGui::Button("Not now", size) || ImGui::IsKeyPressed(ImGuiKey_Escape))
+            answer = Later;
+        ImGui::SameLine();
+        if (ImGui::Button("Discard", size))
+            answer = Discard;
+        if (answer != Wait)
+            ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar(2);
+
+    if (answer == Restore) {
+        restoreDraft();
+    } else if (answer == Later) {
+        leftDrafts_.clear();
+    } else if (answer == Discard) {
+        std::error_code ec;
+        std::filesystem::remove(leftDrafts_.front().file, ec);
+        leftDrafts_.erase(leftDrafts_.begin());
+    }
 }

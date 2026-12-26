@@ -487,3 +487,14 @@ Chi tiết đã chốt:
 - click phải vào thẻ để xóa khỏi thư viện, có hỏi lại.
 - mỗi nhóm là một file project trong `~/.config/xorbench/groups`, chép sang máy khác được. File hỏng thì báo lỗi khi kéo ra.
 - giá trị đã nhập trong nhóm được lưu cùng. Auto write luôn tắt.
+
+## Bước 28: tự lưu bản nháp và project gần đây
+- app tắt đột ngột không mất việc.
+- menu project có danh sách file mở gần đây.
+
+Chi tiết đã chốt:
+- khi có thay đổi chưa lưu, app ghi bản nháp vào `~/.config/xorbench/drafts`, cách nhau ít nhất 10 giây. Không bao giờ tự ghi vào file project.
+- lưu project, undo về trạng thái đã lưu, hoặc đóng app bình thường thì bản nháp bị xóa.
+- lần mở sau nếu còn bản nháp của một app không còn chạy thì hỏi: Restore, Not now (lần sau hỏi lại), Discard (xóa). Nhiều app chạy cùng lúc thì mỗi app một bản nháp, không đụng nhau.
+- khôi phục xong thì project vẫn là chưa lưu, `Ctrl+S` ghi vào file cũ của nó. Bản nháp hỏng thì báo lỗi và giữ lại file.
+- danh sách gần đây giữ 8 file, lưu trong settings. File không còn thì báo lỗi và bỏ khỏi danh sách.

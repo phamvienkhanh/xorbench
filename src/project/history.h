@@ -24,7 +24,12 @@ public:
 
     // Trạng thái đã lưu ra file. isSaved() so với graph hiện tại, nên undo về đúng chỗ đó cũng tính là đã lưu.
     void markSaved(const Graph& graph, const std::vector<ProjectNode>& placed);
+    // Project khôi phục từ bản nháp: chưa trạng thái nào được lưu.
+    void markUnsaved() { saved_.reset(); }
     bool isSaved(const Graph& graph, const std::vector<ProjectNode>& placed) const;
+
+    // Đổi mỗi khi trạng thái hiện tại đổi.
+    unsigned version() const { return version_; }
 
     bool canUndo() const { return current_ > 0; }
     bool canRedo() const { return current_ + 1 < steps_.size(); }
@@ -63,5 +68,6 @@ private:
 
     std::vector<Step> steps_{Step{}};  // bước đầu là canvas trống
     std::size_t current_ = 0;
-    Step saved_;
+    std::optional<Step> saved_{Step{}};
+    unsigned version_ = 0;
 };

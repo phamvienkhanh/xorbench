@@ -76,6 +76,7 @@ add_library(xorbench_project STATIC
     src/project/history.cpp
     src/project/group.cpp
     src/project/library.cpp
+    src/project/drafts.cpp
     src/project/settings.cpp
 )
 target_include_directories(xorbench_project SYSTEM PRIVATE ${JSON_DIR})

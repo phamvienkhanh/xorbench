@@ -16,6 +16,7 @@
 #include "editor/theme.h"
 #include "editor/wire.h"
 #include "imgui.h"
+#include "project/drafts.h"
 #include "project/history.h"
 #include "project/library.h"
 #include "project/project.h"
@@ -110,6 +111,7 @@ private:
     enum class ProjectCommand {
         New,
         Open,
+        OpenRecent,
         Save,
         SaveAs,
         Quit,
@@ -139,6 +141,7 @@ private:
     void applyTheme();
     void drawProjectPrompt();
     void drawQuestion();
+    void drawRestorePrompt();
     void drawNotice(ImVec2 canvasMin, ImVec2 size);
     void drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends);
     void toggleLibrary();
@@ -194,7 +197,12 @@ private:
     void runCommand(ProjectCommand command);
     std::optional<Project> readProject(const std::filesystem::path& path);
     void openFrom(const std::string& path);
+    std::string projectText();
     bool saveTo(const std::filesystem::path& path);
+    void rememberProject();
+    void updateDraft();
+    bool saveDraft();
+    void restoreDraft();
     void leaveProject(ProjectCommand command);
     bool needsPrompt() const;
     void savePending();
@@ -252,6 +260,14 @@ private:
     std::filesystem::path groupsFolder_;
     std::vector<SavedGroup> savedGroups_;
     std::optional<Question> question_;
+
+    std::filesystem::path draftFile_;  // bản nháp của app này
+    bool drafted_ = false;             // draftFile_ đang có trên đĩa
+    unsigned draftVersion_ = 0;        // history_.version() lúc ghi
+    double draftTime_ = -1000;         // lúc thử ghi gần nhất
+    bool draftFailed_ = false;
+    std::vector<LeftDraft> leftDrafts_;  // việc chưa lưu của lần chạy trước, chờ người dùng trả lời
+    std::filesystem::path recentPath_;               // cho ProjectCommand::OpenRecent
     Settings settings_;
     std::map<std::pair<NodeId, int>, Flow> flows_;  // theo node và port nhận
 

@@ -1,6 +1,8 @@
 #pragma once
 
 #include <filesystem>
+#include <string>
+#include <vector>
 
 // Khi nào hiện hiệu ứng dữ liệu chạy trên dây.
 enum class FlowMode {
@@ -33,7 +35,11 @@ struct Settings {
     bool showFps = true;
     WireStyle wire = WireStyle::Curved;
     ThemeId theme = ThemeId::Dark;
+    std::vector<std::string> recent{};  // project mở gần đây, mới nhất trước
 };
+
+// Đưa path lên đầu danh sách gần đây.
+void addRecent(Settings& settings, const std::filesystem::path& path);
 
 // $XDG_CONFIG_HOME/xorbench/settings.json hoặc ~/.config/...; rỗng nếu không xác định được.
 std::filesystem::path settingsPath();

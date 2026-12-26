@@ -1,8 +1,10 @@
 #include "project/settings.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 
+#include "core/value.h"
 #include "nlohmann/json.hpp"
 
 using nlohmann::json;
@@ -34,6 +36,7 @@ Settings loadSettings(const std::filesystem::path& path)
         const int theme = root.value("theme", 0);
         if (theme >= 0 && theme <= static_cast<int>(ThemeId::Light))
             settings.theme = static_cast<ThemeId>(theme);
+        settings.recent = root.value("recent", std::vector<std::string>{});
         return settings;
     } catch (const json::exception&) {
         return {};
@@ -48,9 +51,23 @@ bool saveSettings(const std::filesystem::path& path, const Settings& settings)
     out << json{{"flow", static_cast<int>(settings.flow)},
                 {"showFps", settings.showFps},
                 {"wire", static_cast<int>(settings.wire)},
-                {"theme", static_cast<int>(settings.theme)}}
+                {"theme", static_cast<int>(settings.theme)},
+                {"recent", settings.recent}}
                .dump(2)
         << '\n';
     out.close();
     return !out.fail();
+}
+
+void addRecent(Settings& settings, const std::filesystem::path& path)
+{
+    constexpr std::size_t maxRecent = 8;
+    std::error_code ec;
+    const std::string text = std::filesystem::absolute(path, ec).string();
+    if (ec || toUtf8(toBytes(text)) != text)  // JSON chỉ chứa được UTF-8
+        return;
+    std::erase(settings.recent, text);
+    settings.recent.insert(settings.recent.begin(), text);
+    if (settings.recent.size() > maxRecent)
+        settings.recent.resize(maxRecent);
 }

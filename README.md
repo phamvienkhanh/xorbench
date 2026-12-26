@@ -60,6 +60,7 @@ ctest --preset debug
 - Chọn node thì các dây của node sáng lên, các dây khác mờ đi.
 - Panel thuộc tính hiện khi có node được chọn; nút mũi tên ở hai mép canvas để đóng/mở panel.
 - Click tên project ở footbar: New (`Ctrl+N`), Open (`Ctrl+O`), Save (`Ctrl+S`), Save As (`Ctrl+Shift+S`). Chấm tròn cạnh tên là có thay đổi chưa lưu.
+- Menu project có danh sách file mở gần đây. Khi có thay đổi chưa lưu, app tự ghi bản nháp mỗi 10 giây vào `~/.config/xorbench/drafts`, không đụng tới file project; nếu app bị tắt đột ngột thì lần mở sau hỏi có khôi phục không.
 - File project (JSON) lưu cả kiểu dây và hiệu ứng trên dây. Khi mở, nếu chúng khác settings hiện tại thì app hỏi có dùng không.
 - Nút bánh răng ở footbar: theme (Dark, Midnight, Nord, Dracula, Gruvbox, Light), kiểu dây nối (cong, thẳng, gấp khúc chéo, vuông góc), hiệu ứng trên dây, FPS.
 - Node Random và Keygen chỉ tạo giá trị mới khi bấm `Generate`.

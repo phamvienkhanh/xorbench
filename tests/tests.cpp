@@ -11,12 +11,15 @@
 #include <string>
 #include <thread>
 
+#include <csignal>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include "core/evaluator.h"
 #include "editor/hex_edit.h"
 #include "editor/wire.h"
 #include "nodes/nodes.h"
+#include "project/drafts.h"
 #include "project/group.h"
 #include "project/history.h"
 #include "project/library.h"
@@ -2119,6 +2122,54 @@ void testGroupRandom()
     CHECK(grouped > 150);
 }
 
+void testDrafts()
+{
+    const fs::path folder = tempDir() / "drafts";
+    CHECK(leftDrafts(folder).empty());
+    const fs::path own = newDraftFile(folder);
+    CHECK(writeDraft(own, {"/some/where/My project.json", "{\n1}"}));
+    CHECK(newDraftFile(folder) != own);
+    const auto draft = readDraft(own);
+    CHECK(draft && draft->original == "/some/where/My project.json" && draft->project == "{\n1}");
+    CHECK(writeDraft(own, {"", "x"}) && readDraft(own)->original.empty() && readDraft(own)->project == "x");
+    CHECK(!readDraft(folder / "missing.json"));
+
+    // Lúc khởi động, file mang pid của chính mình là do app cũ để lại; pid không tồn tại cũng vậy.
+    const fs::path dead = folder / "draft-999999999.json";
+    CHECK(writeDraft(dead, {"/a/b.json", "y"}));
+    fs::last_write_time(own, fs::last_write_time(dead) - std::chrono::hours(1));
+    writeFile(folder / "draft-1.txt", "");
+    writeFile(folder / "draft-x.json", "");
+    const std::vector<LeftDraft> left = leftDrafts(folder);
+    CHECK(left.size() == 2 && left[0].file == dead && left[0].name == "b" && left[1].file == own && left[1].name.empty());
+    CHECK(left[0].time.size() == std::string("14:05, 26/12/2026").size());
+
+    // Một app khác đang chạy thì bản nháp của nó không phải là của ai bỏ lại.
+    const pid_t child = fork();
+    if (child == 0) {
+        pause();
+        _exit(0);
+    }
+    CHECK(writeDraft(folder / ("draft-" + std::to_string(child) + ".json"), {"", "z"}));
+    CHECK(leftDrafts(folder).size() == 2);
+    kill(child, SIGKILL);
+    waitpid(child, nullptr, 0);
+    CHECK(leftDrafts(folder).size() == 3);
+
+    // Khôi phục xong thì vẫn là chưa lưu, cho tới khi lưu.
+    Bench bench;
+    CHECK(bench.history.isSaved(bench.graph, bench.placed));
+    const unsigned before = bench.history.version();
+    bench.add("Hex");
+    bench.record();
+    CHECK(bench.history.version() != before);
+    bench.history.reset(bench.graph, bench.placed);
+    bench.history.markUnsaved();
+    CHECK(!bench.history.isSaved(bench.graph, bench.placed));
+    bench.history.markSaved(bench.graph, bench.placed);
+    CHECK(bench.history.isSaved(bench.graph, bench.placed));
+}
+
 void testLibrary()
 {
     const fs::path folder = tempDir() / "groups";
@@ -2609,6 +2660,13 @@ void testSettings()
     CHECK(loadSettings(path).flow == FlowMode::Always && loadSettings(path).wire == WireStyle::Curved);
     writeFile(path, "{\"flow\": 9, \"showFps\": true}");
     CHECK(loadSettings(path).flow == FlowMode::OnChange);
+    Settings recent;
+    for (int i = 0; i < 10; ++i)
+        addRecent(recent, "/p/" + std::to_string(i) + ".json");
+    addRecent(recent, "/p/5.json");
+    addRecent(recent, "/p/\xff.json");  // không phải UTF-8: không lưu được vào JSON
+    CHECK(recent.recent.size() == 8 && recent.recent[0] == "/p/5.json" && recent.recent[1] == "/p/9.json");
+    CHECK(saveSettings(path, recent) && loadSettings(path).recent == recent.recent);
     writeFile(path, "broken");
     CHECK(loadSettings(path).showFps);
 }
@@ -2760,6 +2818,7 @@ int main()
     testGroupFiles();
     testCopyAutoWrite();
     testLibrary();
+    testDrafts();
     testPackAes();
     testHistory();
     testHistoryDelete();
