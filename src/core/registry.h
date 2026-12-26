@@ -36,6 +36,8 @@ enum class NodeIcon {
     Kdf,
     Length,
     Pack,
+    Pad,
+    Unpad,
     Group,
     GroupInputs,
     GroupOutputs,

@@ -419,6 +419,25 @@ private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
+// Đệm data cho đủ khối, và ngược lại.
+class PadNode : public Node {
+public:
+    PadNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class UnpadNode : public Node {
+public:
+    UnpadNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
 // Khung của một nhóm. Không có port riêng, xem project/group.h.
 class GroupNode : public Node {
 public:

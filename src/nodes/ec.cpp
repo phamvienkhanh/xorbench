@@ -1,3 +1,7 @@
+#include <openssl/bn.h>
+#include <openssl/ecdsa.h>
+#include <openssl/err.h>
+
 #include "nodes/nodes.h"
 #include "nodes/pkey.h"
 
@@ -49,6 +53,48 @@ std::string curveName(EVP_PKEY* key)
 std::string withCurve(const std::string& name, const std::string& keyInfo)
 {
     return keyInfo.empty() ? name : name + " " + keyInfo;
+}
+
+Choice formatChoice()
+{
+    return {"Format", {"DER", "Raw r || s"}};
+}
+
+struct FreeSignature {
+    void operator()(ECDSA_SIG* signature) const { ECDSA_SIG_free(signature); }
+};
+using Signature = std::unique_ptr<ECDSA_SIG, FreeSignature>;
+
+// Ở dạng thô, r và s đều dài bằng bậc của đường cong.
+std::size_t numberSize(EVP_PKEY* key)
+{
+    return (static_cast<std::size_t>(EVP_PKEY_get_bits(key)) + 7) / 8;
+}
+
+Bytes derToRaw(const Bytes& der, std::size_t size)
+{
+    const std::uint8_t* data = der.data();
+    const Signature signature(d2i_ECDSA_SIG(nullptr, &data, static_cast<long>(der.size())));
+    Bytes raw(size * 2);
+    const bool ok = signature
+                    && BN_bn2binpad(ECDSA_SIG_get0_r(signature.get()), raw.data(), static_cast<int>(size)) >= 0
+                    && BN_bn2binpad(ECDSA_SIG_get0_s(signature.get()), raw.data() + size, static_cast<int>(size)) >= 0;
+    ERR_clear_error();
+    return ok ? raw : Bytes{};
+}
+
+Bytes rawToDer(const Bytes& raw)
+{
+    const auto size = static_cast<int>(raw.size() / 2);
+    const Signature signature(ECDSA_SIG_new());
+    if (!signature
+        || ECDSA_SIG_set0(signature.get(), BN_bin2bn(raw.data(), size, nullptr), BN_bin2bn(raw.data() + size, size, nullptr))
+               != 1)
+        return {};
+    Bytes der(static_cast<std::size_t>(i2d_ECDSA_SIG(signature.get(), nullptr)));
+    std::uint8_t* data = der.data();
+    i2d_ECDSA_SIG(signature.get(), &data);
+    return der;
 }
 
 }  // namespace
@@ -125,7 +171,7 @@ std::string EcdhNode::compute(const std::vector<bool>&, std::vector<Bytes>& out)
 EcdsaSignNode::EcdsaSignNode()
     : Node("ECDSA Sign", BodyKind::Preview,
            {{"data", ValueType::Bytes, InputKind::Hex}, {"private key", ValueType::Text, InputKind::Text}},
-           {{"signature", ValueType::Bytes}}, {}, {{"Hash", hashes}})
+           {{"signature", ValueType::Bytes}}, {}, {{"Hash", hashes}, formatChoice()})
 {
 }
 
@@ -145,7 +191,10 @@ std::string EcdsaSignNode::compute(const std::vector<bool>&, std::vector<Bytes>&
     if (!key)
         return error;
     setKeyInfo(curveName(key.get()));
-    return signData(key.get(), choices()[0].value().c_str(), false, inputValue(0), out[0]);
+    error = signData(key.get(), choices()[0].value().c_str(), false, inputValue(0), out[0]);
+    if (error.empty() && choices()[1].selected == 1)
+        out[0] = derToRaw(out[0], numberSize(key.get()));
+    return error;
 }
 
 EcdsaVerifyNode::EcdsaVerifyNode()
@@ -153,7 +202,7 @@ EcdsaVerifyNode::EcdsaVerifyNode()
            {{"data", ValueType::Bytes, InputKind::Hex},
             {"signature", ValueType::Bytes, InputKind::Hex},
             {"public key", ValueType::Text, InputKind::Text}},
-           {{"result", ValueType::Bool}}, {}, {{"Hash", hashes}})
+           {{"result", ValueType::Bool}}, {}, {{"Hash", hashes}, formatChoice()})
 {
 }
 
@@ -173,5 +222,17 @@ std::string EcdsaVerifyNode::compute(const std::vector<bool>&, std::vector<Bytes
     if (!key)
         return error;
     setKeyInfo(curveName(key.get()));
-    return verifyData(key.get(), choices()[0].value().c_str(), false, inputValue(0), inputValue(1), out[0]);
+    Bytes signature = inputValue(1);
+    if (choices()[1].selected == 1 && !signature.empty()) {
+        const std::size_t size = numberSize(key.get()) * 2;
+        if (signature.size() != size) {
+            // Chữ ký sai không phải là lỗi, giống khi DER bị hỏng.
+            out[0] = boolBytes(false);
+            setStatus("A raw signature for this key has " + std::to_string(size) + " bytes, got "
+                      + std::to_string(signature.size()));
+            return {};
+        }
+        signature = rawToDer(signature);
+    }
+    return verifyData(key.get(), choices()[0].value().c_str(), false, inputValue(0), signature, out[0]);
 }

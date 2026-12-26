@@ -498,3 +498,15 @@ Chi tiết đã chốt:
 - lần mở sau nếu còn bản nháp của một app không còn chạy thì hỏi: Restore, Not now (lần sau hỏi lại), Discard (xóa). Nhiều app chạy cùng lúc thì mỗi app một bản nháp, không đụng nhau.
 - khôi phục xong thì project vẫn là chưa lưu, `Ctrl+S` ghi vào file cũ của nó. Bản nháp hỏng thì báo lỗi và giữ lại file.
 - danh sách gần đây giữ 8 file, lưu trong settings. File không còn thì báo lỗi và bỏ khỏi danh sách.
+
+## Bước 29: node Pad, Unpad và chữ ký ECDSA dạng thô
+- đệm dữ liệu cho đủ khối và bỏ phần đệm: PKCS#7, ISO 7816-4, byte 0.
+- ECDSA Sign và Verify chọn được chữ ký dạng DER hoặc `r || s`.
+
+Chi tiết đã chốt:
+- `block size` là input kiểu number, mặc định 16. PKCS#7 tối đa 255, hai kiểu còn lại tối đa 65536.
+- PKCS#7 và ISO 7816-4 luôn thêm ít nhất một byte. Kiểu byte 0 không thêm gì nếu dữ liệu đã đủ khối, và lúc bỏ đệm không phân biệt được với byte 0 của dữ liệu, node có nhắc.
+- Unpad kiểm tra phần đệm, sai thì báo lỗi.
+- ECDSA có thêm lựa chọn `Format`, mặc định DER nên project cũ không đổi. Dạng thô dài cố định theo đường cong, ví dụ P-256 là 64 byte, là dạng mà JWT và WebCrypto dùng.
+- chữ ký thô sai độ dài thì kết quả là `false` và node ghi độ dài đúng.
+- so với thư viện `cryptography` của Python trên cả 8 đường cong, theo cả hai chiều.

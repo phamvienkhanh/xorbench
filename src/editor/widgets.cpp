@@ -331,6 +331,16 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         }
         draw->AddRectFilled(at(0.66f, 0.22f), at(0.86f, 0.78f), ink, size * 0.05f);
         break;
+    case NodeIcon::Pad:
+    case NodeIcon::Unpad: {
+        // Một khối: phần dữ liệu đặc, phần đệm rỗng, dấu cộng hoặc trừ ở trên.
+        draw->AddRectFilled(at(0.14f, 0.48f), at(0.54f, 0.82f), ink, size * 0.05f);
+        draw->AddRect(at(0.60f, 0.48f), at(0.86f, 0.82f), ink, size * 0.05f, line);
+        stroke(at(0.61f, 0.26f), at(0.85f, 0.26f));
+        if (icon == NodeIcon::Pad)
+            stroke(at(0.73f, 0.14f), at(0.73f, 0.38f));
+        break;
+    }
     case NodeIcon::Length:
         // Thước kẻ.
         draw->AddRect(at(0.10f, 0.32f), at(0.90f, 0.68f), ink, size * 0.05f, line);

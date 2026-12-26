@@ -726,6 +726,31 @@ void testEc()
     CHECK(run(std::make_unique<EcdsaSignNode>(), {}).error.empty());  // node vừa thêm thì chưa báo lỗi
 }
 
+// Chữ ký dạng thô r || s: dài cố định, đổi qua lại được với DER.
+void testEcdsaRaw()
+{
+    const Bytes data = toBytes("message");
+    const std::size_t sizes[] = {64, 96, 132, 56, 64, 64, 96, 128};
+    for (int curve = 0; curve < 8; ++curve) {
+        const auto key = generate(std::make_unique<EcKeygenNode>(), curve);
+        const auto verify = [&](const Bytes& d, const Bytes& signature, int format) {
+            const Run v = run(std::make_unique<EcdsaVerifyNode>(), {d, signature, key[1]}, {0, format});
+            CHECK(v.error.empty());
+            return v.out[0];
+        };
+        // Lặp lại để gặp r hoặc s có byte 0 ở đầu.
+        for (int i = 0; i < 20; ++i) {
+            const Run s = run(std::make_unique<EcdsaSignNode>(), {data, key[0]}, {0, 1});
+            CHECK(s.error.empty() && s.out[0].size() == sizes[curve] && verify(data, s.out[0], 1) == yes);
+            CHECK(verify(toBytes("other"), s.out[0], 1) == no && verify(data, s.out[0], 0) == no);
+        }
+        const Bytes der = run(std::make_unique<EcdsaSignNode>(), {data, key[0]}, {0, 0}).out[0];
+        CHECK(verify(data, der, 0) == yes && verify(data, der, 1) == no);
+        CHECK(verify(data, Bytes(sizes[curve], 0), 1) == no && verify(data, Bytes(sizes[curve], 0xff), 1) == no);
+        CHECK(verify(data, Bytes(sizes[curve] - 1, 1), 1) == no);
+    }
+}
+
 void testRsa()
 {
     const auto a = generate(std::make_unique<RsaKeygenNode>());
@@ -1586,6 +1611,59 @@ void testChaCha()
     CHECK(encrypt({plain, key, Bytes(8)}).error == "Nonce must be 12 bytes, got 8");
     CHECK(decrypt({plain, key, nonce, {}, Bytes(4)}).error == "Tag must be 16 bytes, got 4");
     CHECK(encrypt({}).error.empty());  // node vừa thêm thì chưa báo lỗi
+}
+
+void testPad()
+{
+    enum { Pkcs7, Iso7816, Zero };
+    const auto pad = [](const Bytes& data, const char* block, int scheme) {
+        return run(std::make_unique<PadNode>(), {data, toBytes(block)}, {scheme});
+    };
+    const auto unpad = [](const Bytes& data, const char* block, int scheme) {
+        return run(std::make_unique<UnpadNode>(), {data, toBytes(block)}, {scheme});
+    };
+    CHECK(hex(pad({1, 2, 3}, "8", Pkcs7).out[0]) == "0102030505050505");
+    CHECK(hex(pad({1, 2, 3}, "8", Iso7816).out[0]) == "0102038000000000");
+    CHECK(hex(pad({1, 2, 3}, "8", Zero).out[0]) == "0102030000000000");
+    CHECK(hex(pad({1, 2}, "2", Pkcs7).out[0]) == "01020202" && hex(pad({1, 2}, "2", Iso7816).out[0]) == "01028000");
+    CHECK(hex(pad({1, 2}, "2", Zero).out[0]) == "0102");
+
+    for (const int scheme : {Pkcs7, Iso7816, Zero})
+        for (const char* block : {"1", "8", "16", "255"})
+            for (std::size_t size = 1; size < 40; ++size) {
+                const Bytes data(size, 0x80);  // byte dễ nhầm với phần đệm ISO
+                const Run padded = pad(data, block, scheme);
+                CHECK(padded.error.empty() && padded.out[0].size() % static_cast<std::size_t>(std::stoi(block)) == 0);
+                CHECK(unpad(padded.out[0], block, scheme).out[0] == data);
+            }
+
+    // Đệm của Pad khớp với đệm mà AES-CBC tự thêm.
+    const Bytes key(16, 1);
+    const Bytes text = toBytes("hello");
+    CHECK(aes(true, "CBC", text, key, key).data
+          == aes(true, "CBC", pad(text, "16", Pkcs7).out[0], key, key, {}, {}, false).data);
+
+    CHECK(unpad(unhex("0102030405060700"), "8", Pkcs7).error == "Bad PKCS#7 padding");
+    CHECK(unpad(unhex("0102030405060302"), "8", Pkcs7).error == "Bad PKCS#7 padding");
+    CHECK(unpad(unhex("0909090909090909"), "8", Pkcs7).error == "Bad PKCS#7 padding");
+    CHECK(unpad(unhex("0102030405060000"), "8", Iso7816).error == "Bad ISO 7816-4 padding");
+    CHECK(unpad(unhex("80000000"), "2", Iso7816).error == "Bad ISO 7816-4 padding");
+    CHECK(unpad(Bytes(4), "4", Zero).out[0] == Bytes(1));  // Zero chỉ thêm tối đa block - 1 byte
+    CHECK(unpad({1, 2, 3}, "2", Pkcs7).error == "Data must be a multiple of 2 bytes, got 3");
+    CHECK(pad({1}, "256", Pkcs7).error == "Block size must be 1 to 255" && pad({1}, "256", Zero).error.empty());
+    CHECK(!pad({1}, "0", Zero).error.empty() && !pad({1}, "", Pkcs7).error.empty() && !pad({1}, "x", Pkcs7).error.empty());
+    CHECK(pad({}, "16", Pkcs7).error.empty() && pad({}, "16", Pkcs7).out[0].empty());  // chưa nhập gì
+
+    Bench bench;
+    const NodeId source = bench.add("Hex");
+    const NodeId padder = bench.add("Pad");
+    const NodeId back = bench.add("Unpad");
+    CHECK(bench.graph.connect(source, 0, padder, 0) && bench.graph.connect(padder, 0, back, 0));
+    evaluate(bench.graph);  // dữ liệu rỗng từ dây: thêm nguyên một khối
+    CHECK(bench.graph.find(padder)->outputValue(0) == Bytes(16, 16) && bench.graph.find(back)->error().empty());
+    bench.graph.find(source)->setLocal(0, {5});
+    evaluate(bench.graph);
+    CHECK(bench.graph.find(back)->outputValue(0) == Bytes{5});
 }
 
 void testLength()
@@ -2785,6 +2863,7 @@ int main()
     testHiddenPorts();
     testCurve25519();
     testEc();
+    testEcdsaRaw();
     testRsa();
     testKeyVectors();
     testLabels();
@@ -2804,6 +2883,7 @@ int main()
     testNumberBytes();
     testChaCha();
     testEncode();
+    testPad();
     testLength();
     testKdf();
     testKdfChanges();

@@ -63,6 +63,8 @@ const std::vector<NodeType>& builtinNodes()
         {"ChaCha20 Decrypt", "ChaCha20-Poly1305", "ChaCha20", NodeIcon::Decrypt, make<ChaChaDecryptNode>},
         {"Length", "Count bytes or characters", "Tools", NodeIcon::Length, make<LengthNode>},
         {"Pack", "Build data by a layout", "Tools", NodeIcon::Pack, make<PackNode>},
+        {"Pad", "PKCS#7, ISO 7816-4, zero", "Tools", NodeIcon::Pad, make<PadNode>},
+        {"Unpad", "Remove padding", "Tools", NodeIcon::Unpad, make<UnpadNode>},
     };
     return types;
 }
