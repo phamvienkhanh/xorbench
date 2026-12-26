@@ -1899,6 +1899,15 @@ void testGroupRandom()
             renamed[bench.placed[i].id] = copy.nodes[i].id;
         CHECK(results(copy.graph, renamed) == before);
 
+        // Chép rồi dán: qua một graph trung gian không bao giờ được tính.
+        Project clipboard;
+        const auto kept = copyNodes(graph, bench.placed, top, true, clipboard.graph, clipboard.nodes, 0, 0.0f, types);
+        Project pasted;
+        copyNodes(clipboard.graph, clipboard.nodes, kept, true, pasted.graph, pasted.nodes, 0, 0.0f, types);
+        for (std::size_t i = 0; i < bench.placed.size(); ++i)
+            renamed[bench.placed[i].id] = pasted.nodes[i].id;
+        CHECK(pasted.graph.links().size() == groupedLinks.size() && results(pasted.graph, renamed) == before);
+
         for (std::size_t i = 0; i < groups.size(); ++i)
             bench.undo();
         CHECK(results(graph, {}) == before && std::set<Link>(graph.links().begin(), graph.links().end()) == links);
@@ -1922,6 +1931,26 @@ void testGroupRandom()
         }
     }
     CHECK(grouped > 150);
+}
+
+// Bản sao của Write File không tự ghi file.
+void testCopyAutoWrite()
+{
+    const fs::path out = tempDir() / "copy.bin";
+    Bench bench;
+    const NodeId data = bench.add("Hex");
+    const NodeId writer = bench.add("Write File");
+    bench.graph.find(data)->setLocal(0, toBytes("one"));
+    bench.graph.find(writer)->setLocal(1, toBytes(out.string()));
+    bench.graph.find(writer)->setToggle(0, true);
+    Project copy;
+    copyNodes(bench.graph, bench.placed, {data, writer}, true, copy.graph, copy.nodes, 0, 0.0f, builtinNodes());
+    CHECK(bench.graph.connect(data, 0, writer, 0));
+    evaluate(bench.graph);
+    CHECK(fs::remove(out));
+    copyNodes(bench.graph, bench.placed, {data, writer}, true, copy.graph, copy.nodes, 0, 0.0f, builtinNodes());
+    evaluate(copy.graph);
+    CHECK(copy.graph.links().size() == 1 && !fs::exists(out));
 }
 
 void testGroupFiles()
@@ -2518,6 +2547,7 @@ int main()
     testGroupTypes();
     testGroupRandom();
     testGroupFiles();
+    testCopyAutoWrite();
     testPackAes();
     testHistory();
     testHistoryDelete();

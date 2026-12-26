@@ -157,6 +157,9 @@ private:
     void addNode(int type, ImVec2 pos);
     void removeSelected();
     void duplicateSelected();
+    void copySelected();
+    void paste();
+    void selectAll();
     void disconnectSelected();
     int typeOf(NodeId id) const;
     void moveSelected(ImVec2 origin);
@@ -193,6 +196,8 @@ private:
     Graph graph_;
     std::vector<Placed> placed_;
     std::set<NodeId> selection_;
+    Project clipboard_;  // các node đã chép, dán được cả sau khi mở project khác
+    std::set<NodeId> clipboardIds_;  // những node nằm ngoài cùng trong clipboard_
     History history_;
     float footerHeight_ = 0;  // phần dưới panel thuộc tính, đo ở frame trước
     HexFocus hex_;
@@ -208,6 +213,7 @@ private:
     bool panning_ = false;
     std::optional<ImVec4> minimapDrag_;  // vùng world minimap đang thể hiện, giữ cố định trong lúc kéo
     bool contextClick_ = false;          // click phải của frame trước, chờ xử lý
+    ImVec2 pointer_;                     // con trỏ chuột, hoặc giữa canvas nếu chuột ở ngoài, tọa độ world
     ImVec2 addPos_;                      // chỗ đặt node chọn từ menu trên nền canvas, tọa độ world
 
     bool libraryCollapsed_ = false;

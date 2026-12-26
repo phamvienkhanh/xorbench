@@ -313,6 +313,53 @@ NodeView Editor::viewOf(const Placed& p) const
     return view(input, output, message, !node.error().empty(), node.inactive());
 }
 
+void Editor::copySelected()
+{
+    clipboard_ = Project{};
+    clipboardIds_ = copyNodes(graph_, projectNodes(), selection_, true, clipboard_.graph, clipboard_.nodes, 0, 0.0f, types_);
+}
+
+// Đặt các node đã chép vào nhóm đang mở, giữa chúng là con trỏ chuột.
+void Editor::paste()
+{
+    if (clipboardIds_.empty())
+        return;
+    ImVec4 box(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
+    for (const ProjectNode& p : clipboard_.nodes)
+        if (clipboardIds_.contains(p.id))
+            box = ImVec4(std::min(box.x, p.x), std::min(box.y, p.y), std::max(box.z, p.x), std::max(box.w, p.y));
+    ImVec2 move(pointer_.x - (box.x + box.z + theme_.nodeWidth) * 0.5f,
+                pointer_.y - (box.y + box.w + theme_.headerHeight) * 0.5f);
+    // Dán nhiều lần tại một chỗ thì xếp lệch nhau.
+    const auto taken = [&] {
+        return std::any_of(placed_.begin(), placed_.end(), [&](const Placed& p) {
+            return shown(p) && std::any_of(clipboard_.nodes.begin(), clipboard_.nodes.end(), [&](const ProjectNode& c) {
+                return clipboardIds_.contains(c.id) && std::abs(c.x + move.x - p.pos.x) < 1.0f
+                       && std::abs(c.y + move.y - p.pos.y) < 1.0f;
+            });
+        });
+    };
+    while (taken())
+        move = ImVec2(move.x + 24.0f, move.y + 24.0f);
+
+    std::vector<ProjectNode> nodes = projectNodes();
+    selection_ = copyNodes(clipboard_.graph, clipboard_.nodes, clipboardIds_, true, graph_, nodes, view_, 0.0f, types_);
+    for (ProjectNode& p : nodes) {
+        if (selection_.contains(p.id)) {
+            p.x += move.x;
+            p.y += move.y;
+        }
+    }
+    restorePlaced(nodes);
+}
+
+void Editor::selectAll()
+{
+    for (const Placed& p : placed_)
+        if (shown(p))
+            selection_.insert(p.id);
+}
+
 void Editor::disconnectSelected()
 {
     const std::vector<Link> links = graph_.links();
@@ -414,6 +461,21 @@ void Editor::handleKeys()
         // Không đang nhập ô hex nào: Delete xóa các node đang chọn.
         if (!selection_.empty() && ImGui::IsKeyPressed(ImGuiKey_Delete, false))
             removeSelected();
+        if (dragging)
+            return;
+        if (!io.KeyCtrl) {
+            if (ImGui::IsKeyPressed(ImGuiKey_F, false))
+                fitView();
+        } else if (ImGui::IsKeyPressed(ImGuiKey_A, false)) {
+            selectAll();
+        } else if (ImGui::IsKeyPressed(ImGuiKey_C, false) && canGroup()) {
+            copySelected();
+        } else if (ImGui::IsKeyPressed(ImGuiKey_X, false) && canGroup()) {
+            copySelected();
+            removeSelected();
+        } else if (ImGui::IsKeyPressed(ImGuiKey_V, false)) {
+            paste();
+        }
         return;
     }
 

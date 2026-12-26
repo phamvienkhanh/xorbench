@@ -25,7 +25,7 @@ void copyState(const Node& from, Node& to)
         to.setInputLabel(i, from.inputs()[i].label);
     }
     for (int i = 0; i < static_cast<int>(from.toggles().size()); ++i)
-        to.setToggle(i, from.toggles()[i].on);
+        to.setToggle(i, from.toggles()[i].on && !from.toggles()[i].actsOutside);  // bản sao không tự ghi file
     for (int i = 0; i < static_cast<int>(from.numbers().size()); ++i)
         to.setNumber(i, from.numbers()[i].value);
     for (int i = 0; i < static_cast<int>(from.outputs().size()); ++i)

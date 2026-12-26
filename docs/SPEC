@@ -444,3 +444,15 @@ Chi tiết đã chốt:
 - key 32 byte, nonce 12 byte, tag 16 byte; sai độ dài thì báo cần bao nhiêu và đang có bao nhiêu.
 - sai key, nonce, aad, tag hoặc dữ liệu bị sửa thì báo lỗi và không đưa ra dữ liệu.
 - unit test theo vector của RFC 8439, so thêm với thư viện Python.
+
+## Bước 24: chép, dán và phím tắt trên canvas
+- `Ctrl+C`, `Ctrl+X`, `Ctrl+V` với các node đang chọn, giữ dây giữa chúng.
+- `Ctrl+A` chọn tất cả, `F` đưa mọi node vào tầm nhìn.
+
+Chi tiết đã chốt:
+- dán vào nhóm đang mở, tại con trỏ chuột; chuột ở ngoài canvas thì dán vào giữa canvas. Dán nhiều lần tại một chỗ thì xếp lệch nhau. Các node vừa dán được chọn.
+- chỉ giữ dây giữa các node cùng được chép; dây nối ra ngoài thì bỏ. Chép nhóm là chép mọi thứ bên trong.
+- các node đã chép được giữ trong app, dán được sang project mở sau đó, mất khi đóng app.
+- bản sao của Write File luôn tắt Auto write, kể cả khi dùng Duplicate, để không tự ghi đè file.
+- `Ctrl+A` và `F` chỉ tính những node trong nhóm đang mở.
+- đang nhập trong ô text hoặc lưới hex thì các phím này không có tác dụng với node.
