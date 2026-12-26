@@ -1,0 +1,64 @@
+# XorBench
+
+Công cụ mật mã trực quan dạng node-based. Xem [docs/SPEC](docs/SPEC).
+
+## Cài thư viện phụ thuộc
+
+Cần trình biên dịch C++20, CMake >= 3.24, Ninja, GLFW >= 3.3, OpenGL, OpenSSL 3.x và zenity (hộp thoại chọn file).
+
+Fedora (dnf):
+
+```sh
+sudo dnf install git gcc-c++ cmake ninja-build glfw-devel libglvnd-devel openssl-devel zenity
+```
+
+Debian/Ubuntu (apt), cần bản phân phối có CMake >= 3.24 và OpenSSL 3 (ví dụ Ubuntu 24.04, Debian 12):
+
+```sh
+sudo apt install git g++ cmake ninja-build libglfw3-dev libgl-dev libssl-dev zenity
+```
+
+## Lấy mã nguồn
+
+Dear ImGui, portable-file-dialogs và nlohmann/json là git submodule, nên clone kèm submodule:
+
+```sh
+git clone --recurse-submodules <url> XorBench
+```
+
+Nếu đã clone mà thiếu thư viện trong `3rd/`:
+
+```sh
+git submodule update --init
+```
+
+## Build và chạy
+
+```sh
+cmake --preset debug
+cmake --build --preset debug
+./build/debug/xorbench
+```
+
+Bản release: thay `debug` bằng `release`.
+
+## Unit test
+
+```sh
+ctest --preset debug
+```
+
+## Thao tác
+
+- Click tên nhóm trong panel trái để đóng/mở nhóm.
+- Kéo node từ panel trái vào canvas; kéo node để di chuyển.
+- Kéo từ port này sang port kia để nối; kéo đầu dây ra khỏi port input để ngắt.
+- Kéo trên nền canvas để khoanh vùng chọn nhiều node; kéo một node trong nhóm để di chuyển cả nhóm.
+- Giữ `Space` và kéo chuột để di chuyển canvas; click hoặc kéo trên minimap để nhảy tới vùng khác.
+- Lăn chuột trên canvas để zoom quanh con trỏ; thanh `- 100% +` phía trên minimap cũng zoom được, click vào số phần trăm để về 100%.
+- Click phải vào node: nhân bản, ngắt mọi dây, xóa. Click phải vào nền canvas: thêm node.
+- Panel thuộc tính hiện khi có node được chọn; nút mũi tên ở hai mép canvas để đóng/mở panel.
+- Nút bánh răng: import/export project (JSON, không mã hóa), hiệu ứng trên dây, FPS.
+- Node Random và Keygen chỉ tạo giá trị mới khi bấm `Generate`.
+- `Delete`: xóa các node đang chọn.
+- Ô hex: click rồi gõ 2 ký tự; `Backspace` xóa và lùi; `Esc` thoát ô.

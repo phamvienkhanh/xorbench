@@ -1,0 +1,45 @@
+#include "project/settings.h"
+
+#include <cstdlib>
+#include <fstream>
+
+#include "nlohmann/json.hpp"
+
+using nlohmann::json;
+
+std::filesystem::path settingsPath()
+{
+    const char* config = std::getenv("XDG_CONFIG_HOME");
+    if (config != nullptr && config[0] == '/')
+        return std::filesystem::path(config) / "xorbench/settings.json";
+    const char* home = std::getenv("HOME");
+    if (home != nullptr && home[0] == '/')
+        return std::filesystem::path(home) / ".config/xorbench/settings.json";
+    return {};
+}
+
+Settings loadSettings(const std::filesystem::path& path)
+{
+    try {
+        std::ifstream in(path);
+        const json root = json::parse(in);
+        Settings settings;
+        const int flow = root.at("flow").get<int>();
+        if (flow >= 0 && flow <= static_cast<int>(FlowMode::Always))
+            settings.flow = static_cast<FlowMode>(flow);
+        settings.showFps = root.at("showFps").get<bool>();
+        return settings;
+    } catch (const json::exception&) {
+        return {};
+    }
+}
+
+bool saveSettings(const std::filesystem::path& path, const Settings& settings)
+{
+    std::error_code ec;
+    std::filesystem::create_directories(path.parent_path(), ec);
+    std::ofstream out(path);
+    out << json{{"flow", static_cast<int>(settings.flow)}, {"showFps", settings.showFps}}.dump(2) << '\n';
+    out.close();
+    return !out.fail();
+}

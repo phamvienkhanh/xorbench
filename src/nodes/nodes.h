@@ -1,0 +1,278 @@
+#pragma once
+
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "core/node.h"
+#include "core/registry.h"
+
+class ReadFileNode : public Node {
+public:
+    ReadFileNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class WriteFileNode : public Node {
+public:
+    WriteFileNode();
+    const char* actionLabel() const override { return "Write"; }
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    std::string act() override;
+    std::string write();
+
+    std::optional<Bytes> lastData_;  // dữ liệu từ port data ở lần tính trước
+    bool hasData_ = false;
+};
+
+class XorNode : public Node {
+public:
+    XorNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class HexNode : public Node {
+public:
+    HexNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class TextNode : public Node {
+public:
+    TextNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+// Byte ngẫu nhiên chỉ đổi khi bấm nút, không đổi mỗi lần tính lại.
+class RandomNode : public Node {
+public:
+    RandomNode();
+    const char* actionLabel() const override { return "Generate"; }
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    std::string act() override;
+};
+
+class HashNode : public Node {
+public:
+    HashNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class HmacNode : public Node {
+public:
+    HmacNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class AesEncryptNode : public Node {
+public:
+    AesEncryptNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+};
+
+class AesDecryptNode : public Node {
+public:
+    AesDecryptNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+};
+
+class RsaKeygenNode : public Node {
+public:
+    RsaKeygenNode();
+    std::string label() const override;
+    const char* actionLabel() const override { return "Generate"; }
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    std::string act() override;
+};
+
+class RsaEncryptNode : public Node {
+public:
+    RsaEncryptNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+};
+
+class RsaDecryptNode : public Node {
+public:
+    RsaDecryptNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+};
+
+class RsaSignNode : public Node {
+public:
+    RsaSignNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class RsaVerifyNode : public Node {
+public:
+    RsaVerifyNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class EcKeygenNode : public Node {
+public:
+    EcKeygenNode();
+    std::string label() const override;
+    const char* actionLabel() const override { return "Generate"; }
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    std::string act() override;
+};
+
+class EcdhNode : public Node {
+public:
+    EcdhNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class EcdsaSignNode : public Node {
+public:
+    EcdsaSignNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class EcdsaVerifyNode : public Node {
+public:
+    EcdsaVerifyNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+// Tạo khóa X25519 hoặc Ed25519, đều là 32 byte thô.
+class RawKeygenNode : public Node {
+public:
+    explicit RawKeygenNode(const char* type);
+    const char* actionLabel() const override { return "Generate"; }
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    std::string act() override;
+
+    const char* type_;
+};
+
+class X25519Node : public Node {
+public:
+    X25519Node();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class Ed25519SignNode : public Node {
+public:
+    Ed25519SignNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class Ed25519VerifyNode : public Node {
+public:
+    Ed25519VerifyNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+class CompareNode : public Node {
+public:
+    CompareNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+};
+
+// Đưa data sang một trong hai output; output kia không hoạt động.
+class BranchNode : public Node {
+public:
+    BranchNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+// Chọn a hoặc b. Input không được chọn có thể đang lỗi hoặc không hoạt động.
+class SelectNode : public Node {
+public:
+    SelectNode();
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    bool needsInput(int i) const override;
+};
+
+class CheckNode : public Node {
+public:
+    CheckNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+};
+
+class LogicNode : public Node {
+public:
+    LogicNode();
+    std::string label() const override;
+
+private:
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+};
+
+const std::vector<NodeType>& builtinNodes();

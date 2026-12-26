@@ -1,0 +1,90 @@
+cmake_minimum_required(VERSION 3.24)
+project(XorBench LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+find_package(OpenSSL 3.0 REQUIRED)
+find_package(OpenGL REQUIRED)
+find_package(Threads REQUIRED)
+find_package(glfw3 3.3 REQUIRED)
+
+set(IMGUI_DIR ${PROJECT_SOURCE_DIR}/3rd/imgui)
+set(PFD_DIR ${PROJECT_SOURCE_DIR}/3rd/portable-file-dialogs)
+set(JSON_DIR ${PROJECT_SOURCE_DIR}/3rd/json/single_include)
+if(NOT EXISTS ${IMGUI_DIR}/imgui.cpp OR NOT EXISTS ${PFD_DIR}/portable-file-dialogs.h
+   OR NOT EXISTS ${JSON_DIR}/nlohmann/json.hpp)
+    message(FATAL_ERROR "Thiếu submodule. Chạy: git submodule update --init")
+endif()
+
+add_library(imgui STATIC
+    ${IMGUI_DIR}/imgui.cpp
+    ${IMGUI_DIR}/imgui_draw.cpp
+    ${IMGUI_DIR}/imgui_tables.cpp
+    ${IMGUI_DIR}/imgui_widgets.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_glfw.cpp
+    ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
+    ${IMGUI_DIR}/misc/cpp/imgui_stdlib.cpp
+)
+target_include_directories(imgui SYSTEM PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
+target_link_libraries(imgui PUBLIC glfw OpenGL::GL)
+
+set(WARNINGS $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall -Wextra -Wpedantic>)
+
+# core không phụ thuộc ImGui hay OpenSSL; nodes phụ thuộc core và OpenSSL.
+add_library(xorbench_core STATIC
+    src/core/graph.cpp
+    src/core/value.cpp
+    src/core/evaluator.cpp
+)
+target_include_directories(xorbench_core PUBLIC src)
+target_link_libraries(xorbench_core PUBLIC Threads::Threads)
+target_compile_options(xorbench_core PRIVATE ${WARNINGS})
+
+add_library(xorbench_nodes STATIC
+    src/nodes/io.cpp
+    src/nodes/xor.cpp
+    src/nodes/hex.cpp
+    src/nodes/text.cpp
+    src/nodes/random.cpp
+    src/nodes/compare.cpp
+    src/nodes/logic.cpp
+    src/nodes/hash.cpp
+    src/nodes/aes.cpp
+    src/nodes/pkey.cpp
+    src/nodes/rsa.cpp
+    src/nodes/ec.cpp
+    src/nodes/curve25519.cpp
+    src/nodes/registry.cpp
+)
+target_link_libraries(xorbench_nodes PUBLIC xorbench_core PRIVATE OpenSSL::Crypto)
+target_compile_options(xorbench_nodes PRIVATE ${WARNINGS})
+
+# Lưu và nạp project, settings. Không phụ thuộc ImGui.
+add_library(xorbench_project STATIC
+    src/project/project.cpp
+    src/project/settings.cpp
+)
+target_include_directories(xorbench_project SYSTEM PRIVATE ${JSON_DIR})
+target_link_libraries(xorbench_project PUBLIC xorbench_core)
+target_compile_options(xorbench_project PRIVATE ${WARNINGS})
+
+add_executable(xorbench
+    src/app/main.cpp
+    src/editor/editor.cpp
+    src/editor/canvas.cpp
+    src/editor/panels.cpp
+    src/editor/widgets.cpp
+)
+target_include_directories(xorbench SYSTEM PRIVATE ${PFD_DIR})
+target_link_libraries(xorbench PRIVATE xorbench_nodes xorbench_project imgui)
+target_compile_options(xorbench PRIVATE ${WARNINGS})
+
+include(CTest)
+if(BUILD_TESTING)
+    add_executable(xorbench_tests tests/tests.cpp)
+    target_link_libraries(xorbench_tests PRIVATE xorbench_nodes xorbench_project)
+    target_compile_options(xorbench_tests PRIVATE ${WARNINGS})
+    add_test(NAME xorbench_tests COMMAND xorbench_tests)
+endif()

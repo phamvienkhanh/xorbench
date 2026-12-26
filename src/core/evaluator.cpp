@@ -1,0 +1,71 @@
+#include "core/evaluator.h"
+
+#include <set>
+
+void evaluate(Graph& graph)
+{
+    graph.dropHiddenLinks();
+    for (const auto& entry : graph.nodes())
+        entry.second->pollJob();
+    std::set<NodeId> visited;
+
+    const auto visit = [&](const auto& self, NodeId id) -> void {
+        if (!visited.insert(id).second)
+            return;
+        for (const Link& link : graph.links())
+            if (link.to == id)
+                self(self, link.from);
+
+        Node& node = *graph.find(id);
+        if (!node.dirty_)
+            return;
+        node.dirty_ = false;
+
+        std::vector<bool> connected(node.inputs().size(), false);
+        for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
+            const Link* link = graph.linkTo(id, i);
+            if (link == nullptr) {
+                node.inputValues_[i] = node.inputs()[i].local;
+                continue;
+            }
+            const Node& source = *graph.find(link->from);
+            connected[i] = true;
+            node.inputValues_[i] =
+                convert(source.outputValues_[link->fromPort], source.outputs()[link->fromPort].type, node.inputs()[i].type);
+        }
+        bool waiting = false;
+        bool inactive = false;
+        for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
+            if (!connected[i] || !node.needsInput(i))
+                continue;
+            const Link* link = graph.linkTo(id, i);
+            const OutputState state = graph.find(link->from)->outputState(link->fromPort);
+            waiting = waiting || state == OutputState::Waiting;
+            inactive = inactive || state == OutputState::Inactive;
+        }
+
+        std::vector<Bytes> out(node.outputs().size());
+        node.inactive_ = inactive;
+        node.waiting_ = waiting && !inactive;
+        node.outputStates_.assign(out.size(), inactive  ? OutputState::Inactive
+                                              : waiting ? OutputState::Waiting
+                                                        : OutputState::Ready);
+        node.status_.clear();
+        node.error_.clear();
+        node.keyInfo_.clear();
+        if (!waiting && !inactive)
+            node.error_ = node.compute(connected, out);
+        if (!node.error_.empty())
+            out.assign(out.size(), Bytes{});
+        if (out != node.outputValues_)
+            ++node.revision_;
+        node.outputValues_ = std::move(out);
+
+        for (const Link& link : graph.links())
+            if (link.from == id)
+                graph.find(link.to)->dirty_ = true;
+    };
+
+    for (const auto& entry : graph.nodes())
+        visit(visit, entry.first);
+}

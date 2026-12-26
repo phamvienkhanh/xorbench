@@ -1,0 +1,168 @@
+#pragma once
+
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "core/graph.h"
+#include "core/registry.h"
+#include "editor/hex_edit.h"
+#include "editor/theme.h"
+#include "imgui.h"
+#include "project/project.h"
+#include "project/settings.h"
+
+namespace pfd {
+class open_file;
+class save_file;
+}  // namespace pfd
+
+// Toàn bộ giao diện: panel thư viện (trái), canvas (giữa), panel thuộc tính (phải).
+class Editor {
+public:
+    Editor(const Theme& theme, const std::vector<NodeType>& types, std::filesystem::path settingsFile);
+    ~Editor();
+
+    // Gọi một lần mỗi frame, giữa ImGui::NewFrame() và ImGui::Render().
+    void frame(float scale);
+
+private:
+    // Editor giữ vị trí; thứ tự trong vector là thứ tự vẽ (cuối = trên cùng).
+    struct Placed {
+        NodeId id;
+        int type;    // chỉ số trong types_
+        ImVec2 pos;  // tọa độ world
+    };
+
+    // Ô hex đang được nhập.
+    struct HexFocus {
+        NodeId node = 0;
+        int input = 0;
+        HexCursor cursor;
+        bool follow = false;  // cuộn panel tới con trỏ
+    };
+
+    struct WireDrag {
+        NodeId node;
+        int port;
+        bool fromInput;
+    };
+
+    struct PortRef {
+        NodeId node;
+        int port;
+    };
+
+    // Hiệu ứng dữ liệu chạy của một dây: bắt đầu lại khi nguồn hoặc giá trị đổi.
+    struct Flow {
+        NodeId from;
+        int fromPort;
+        unsigned revision;
+        double start;
+    };
+
+    enum class DialogPurpose {
+        NodePath,
+        Import,
+        Export,
+    };
+
+    void drawLibrary();
+    void drawProperties();
+    void drawSelectionSummary();
+    void drawPanelHeader(int type, const std::string& title);
+    void drawInput(NodeId id, Node& node, int input, float height);
+    void drawChoices(Node& node);
+    void drawLibraryCard(int type);
+    void drawNodeFooter(NodeId id, Node& node);
+    void drawHexGrid(NodeId id, int input, const Bytes& data, bool editable, float height);
+    void drawCanvas();
+    void handleCanvasClick(ImVec2 origin);
+    void handleContextClick(ImVec2 origin);
+    void drawContextMenu();
+    void drawAddMenu();
+    void drawSettings();
+    void drawImportConfirm();
+    void drawNotice(ImVec2 canvasMin, ImVec2 size);
+    void drawLinks(const std::map<std::pair<NodeId, int>, std::pair<ImVec2, ImVec2>>& ends);
+    void toggleLibrary();
+    void setZoom(float zoom, ImVec2 anchor);
+    float worldScale() const { return scale_ * zoom_; }  // số pixel trên một đơn vị world
+    void drawMinimap(ImVec2 canvasMin, ImVec2 size);
+    std::optional<PortRef> wireTarget(ImVec2 origin) const;
+    bool acceptsWire(NodeId node, int port) const;
+    void finishWireDrag(ImVec2 origin);
+    void updatePropertiesVisibility(float canvasWidth);
+
+    void addNode(int type, ImVec2 pos);
+    void removeSelected();
+    void duplicateSelected();
+    void disconnectSelected();
+    int typeOf(NodeId id) const;
+    void moveSelected(ImVec2 origin);
+    void runAction(NodeId id);
+    void handleKeys();
+    void openDialog(NodeId id, int input);
+    void pollDialog();
+    void setPath(const std::string& path);
+    void openProjectDialog(DialogPurpose purpose);
+    void finishDialog(const std::string& path);
+    void importFrom(const std::string& path);
+    void exportTo(const std::string& path);
+    void applyProject(Project project);
+    void notify(std::string text, bool failed);
+
+    Theme theme_;
+    const std::vector<NodeType>& types_;
+    float scale_ = 1.0f;
+
+    Graph graph_;
+    std::vector<Placed> placed_;
+    std::set<NodeId> selection_;
+    float footerHeight_ = 0;  // phần dưới panel thuộc tính, đo ở frame trước
+    HexFocus hex_;
+
+    ImVec2 pan_;  // độ dời của gốc world so với góc canvas, tọa độ world
+    float zoom_ = 1.0f;
+    bool panning_ = false;
+    std::optional<ImVec4> minimapDrag_;  // vùng world minimap đang thể hiện, giữ cố định trong lúc kéo
+    bool contextClick_ = false;          // click phải của frame trước, chờ xử lý
+    ImVec2 addPos_;                      // chỗ đặt node chọn từ menu trên nền canvas, tọa độ world
+
+    bool libraryCollapsed_ = false;
+    bool propertiesCollapsed_ = false;  // người dùng đã đóng panel bằng nút
+    bool propertiesShown_ = false;
+
+    std::optional<WireDrag> wireDrag_;
+    NodeId dragNode_ = 0;
+    std::optional<ImVec2> marquee_;  // góc bắt đầu của vùng khoanh chọn, tọa độ world
+    ImVec2 grab_;  // khoảng cách từ góc node tới điểm cầm, tọa độ world
+
+    NodeId textEdit_ = 0;  // node Text đang được nhập ngay trên canvas
+    bool textFocus_ = false;
+
+    std::string search_;
+    std::set<std::string> collapsedGroups_;
+    std::vector<std::string> groups_;  // theo thứ tự xuất hiện trong types_
+
+    std::filesystem::path settingsFile_;
+    Settings settings_;
+    std::map<std::pair<NodeId, int>, Flow> flows_;  // theo node và port nhận
+
+    std::optional<Project> pendingImport_;  // chờ người dùng xác nhận thay project
+    std::string notice_;
+    bool noticeFailed_ = false;
+    double noticeUntil_ = 0;
+
+    std::unique_ptr<pfd::open_file> openFile_;
+    std::unique_ptr<pfd::save_file> saveFile_;
+    DialogPurpose dialogPurpose_ = DialogPurpose::NodePath;
+    NodeId dialogNode_ = 0;
+    int dialogInput_ = 0;
+    std::string dialogMessage_;
+};

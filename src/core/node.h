@@ -1,0 +1,223 @@
+#pragma once
+
+#include <chrono>
+#include <functional>
+#include <future>
+#include <stop_token>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "core/value.h"
+
+// Giá trị của input được lấy từ đâu khi port chưa nối.
+enum class InputKind {
+    Data,      // chỉ nhận qua dây
+    Hex,       // người dùng nhập byte dạng hex
+    Text,      // người dùng nhập text
+    OpenPath,  // đường dẫn file để đọc
+    SavePath,  // đường dẫn file để ghi
+};
+
+// Phần thân node nên hiển thị gì. Editor lo việc vẽ.
+enum class BodyKind {
+    Preview,  // một dòng tóm tắt output
+    Path,     // nút chọn đường dẫn
+    Hex,      // lưới byte
+    Text,     // đoạn text
+};
+
+struct InputPort {
+    std::string name;
+    ValueType type;
+    InputKind kind;
+    Bytes local{};  // giá trị dùng khi port chưa nối
+    bool visible = true;  // port không dùng với lựa chọn hiện tại thì ẩn
+};
+
+// Node phía sau có dùng được output này không.
+enum class OutputState {
+    Ready,
+    Waiting,   // chưa có giá trị: node đang lỗi, đang chờ hoặc chưa biết điều kiện
+    Inactive,  // thuộc nhánh không được chọn; các node phía sau không chạy
+};
+
+struct OutputPort {
+    std::string name;
+    ValueType type;
+    bool visible = true;
+};
+
+struct Toggle {
+    std::string label;
+    bool on = false;
+    bool actsOutside = false;  // khi bật, node tự tác động ra ngoài app (ví dụ ghi file)
+    bool visible = true;
+};
+
+// Thuộc tính chọn một trong nhiều giá trị.
+struct Choice {
+    std::string label;
+    std::vector<std::string> options;
+    int selected = 0;
+    bool visible = true;
+
+    const std::string& value() const { return options[selected]; }
+};
+
+// Lớp cha của mọi node: giữ port, giá trị, lỗi. Lớp con chỉ viết logic.
+class Node {
+public:
+    // Kết quả của việc chạy nền: error rỗng thì value trở thành stored().
+    struct JobResult {
+        std::string error;
+        Bytes value;
+    };
+
+    // Việc đang chạy nền được yêu cầu dừng; future chờ nó kết thúc.
+    virtual ~Node() { stop_.request_stop(); }
+    Node(const Node&) = delete;
+    Node& operator=(const Node&) = delete;
+
+    const std::string& title() const { return title_; }  // tên loại node, không đổi
+    virtual std::string label() const { return title_; }  // tên hiển thị, có thể kèm mode và cỡ khóa
+    BodyKind body() const { return body_; }
+    const std::vector<InputPort>& inputs() const { return inputs_; }
+    const std::vector<OutputPort>& outputs() const { return outputs_; }
+    const std::vector<Toggle>& toggles() const { return toggles_; }
+    const std::vector<Choice>& choices() const { return choices_; }
+
+    // Giá trị do nút hành động tạo ra (ví dụ byte ngẫu nhiên), được lưu cùng project.
+    const Bytes& stored() const { return stored_; }
+
+    // Giá trị input đang có hiệu lực (từ dây hoặc local) và output của lần tính gần nhất.
+    const Bytes& inputValue(int i) const { return inputValues_[i]; }
+    const Bytes& outputValue(int i) const { return outputValues_[i]; }
+    const std::string& error() const { return error_; }
+    const std::string& status() const { return status_; }
+    unsigned revision() const { return revision_; }  // tăng mỗi khi output đổi
+    bool busy() const { return job_.valid(); }  // đang chạy nền
+    bool waiting() const { return waiting_; }  // node phía trước đang lỗi
+    bool inactive() const { return inactive_; }  // nằm ở nhánh không được chọn
+    bool canAct() const { return !waiting_ && !inactive_ && !busy(); }
+    OutputState outputState(int i) const { return error_.empty() ? outputStates_[i] : OutputState::Waiting; }
+
+    void setLocal(int input, Bytes value)
+    {
+        inputs_[input].local = std::move(value);
+        dirty_ = true;
+    }
+
+    void setToggle(int i, bool on)
+    {
+        toggles_[i].on = on;
+        dirty_ = true;
+    }
+
+    void setChoice(int i, int selected)
+    {
+        choices_[i].selected = selected;
+        choiceChanged();
+        dirty_ = true;
+    }
+
+    void setStored(Bytes value)
+    {
+        stored_ = std::move(value);
+        dirty_ = true;
+    }
+
+    // Nút hành động riêng của node; nullptr = không có.
+    virtual const char* actionLabel() const { return nullptr; }
+
+    void runAction()
+    {
+        if (!canAct())
+            return;
+        status_.clear();
+        error_ = act();
+    }
+
+protected:
+    Node(std::string title, BodyKind body, std::vector<InputPort> inputs, std::vector<OutputPort> outputs,
+         std::vector<Toggle> toggles = {}, std::vector<Choice> choices = {})
+        : title_(std::move(title)), body_(body), inputs_(std::move(inputs)), outputs_(std::move(outputs)),
+          toggles_(std::move(toggles)), choices_(std::move(choices)), inputValues_(inputs_.size()), outputValues_(outputs_.size()),
+          outputStates_(outputs_.size())
+    {
+    }
+
+    // Tính output từ inputValue(). Trả về thông báo lỗi, rỗng = thành công.
+    // connected[i] cho biết input i có dây hay không.
+    virtual std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) = 0;
+    virtual std::string act() { return {}; }
+
+    // Input không cần thì node vẫn chạy dù node phía trước nó đang chờ hoặc không hoạt động.
+    // Được gọi khi inputValue() đã có giá trị mới.
+    virtual bool needsInput(int) const { return true; }
+
+    // Gọi trong compute(). Mặc định mọi output là Ready.
+    void setOutputState(int i, OutputState state) { outputStates_[i] = state; }
+
+    // Được gọi khi một lựa chọn đổi, để ẩn hiện port và công tắc. Dây ở port bị ẩn sẽ tự ngắt khi tính lại.
+    virtual void choiceChanged() {}
+    void setInputType(int i, ValueType type, InputKind kind)
+    {
+        inputs_[i].type = type;
+        inputs_[i].kind = kind;
+    }
+    void showInput(int i, bool visible) { inputs_[i].visible = visible; }
+    void showOutput(int i, bool visible) { outputs_[i].visible = visible; }
+    void showChoice(int i, bool visible) { choices_[i].visible = visible; }
+    void showToggle(int i, bool visible) { toggles_[i].visible = visible; }
+
+    // Chạy work ở luồng khác. work không được đụng tới node, và nên dừng sớm khi được yêu cầu.
+    void startJob(std::function<JobResult(std::stop_token)> work)
+    {
+        job_ = std::async(std::launch::async, std::move(work), stop_.get_token());
+    }
+
+    // Thông tin về khóa đọc được trong compute(), dùng cho label(). Tự xóa trước mỗi lần tính.
+    const std::string& keyInfo() const { return keyInfo_; }
+    void setKeyInfo(std::string info) { keyInfo_ = std::move(info); }
+
+    void setStatus(std::string status) { status_ = std::move(status); }
+
+private:
+    friend class Graph;
+    friend void evaluate(class Graph& graph);
+
+    // Nhận kết quả nếu việc chạy nền đã xong.
+    void pollJob()
+    {
+        if (!job_.valid() || job_.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
+            return;
+        JobResult result = job_.get();
+        status_.clear();
+        error_ = std::move(result.error);
+        if (error_.empty())
+            setStored(std::move(result.value));
+    }
+
+    std::string title_;
+    BodyKind body_;
+    std::vector<InputPort> inputs_;
+    std::vector<OutputPort> outputs_;
+    std::vector<Toggle> toggles_;
+    std::vector<Choice> choices_;
+    Bytes stored_;
+
+    std::vector<Bytes> inputValues_;
+    std::vector<Bytes> outputValues_;
+    std::vector<OutputState> outputStates_;
+    std::string error_;
+    std::string status_;
+    std::string keyInfo_;
+    unsigned revision_ = 0;
+    bool waiting_ = false;
+    bool inactive_ = false;
+    bool dirty_ = true;
+
+    std::stop_source stop_;
+    std::future<JobResult> job_;
+};

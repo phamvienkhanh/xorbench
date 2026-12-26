@@ -1,0 +1,43 @@
+#pragma once
+
+#include <map>
+#include <memory>
+#include <vector>
+
+#include "core/node.h"
+
+using NodeId = int;  // bắt đầu từ 1; 0 = không có
+
+struct Link {
+    NodeId from;
+    int fromPort;
+    NodeId to;
+    int toPort;
+};
+
+class Graph {
+public:
+    NodeId add(std::unique_ptr<Node> node);
+    void remove(NodeId id);
+
+    Node* find(NodeId id);
+    const std::map<NodeId, std::unique_ptr<Node>>& nodes() const { return nodes_; }
+    const std::vector<Link>& links() const { return links_; }
+
+    // Port tồn tại, đang hiện, hợp kiểu và dây không tạo vòng lặp.
+    bool canConnect(NodeId from, int fromPort, NodeId to, int toPort) const;
+
+    // Trả về false nếu port không tồn tại, đang ẩn, sai kiểu hoặc tạo vòng lặp.
+    // Input đã có dây thì dây cũ bị thay.
+    bool connect(NodeId from, int fromPort, NodeId to, int toPort);
+    void disconnect(NodeId to, int toPort);
+    void dropHiddenLinks();  // ngắt dây ở những port đang ẩn
+    const Link* linkTo(NodeId to, int toPort) const;
+
+private:
+    bool reaches(NodeId from, NodeId target) const;
+
+    std::map<NodeId, std::unique_ptr<Node>> nodes_;
+    std::vector<Link> links_;
+    NodeId nextId_ = 1;
+};

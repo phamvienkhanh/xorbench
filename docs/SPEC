@@ -1,0 +1,262 @@
+# Công cụ mật mã trực quan XorBench
+
+## Mục tiêu
+Ứng dụng desktop dạng node-based. Mỗi công cụ (đọc file, ghi file, XOR, hash, mã hóa, giải mã...) là một node. Nối các node thành luồng công việc: output của node này là input của node kia.
+
+## Công nghệ đã chốt
+- C++20, CMake (>= 3.24), CMakePresets
+- Dear ImGui (backend GLFW + OpenGL3), ưu tiên bản >= 1.92
+- OpenSSL 3.x (dùng API EVP)
+- **Không dùng thư viện node UI có sẵn** (imgui-node-editor, imnodes...). Node editor tự viết.
+
+## Kiến trúc
+Kiến trúc dự kiến, có thể thay đổi trong quá trình phát triển.
+```
+3rd/     chứa thư viện phụ thuộc.
+src/
+  core/    value.h  node.h  graph.{h,cpp}  evaluator.{h,cpp}  registry.{h,cpp}
+  nodes/   io.cpp  xor.cpp  hash.cpp  cipher.cpp
+  editor/  canvas.cpp  commands.cpp
+  app/     main.cpp
+tests/
+CMakeLists.txt  
+```
+Phụ thuộc một chiều: `editor -> core <- nodes`, `app` ghép tất cả.
+- `core` không include ImGui hay OpenSSL.
+- `Node` không chứa tọa độ hay code vẽ. Editor giữ vị trí theo `NodeId`.
+- Hướng đối tượng vừa đủ: chỉ `Node` dùng đa hình, kế thừa một tầng. Dữ liệu, dây, port là struct.
+
+## Ý tưởng thiết kế UI
+- Trái: thư viện node. Giữa: canvas. Phải: tham số node đang chọn. 
+- Canvas: `screen = origin + pan + world * zoom`.
+- 
+
+## Lộ trình
+Dưới đây là lộ trình dự kiến.
+1. **Bộ khung project + cửa sổ Hello World**
+2. Thiết kế giao diện node.
+3. `core` + ba node Read File, XOR, Write File, có unit test.
+4. Node editor: pan, kéo node, nối dây, zoom, chọn/xóa
+5. Inspector, undo/redo, lưu/nạp JSON
+6. Hash, AES-GCM, chạy trên worker thread
+
+## Bước 1: phạm vi và tiêu chí hoàn thành
+Việc cần làm:
+- Tạo bộ khung cho dự án, với thư viện ImGui clone từ git về và setup build với cmake. GLFW và OpenSSL thì link với hệ thống không cần tự build.
+- `CMakeLists.txt`, `CMakePresets.json` (debug, release), `.gitignore`, `README.md`.
+- `src/app/main.cpp`: mở cửa sổ, hiển thị chữ **"Hello World"** và chuỗi phiên bản OpenSSL (`OpenSSL_version(OPENSSL_VERSION)`) để xác nhận link thành công.
+
+Tiêu chí hoàn thành:
+- Configure và build sạch từ thư mục mới bằng preset, không có warning từ code của project.
+- Chạy được, cửa sổ hiện đúng hai dòng trên, đóng cửa sổ thì thoát bình thường.
+- README ghi rõ lệnh cài đặt, cài thư viện phụ thuộc bằng apt hoặc dnf, build và chạy.
+
+## Bước 2: thiết kế Node
+Việc cần làm:
+- Thiết kế node theo phong cách hiện đại
+  + khung có bo góc nhẹ
+  + có border, highlight khi forcus
+  + input port ở bên trái, output port ở bên phải
+  + title node nằm phía trên
+  + có hiện thị lỗi khi node có lỗi
+  + thiết kế sao cho tiện thay đổi themes
+- các port dự định sẽ có hình dạng và màu sắc phụ thuộc vào loại dự liệu của port
+- dây kết nối giữa các port là đường cong mượt
+
+Tiêu chí hoàn thành:
+- build không lỗi, không warning
+- giao diện tôi sẽ đánh giá và feedback nếu cần chỉnh sửa.
+
+## Bước 3: Xây dựng kiến trúc node
+Việc cần làm:
+- Dựa trên thiết kế UI node. Đưa từng node vào một class riêng để dễ quảng lý.
+- Class cha Node chứa các method có thể kế thừa xử lý logic chung của node.
+- Các class dẫn xuất từ class Node xử lý logic riêng của node.
+- thêm pannel bên phải thể hiện thuộc tính của từng node, các thuộc tính có thể chỉnh sửa.
+- Hành vi chung của node, ví dụ với node number có một port input, một text box cho phép nhập số và port output số đã nhập:
+  + Khi có connect tới port input thì textbox disable, chỉ nhận giá trị từ port input.
+  + Khi không có connect tới port input thì cho phép nhập số vào textbox.
+  + khi click vào node number, panel thuộc tính của node cũng hiện textbox cho nhập số.
+- cho phép di chuyển node
+- thêm penal trái thể hiện danh sách node có thể thêm vào, kéo thả từ penal vào canvas để thêm node. có thể search.
+- cho phép nối dây để kết nối các node. chi cho phép output kết nối với input cùng loại. mỗi input chỉ nhận một kết nối.
+  + ngoại lệ: output text được nối vào input bytes, lấy nguyên các byte UTF-8.
+- xóa node đang chọn bằng phím Delete.
+- kéo đầu dây ra khỏi port input để ngắt kết nối.
+- dialog có thể sử dung portable-file-dialogs (submodule trong `3rd/`)
+- node Number ở trên chỉ là ví dụ về hành vi, không làm ở bước này.
+
+Các node triển khai ở giai đoạn này:
+- Read File: 
+  - chức năng: đọc file từ đường dãn mà người dùng chọn.
+  - thuộc tính: đường dẫn file
+  - giao diện: nội dung node chứa button hiện thị đường dẫn file.
+  - hành vi: 
+    - khi người dùng click vào button, hiện file dialog cho phép chọn file.
+    - port input nhận vào text là đường dẫn file
+    - có báo lỗi khi không đọc được file hoặc file không tồn tại,...
+    - port output đưa ra nội dung file dạng bytes.
+- Write File:
+  - chức năng: ghi file vào đường dẫn người dùng chọn.
+  - thuộc tính: đường dẫn file.
+  - giao diện:
+    - nội dung node chứa button hiển thi đường dẫn người dùng chọn
+  - hành vi:
+    - khi người dùng click vào button thì hiện dialog để cho phép chọn đường dẫn.
+    - port input 1 nhận vào data dạng bytes.
+    - port input 2 nhận vào đường dẫn.
+    - trong panel có swicth cho phép bật tắt tính năng tự động ghi file khi có thay đổi dữ liệu từ port data.
+    - công tắc tự ghi mặc định tắt. Node và panel có nút "Write" để ghi bằng tay.
+- XOR:
+  - chức năng: thực hiện xor dữ liệu
+  - thuộc tính: dữ liệu a và b
+  - hành vi:
+    - hai port input a và b nhận vào bytes.
+    - port output trả về a xor b
+    - trong penal có switch cho phép bật tắt lựa chọn cho phép xor hai a và b khác độ dài. Khí xor khác độ dài thì lấy độ dài ngắn nhất của a và b làm độ dài để xor. Khi tắt switch mà a và b khác độ dài thì báo lỗi.
+- Hex:
+  - chức năng: cho hiển thị dữ liệ bytes dạng hex.
+  - thuộc tính: dữ liệu dạng bytes.
+  - giao diện: hiển thị grid các bytes. có label hiển thị số bytes của dữ liệu.
+  - hành vị:
+    - cập nhật gid khi input thay đổi.
+    - port input nhận vào data dạng bytes.
+    - port output trả ra data dang bytes.
+    - nội dung trên grid của node chỉ hiển thị một lượng nhỏ bytes đầu của dữ liệu.
+    - panel hiển thị grid toàn bộ nội dung của dữ liệu. scroll khi quá dài.
+    - mỗi ô trong grid cho phép click vào để nhập dữ liệu khi không có input kết nối. nếu có input kết nối thì không cho phép nhập.
+    - mỗi ô nhận vào hai ký tự thuôc dạng hex, nhập đủ thì tự chuyển qua ô tiếp theo. backspace xóa và lùi về ô trước.
+- Text:
+  - chức năng: hiển thị dữ liệu dạng text uft8
+  - thuộc tính: dữ liệu text
+  - giao diện: hiển thị một đoạn text. dài quá thì thêm ...
+  - hành vi:
+    - port input nhận vào text.
+    - port ouput xuất ra text.
+    - cho phép nhận khi không có kết nối input.
+    - panel hiển thị đầy đủ text, dài quá thì scroll.
+
+Tiêu chí hoàn thành: 
+- build không warning, và unit test cho XOR, lỗi đọc file, lan truyền dữ liệu, chặn vòng lặp.
+- unit test chạy bằng CTest, không thêm thư viện test.
+
+## Bước 4:
+Việc cần làm:
+- Cho phép chọn nhiều node bằng chuột bằng cách click chuột và khoanh vùng.
+- các node nên có màu riêng để phân biệt
+- thiết kế hai panel hiện tại còn đơn giản quá. thiết kế lại nhìn hiện đại hơn.
+- dialog của write file hiện tại không cho phép tạo file. phải cho phép tạo file.
+- panel của hex và text cho grid và text lấp đầy phần trống của panel.
+- Hiện tại đã có text -> bytes tự decode uft8 rồi. bytes -> text nên tự encode utf8. 
+
+## Bước 4:
+- thêm menu chuột phải vào node với option xóa, và các option khác bạn có thể gọi ý thêm.
+- panel phải mặc định đóng, chỉ hiện khi có node được focus.
+- panel phải có button để đóng/mở.
+- hiện hiệu ứng port input phát sáng khi có kết nối hợp lệ được kéo đến gần.
+- thêm minimap
+- thêm chức năng di chuyển canvas khi ấn space và kéo chuột.
+- khi kéo kết nối nên có một khoảng để kết nói tự hút vào, khoảng nhỏ thôi.
+
+## Bước 5:
+- Node XOR nên để số bytes ra ngoài khỏi text hiển thị dữ liệu. panel phải hiển thị thêm result.
+- Icons của nodes còn đơn giản quá, làm cho nó đẹp hơn và mang tính tượng trưng cho node hơn.
+- thêm khung hiển thị fps nhỏ dưới góc màn hình.
+- penal trái có button đóng mở.
+- có hiệu ứng trên dây kết nối thể hiện dữ liệu đang chạy.
+- nên có thêm setting, chứa các option import và export project hiện tại. có settings khác thể hiện hiệu ứng dữ liệu đang chạy.
+
+Chi tiết đã chốt:
+- XOR: panel có lưới hex chỉ đọc cho result, chia đều chiều cao với a và b. Read File cũng có lưới tương tự cho nội dung file.
+- icon vẽ bằng code: Read File là trang giấy với mũi tên đi ra, Write File là mũi tên đi vào, XOR là ⊕, Hex là lưới ô byte, Text là chữ T.
+- fps ở góc dưới bên trái canvas, kèm số ms mỗi khung hình, bật tắt được trong settings.
+- khi panel trái đóng vẫn thêm được node: click phải vào nền canvas để mở menu thêm node.
+- hiệu ứng trên dây có ba chế độ: tắt, khi dữ liệu đổi (mặc định), luôn chạy. Dây từ node đang lỗi thì mờ đi và không chạy.
+- settings mở bằng nút bánh răng ở góc trên canvas. Lựa chọn hiệu ứng và fps lưu ở `~/.config/xorbench/`, tách khỏi file project.
+- project lưu dạng JSON có số phiên bản: node, vị trí, giá trị, công tắc, dây. Dùng nlohmann/json (submodule trong `3rd/`). File không mã hóa.
+- import thay project hiện tại, hỏi xác nhận nếu canvas đang có node. File hỏng thì báo lỗi và giữ nguyên project cũ.
+- import luôn tắt Auto write.
+- zoom canvas từ 25% đến 300%: lăn chuột (zoom quanh con trỏ) hoặc thanh `- 100% +` phía trên minimap. Mức zoom được lưu trong project.
+- undo/redo để bước sau.
+
+Tiêu chí hoàn thành:
+- build không warning.
+- unit test cho export rồi import ra đúng project cũ, file hỏng, Auto write bị tắt khi import.
+
+
+## Bước 6:
+Việc cần làm:
+- Triển khai các node mã hóa như các node đã làm trên, quy tắc và hành vi dựa trên các node đã làm.
+- triển khai các node AES với các mode cbc, gcm, ofb, cfb,.... mà openssl có hỗ trợ. kích thước khóa hợp lệ là openssl có hỗ trợ. hiển thị lỗi khi không hợp lệ. 
+- triển khai các node hash mà openssl hỗ trợ
+- triển khai rsa, ecc
+- triển khai curve25519 và ed25519
+- panel bên trái cần chia nhóm cho dễ phân biệt, các nhóm có thể collapse.
+
+Chia làm ba phần, xong phần nào thì đánh giá phần đó:
+- 6a: chia nhóm panel trái, node Hash, HMAC, Random.
+- 6b: AES Encrypt, AES Decrypt.
+- 6c: RSA, ECC, Curve25519, Ed25519.
+
+Các nhóm và node:
+- Input / Output: Read File, Write File, Hex, Text.
+- Tools: XOR, Random (tạo key, IV).
+- Hash: Hash, HMAC.
+- AES: AES Encrypt, AES Decrypt.
+- RSA: RSA Keygen, Encrypt, Decrypt, Sign, Verify.
+- ECC: EC Keygen, ECDH, ECDSA Sign, ECDSA Verify.
+- Curve25519: X25519 Keygen, X25519 Derive, Ed25519 Keygen, Sign, Verify.
+
+Chi tiết đã chốt:
+- mỗi họ thuật toán một node, chọn thuật toán hoặc mode bằng dropdown.
+- chỉ hiện port mà mode đang dùng. Đổi mode làm mất port thì dây ở port đó tự ngắt.
+- hash cũ (MD5, SHA-1, RIPEMD-160) có nhãn legacy. SHAKE128 cho ra 32 byte, SHAKE256 cho ra 64 byte.
+- mode AES: ECB, CBC, CTR, CFB, CFB8, OFB, GCM, CCM, OCB, XTS. ECB có cảnh báo không an toàn.
+- kích thước khóa AES suy từ độ dài key: 16, 24, 32 byte, riêng XTS là 32 hoặc 64. Sai thì báo lỗi, không tự thêm hay cắt byte.
+- AES CBC và ECB dùng PKCS#7, tắt được bằng công tắc. Tag luôn dài 16 byte.
+- giải mã sai tag (GCM, CCM, OCB) thì báo lỗi và không đưa ra dữ liệu.
+- tạo khóa và byte ngẫu nhiên chỉ chạy khi bấm nút. Kết quả được lưu trong project, không mã hóa.
+- khóa RSA và ECC là PEM qua port text. X25519 và Ed25519 là 32 byte thô qua port bytes.
+- RSA: khóa 2048, 3072, 4096 bit. Mã hóa OAEP, ký PSS, có PKCS#1 v1.5 để tương thích. Dữ liệu quá dài thì báo lỗi.
+- chữ ký ECDSA ở dạng DER. Hash khi ký RSA và ECDSA: SHA-256, SHA-384, SHA-512.
+- Verify trả về bool (xem bước 8). Chỉ báo lỗi khi khóa hoặc input hỏng.
+- chỉ việc tạo khóa ở 6c chạy nền, chưa chuyển toàn bộ sang worker thread.
+
+Tiêu chí hoàn thành:
+- build không warning.
+- unit test với vector chuẩn (NIST, RFC) cho hash, HMAC, AES, X25519, Ed25519.
+- RSA và ECDSA: test mã hóa rồi giải mã, ký rồi verify, cùng các trường hợp sai khóa, sai tag, sai độ dài.
+
+## Bước 7:
+- thông tin của các node mã hóa, hash sau khi chọn kích thước khóa hay mode hay loại hash nên được cập nhật vào title.
+- thêm node compare bytes/text.
+
+Chi tiết đã chốt:
+- title hiện thuật toán, mode và cỡ khóa đang dùng, ví dụ `SHA-256`, `AES-256-GCM Encrypt`, `RSA-2048 OAEP Encrypt`, `ECDSA P-256 Sign`. Cỡ khóa lấy từ khóa thật, chưa có khóa hợp lệ thì bỏ qua.
+- node Compare thuộc nhóm Tools, chọn so sánh Bytes hoặc Text bằng dropdown. Khi khác nhau thì báo vị trí khác đầu tiên.
+
+## Bước 8:
+- kết quả của các node compare, verify nên là bool.
+- lên ý tưởng về node kiểm tra điều kiện để rẻ nhánh.
+
+Chi tiết đã chốt:
+- port bool hình thoi. Compare: true là bằng nhau. Verify: true là chữ ký đúng.
+- bool nối vào text hoặc bytes thì thành chữ `true`/`false`. Port input bool chỉ nhận bool.
+- chưa có kết quả thì để trống, không coi là false.
+
+Node rẽ nhánh (nhóm Tools):
+- Branch: input `condition` (bool) và `data`, output `true` và `false`. Dữ liệu chỉ đi sang một output theo điều kiện.
+- Select: input `condition`, `a`, `b`. Trả về `a` nếu true, `b` nếu false. Dùng để gộp hai nhánh.
+- Check: tạo bool từ dữ liệu: rỗng, chứa, bắt đầu bằng, độ dài bằng, ít nhất, nhiều nhất. Độ dài tính bằng byte. Nhập dạng Bytes hoặc Text.
+- Logic: AND, OR, NOT. NOT chỉ có một input.
+
+Quy tắc rẽ nhánh:
+- node ở nhánh không được chọn thì không hoạt động: mờ đi cùng dây, không tính, không báo lỗi. Trạng thái này lan sang các node phía sau.
+- điều kiện trống hoặc lỗi thì cả hai nhánh đều chờ, không tự đi vào nhánh false.
+- Select chỉ cần input được chọn có dữ liệu. Input kia đang lỗi hoặc không hoạt động cũng được.
+- Write File ở nhánh tắt không ghi, kể cả khi bấm Write. Khi nhánh bật lại, Auto write chỉ ghi nếu dữ liệu khác với lần nhánh bật trước đó.
+- Check chưa có giá trị để tìm hoặc độ dài để so thì chưa có kết quả, không coi là true.
+
+Tiêu chí hoàn thành:
+- build không warning.
+- unit test cho Branch, Select, Check, Logic, Write File ở nhánh tắt, và lưu rồi nạp lại luồng rẽ nhánh.

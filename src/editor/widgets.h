@@ -1,0 +1,39 @@
+#pragma once
+
+#include <cstddef>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "core/registry.h"
+#include "core/value.h"
+#include "editor/hex_edit.h"
+#include "editor/theme.h"
+#include "imgui.h"
+
+// Số byte trên một hàng của lưới hex.
+inline constexpr int hexColumns = 8;
+
+// Vẽ `rows` hàng lưới hex bắt đầu từ byte `first`. Ô không có dữ liệu để trống.
+// cellWidth tính bằng pixel màn hình. cursor = nullptr nếu không ô nào đang được nhập.
+void drawHexRows(ImDrawList* draw, const Theme& theme, ImVec2 origin, float cellWidth, float scale, const Bytes& data,
+                 std::size_t first, int rows, const HexCursor* cursor, bool enabled);
+
+// Chỉ số byte của ô nằm dưới chuột, nếu có.
+std::optional<std::size_t> hexCellAt(const Theme& theme, ImVec2 mouse, ImVec2 origin, float cellWidth,
+                                     float scale, std::size_t first, int rows);
+
+// Cắt bớt đầu chuỗi (thêm "...") cho vừa chiều rộng; dùng cho đường dẫn.
+std::string ellipsizeStart(const std::string& text, float fontSize, float width);
+
+// Ngắt dòng theo chiều rộng, tối đa maxLines dòng; còn thừa thì dòng cuối kết thúc bằng "...".
+std::vector<std::string> wrapLines(const std::string& text, float fontSize, float width, int maxLines);
+
+// Màu của một giá trị Bool: đúng, sai hoặc chưa có kết quả.
+ImU32 boolColor(const Theme& theme, const Bytes& value);
+
+// Ô vuông màu với biểu tượng của node.
+void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU32 color, NodeIcon icon);
+
+// Một hàng rộng hết panel: nhãn bên trái, công tắc bên phải.
+bool toggleSwitch(const char* label, bool* value);
