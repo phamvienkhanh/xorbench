@@ -11,13 +11,13 @@ std::unique_ptr<Node> make()
 }  // namespace
 
 // Màu của node đi theo vị trí trong danh sách, nên node mới thêm vào cuối.
-// Nhóm hiện theo thứ tự xuất hiện lần đầu.
+// Thứ tự các nhóm nằm ở nodeGroups.
 const std::vector<NodeType>& builtinNodes()
 {
     static const std::vector<NodeType> types = {
         {"Read File", "Load a file", "Input / Output", NodeIcon::ReadFile, make<ReadFileNode>},
         {"Write File", "Save to a file", "Input / Output", NodeIcon::WriteFile, make<WriteFileNode>},
-        {"XOR", "Combine a and b", "Tools", NodeIcon::Xor, make<XorNode>},
+        {"XOR", "Combine a and b", "Bytes", NodeIcon::Xor, make<XorNode>},
         {"Hex", "View or type bytes", "Input / Output", NodeIcon::Hex, make<HexNode>},
         {"Text", "View or type UTF-8", "Input / Output", NodeIcon::Text, make<TextNode>},
         {"Random", "Make a key or IV", "Tools", NodeIcon::Random, make<RandomNode>},
@@ -41,30 +41,30 @@ const std::vector<NodeType>& builtinNodes()
          []() -> std::unique_ptr<Node> { return std::make_unique<RawKeygenNode>("Ed25519"); }},
         {"Ed25519 Sign", "Sign data", "Curve25519", NodeIcon::Sign, make<Ed25519SignNode>},
         {"Ed25519 Verify", "Check a signature", "Curve25519", NodeIcon::Verify, make<Ed25519VerifyNode>},
-        {"Compare", "Are a and b equal?", "Tools", NodeIcon::Compare, make<CompareNode>},
-        {"Branch", "Send data one way", "Tools", NodeIcon::Branch, make<BranchNode>},
-        {"Select", "Pick a or b", "Tools", NodeIcon::Select, make<SelectNode>},
-        {"Check", "Test data", "Tools", NodeIcon::Check, make<CheckNode>},
-        {"Logic", "AND, OR, NOT", "Tools", NodeIcon::Logic, make<LogicNode>},
-        {"Concat", "Join pieces", "Tools", NodeIcon::Concat, make<ConcatNode>},
-        {"Slice", "Cut out a piece", "Tools", NodeIcon::Slice, make<SliceNode>},
-        {"Number to Bytes", "Little or big endian", "Tools", NodeIcon::NumberToBytes, make<NumberToBytesNode>},
-        {"Bytes to Number", "Little or big endian", "Tools", NodeIcon::BytesToNumber, make<BytesToNumberNode>},
-        {"Unpack", "Split data by a layout", "Tools", NodeIcon::Unpack, make<UnpackNode>},
+        {"Compare", "Are a and b equal?", "Logic", NodeIcon::Compare, make<CompareNode>},
+        {"Branch", "Send data one way", "Logic", NodeIcon::Branch, make<BranchNode>},
+        {"Select", "Pick a or b", "Logic", NodeIcon::Select, make<SelectNode>},
+        {"Check", "Test data", "Logic", NodeIcon::Check, make<CheckNode>},
+        {"Logic", "AND, OR, NOT", "Logic", NodeIcon::Logic, make<LogicNode>},
+        {"Concat", "Join pieces", "Bytes", NodeIcon::Concat, make<ConcatNode>},
+        {"Slice", "Cut out a piece", "Bytes", NodeIcon::Slice, make<SliceNode>},
+        {"Number to Bytes", "Little or big endian", "Convert", NodeIcon::NumberToBytes, make<NumberToBytesNode>},
+        {"Bytes to Number", "Little or big endian", "Convert", NodeIcon::BytesToNumber, make<BytesToNumberNode>},
+        {"Unpack", "Split data by a layout", "Bytes", NodeIcon::Unpack, make<UnpackNode>},
         {"Group", "", "", NodeIcon::Group, make<GroupNode>},
         {"Group Inputs", "", "", NodeIcon::GroupInputs,
          []() -> std::unique_ptr<Node> { return std::make_unique<GroupEndNode>(GroupRole::Inputs); }},
         {"Group Outputs", "", "", NodeIcon::GroupOutputs,
          []() -> std::unique_ptr<Node> { return std::make_unique<GroupEndNode>(GroupRole::Outputs); }},
-        {"Encode", "Base64, Base64URL, hex", "Tools", NodeIcon::Encode, make<EncodeNode>},
-        {"Decode", "Base64, Base64URL, hex", "Tools", NodeIcon::Decode, make<DecodeNode>},
+        {"Encode", "Base64, Base64URL, hex", "Convert", NodeIcon::Encode, make<EncodeNode>},
+        {"Decode", "Base64, Base64URL, hex", "Convert", NodeIcon::Decode, make<DecodeNode>},
         {"KDF", "HKDF, PBKDF2, scrypt, Argon2", "Hash", NodeIcon::Kdf, make<KdfNode>},
         {"ChaCha20 Encrypt", "ChaCha20-Poly1305", "ChaCha20", NodeIcon::Encrypt, make<ChaChaEncryptNode>},
         {"ChaCha20 Decrypt", "ChaCha20-Poly1305", "ChaCha20", NodeIcon::Decrypt, make<ChaChaDecryptNode>},
-        {"Length", "Count bytes or characters", "Tools", NodeIcon::Length, make<LengthNode>},
-        {"Pack", "Build data by a layout", "Tools", NodeIcon::Pack, make<PackNode>},
-        {"Pad", "PKCS#7, ISO 7816-4, zero", "Tools", NodeIcon::Pad, make<PadNode>},
-        {"Unpad", "Remove padding", "Tools", NodeIcon::Unpad, make<UnpadNode>},
+        {"Length", "Count bytes or characters", "Bytes", NodeIcon::Length, make<LengthNode>},
+        {"Pack", "Build data by a layout", "Bytes", NodeIcon::Pack, make<PackNode>},
+        {"Pad", "PKCS#7, ISO 7816-4, zero", "Bytes", NodeIcon::Pad, make<PadNode>},
+        {"Unpad", "Remove padding", "Bytes", NodeIcon::Unpad, make<UnpadNode>},
         {"Note", "Text and a colored frame", "Tools", NodeIcon::Note, make<NoteNode>},
     };
     return types;

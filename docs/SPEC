@@ -520,3 +520,13 @@ Chi tiết đã chốt:
 - ghi chú luôn nằm sau node và dây. Chỉ phần chữ và góc nhận click; phần còn lại là nền canvas, nên vẫn khoanh chọn và click phải bên trong khung được.
 - kéo ghi chú thì những node nằm gọn trong khung đi theo. Khoanh chọn thì chỉ chọn ghi chú khi khoanh trọn khung.
 - chép, dán, undo, gom nhóm, lưu như mọi node khác.
+
+## Bước 31: chia lại nhóm Tools
+- nhóm Tools quá nhiều node, khó tìm.
+
+Chi tiết đã chốt:
+- Bytes: XOR, Concat, Slice, Pack, Unpack, Pad, Unpad, Length.
+- Convert: Encode, Decode, Number to Bytes, Bytes to Number.
+- Logic: Compare, Branch, Select, Check, Logic.
+- Tools còn lại Random và Note.
+- thứ tự nhóm: Input / Output, Bytes, Convert, Logic, Tools, rồi tới các nhóm mã hóa. Màu node và project cũ không đổi.

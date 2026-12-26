@@ -1035,7 +1035,7 @@ void Editor::drawAddMenu()
             ImGui::CloseCurrentPopup();
 
         if (addSearch_.empty()) {
-            for (const std::string& group : groups_) {
+            for (const std::string group : nodeGroups) {
                 if (!ImGui::BeginMenu(group.c_str()))
                     continue;
                 for (int i = 0; i < static_cast<int>(types_.size()); ++i)

@@ -2240,6 +2240,16 @@ void testNote()
     }));
 }
 
+// Node ở nhóm lạ thì không hiện trong thư viện; nhóm không có node thì hiện một mục trống.
+void testNodeGroups()
+{
+    std::set<std::string> used;
+    for (const NodeType& type : builtinNodes())
+        used.insert(type.group);
+    used.erase("");
+    CHECK(used == std::set<std::string>(std::begin(nodeGroups), std::end(nodeGroups)));
+}
+
 void testDrafts()
 {
     const fs::path folder = tempDir() / "drafts";
@@ -2939,6 +2949,7 @@ int main()
     testCopyAutoWrite();
     testLibrary();
     testDrafts();
+    testNodeGroups();
     testNote();
     testPackAes();
     testHistory();

@@ -259,7 +259,6 @@ private:
     std::string search_;
     std::string addSearch_;  // ô tìm kiếm trong menu thêm node
     std::set<std::string> collapsedGroups_;
-    std::vector<std::string> groups_;  // theo thứ tự xuất hiện trong types_
 
     std::filesystem::path settingsFile_;
     std::filesystem::path groupsFolder_;

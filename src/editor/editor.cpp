@@ -34,9 +34,6 @@ Editor::Editor(const std::vector<NodeType>& types, std::filesystem::path setting
     leftDrafts_ = leftDrafts(drafts);
     draftFile_ = newDraftFile(drafts);
     applyTheme();
-    for (const NodeType& type : types_)
-        if (!type.group.empty() && std::find(groups_.begin(), groups_.end(), type.group) == groups_.end())
-            groups_.push_back(type.group);
 }
 
 Editor::~Editor()
