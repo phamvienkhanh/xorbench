@@ -3522,6 +3522,25 @@ void testManyPaths()
     }
 }
 
+// Byte không phải UTF-8 trong layout hay tên không được làm hỏng việc lưu project.
+void testBrokenTextSaved()
+{
+    const auto& types = builtinNodes();
+    Project project;
+    for (const char* name : {"Unpack", "Pack"}) {
+        const NodeId id = project.graph.add(types[typeNamed(name)].make());
+        project.nodes.push_back({id, typeNamed(name), 0, 0});
+        Node& node = *project.graph.find(id);
+        const int layout = name[0] == 'U' ? 1 : 0;
+        CHECK(node.inputs()[layout].name == "layout");
+        node.setLocal(layout, toBytes("ab\xff: 1\nrest: *"));
+        evaluate(project.graph);
+        CHECK(node.error() == "Layout is not valid UTF-8 text");
+    }
+    project.graph.find(project.nodes[0].id)->setName("x\xff");
+    CHECK(isUtf8(toBytes(exportProject(project, types))));
+}
+
 void testFarNodesSaved()
 {
     const auto& types = builtinNodes();
@@ -5874,6 +5893,7 @@ int main()
     testWatchedSaved();
     testMarks();
     testPng();
+    testBrokenTextSaved();
     testFarNodesSaved();
     testManyPaths();
     testHash();

@@ -36,6 +36,9 @@ bool parseInteger(std::string spec, LayoutField& field)
 
 std::string parseLayout(const std::string& layout, std::vector<LayoutField>& fields)
 {
+    // Tên trường thành tên port và được lưu trong file project, là JSON.
+    if (!isUtf8(toBytes(layout)))
+        return "Layout is not valid UTF-8 text";
     bool afterRest = false;
     std::size_t rest = 0;
     int number = 0;

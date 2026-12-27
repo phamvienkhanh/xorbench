@@ -1133,3 +1133,8 @@ Chi tiết đã chốt:
 - menu `Select` của node (trước đây là `Select connected`) và `Ctrl+P` có thêm mục chọn mọi node cùng loại đang hiện trên canvas.
 - panel khi chọn nhiều node: các công tắc giống nhau cũng đổi được cùng lúc, bên cạnh các lựa chọn ở bước 112. Đang khác nhau thì có chữ `(mixed)`, bấm vào là bật hết.
 - các lựa chọn và công tắc chung nằm trên danh sách node, nên không phải cuộn khi chọn nhiều node.
+
+## Bước 119: Lỗi tắt app khi lưu
+- layout của `Unpack` và `Pack` có byte không phải UTF-8 (ví dụ nối nhầm dữ liệu nhị phân vào) làm app tắt đột ngột khi lưu project hoặc lưu nháp. Giờ node báo `Layout is not valid UTF-8 text`.
+- ngoài ra, chữ hỏng ở bất kỳ tên nào cũng không còn làm việc lưu thất bại: byte hỏng được thay bằng ký tự `�`.
+- lỗi này do thử ngẫu nhiên tìm ra, sau khoảng 45.000 thao tác.

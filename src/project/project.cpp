@@ -205,7 +205,8 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
     if (project.wires)
         root["settings"] = {{"wire", static_cast<int>(project.wires->style)},
                             {"flow", static_cast<int>(project.wires->flow)}};
-    return root.dump(2) + "\n";
+    // Chữ hỏng (không phải UTF-8) thì được thay, không để việc lưu thất bại.
+    return root.dump(2, ' ', false, json::error_handler_t::replace) + "\n";
 }
 
 bool looksLikeProject(const std::filesystem::path& path)
