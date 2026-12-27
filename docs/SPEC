@@ -718,3 +718,9 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - `Detect` (nhóm Analysis) đoán dữ liệu là loại gì: ảnh, âm thanh, PDF, file nén, chương trình, SQLite, file của `openssl enc`, khóa PEM/DER, JWT, JSON, XML, HTML, hex (kèm loại hash có cùng độ dài), Base64, Base64URL, URL-encoded, text. Không khớp gì thì dựa vào entropy để nói là dữ liệu mã hóa, nén hay ngẫu nhiên.
 - output `format` là đoán tốt nhất (`Unknown` nếu không có), `all guesses` liệt kê mọi khả năng. Chỉ là đoán: `password` cũng là Base64 hợp lệ nhưng không được báo.
+
+## Bước 56: node Randomness
+Chi tiết đã chốt:
+- `Randomness` (nhóm Analysis) chạy năm phép thử: số bit 1, số lần đổi bit, số bit 1 trong từng đoạn (theo NIST SP 800-22), số lần xuất hiện của từng byte, và quan hệ giữa hai byte cạnh nhau. Hai phép cuối cần ít nhất 1280 byte.
+- output `looks random` (bool) là `true` khi mọi phép thử có p từ 0,001 trở lên, `tests` ghi p của từng phép. Dữ liệu dưới 128 byte thì báo lỗi vì không kết luận được.
+- qua các phép thử không có nghĩa là an toàn về mật mã.

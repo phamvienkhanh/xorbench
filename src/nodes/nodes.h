@@ -542,6 +542,16 @@ private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
+// Dữ liệu có giống dữ liệu ngẫu nhiên không.
+class RandomnessNode : public Node {
+public:
+    RandomnessNode();
+
+private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<RandomnessNode>(); }
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
 // Đoán khóa XOR lặp của dữ liệu vốn là text. Dò ở nền.
 class XorCrackNode : public Node {
 public:

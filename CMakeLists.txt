@@ -59,6 +59,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/number.cpp
     src/nodes/search.cpp
     src/nodes/detect.cpp
+    src/nodes/randomness.cpp
     src/nodes/math.cpp
     src/nodes/encode.cpp
     src/nodes/kdf.cpp

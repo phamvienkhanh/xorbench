@@ -75,6 +75,10 @@ ctest --preset debug
 - AND, OR, XOR, NOT nhận bytes, text, bool hoặc number: node tự theo kiểu của dây nối vào, các input phải cùng kiểu. Shift dịch và xoay bit của số 8, 16, 32 hoặc 64 bit.
 - Nhóm có node cần bấm nút bên trong (Random, Keygen, Write File) thì khung nhóm có nút chạy chúng, theo thứ tự dữ liệu đi. Có nhiều node thì panel của nhóm có thêm nút riêng cho từng node.
 - Nhóm có mục `Repeat` trong panel để chạy các node bên trong nhiều vòng. Bên trong nhóm, node `Previous Round` đưa ra kết quả của vòng trước (nối kết quả của vòng này vào `next`), node `Round Number` cho số thứ tự vòng (0, 1, 2...). `Join all rounds` ghép kết quả của mọi vòng. `Each block` cắt một input thành từng khối, mỗi vòng một khối, rồi ghép các kết quả lại; `Each line` cắt theo dòng. `stop when` dừng ở vòng đầu tiên mà một output ra `true`, dùng để dò tìm. Mở nhóm rồi chọn `Round` ở góc trên để xem dữ liệu bên trong ở một vòng.
+- Mục `Repeat` còn có `Skip failed rounds` (bỏ qua vòng bị lỗi, dùng để thử nhiều khóa) và `Keep a table of rounds` (giữ kết quả từng vòng; `Open table` mở bảng có lọc, sắp xếp, xuất CSV, click một hàng để xem vòng đó).
+- `Inspect` ở góc mỗi lưới hex trong panel mở cửa sổ lớn, có ba trang: `Bytes` để tìm kiếm, nhảy tới vị trí, chọn byte và đọc chúng thành số hoặc text; `Statistics` vẽ entropy dọc theo dữ liệu và khoảng cách hay lặp lại; `Blocks` tô cùng màu các khối giống nhau.
+- Node Compare có nút `Side by side` để xem hai dữ liệu cạnh nhau, byte khác nhau tô đỏ.
+- Nhóm Analysis còn có Find (tìm mẫu byte, có thể dùng `??`), Strings (các chuỗi đọc được), Detect (đoán định dạng) và Randomness (dữ liệu có giống ngẫu nhiên không).
 - `Delete`: xóa các node đang chọn.
 - `Ctrl+Z` hoàn tác, `Ctrl+Shift+Z` hoặc `Ctrl+Y` làm lại; cũng có trong menu click phải vào nền canvas.
 - Ô hex: click rồi gõ 2 ký tự; `Backspace` xóa và lùi; `Esc` thoát ô.

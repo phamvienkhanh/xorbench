@@ -2298,6 +2298,54 @@ void testDetect()
     }
 }
 
+void testRandomness()
+{
+    Graph graph;
+    const NodeId id = add<RandomnessNode>(graph);
+    Node& node = *graph.find(id);
+    const auto run = [&](const Bytes& data) {
+        node.setLocal(0, data);
+        evaluate(graph);
+        return node.error().empty() ? boolText(node.outputValue(0)) : "error";
+    };
+    const auto chances = [&] {
+        std::vector<double> found;
+        const std::string report = toString(node.outputValue(1));
+        for (std::size_t at = report.find("p = "); at != std::string::npos; at = report.find("p = ", at + 1))
+            found.push_back(std::stod(report.substr(at + 4)));
+        return found;
+    };
+    // Giá trị tính riêng bằng Python với công thức đầy đủ, đã đối chiếu với ví dụ trong NIST SP 800-22.
+    const std::vector<std::tuple<std::size_t, std::uint32_t, std::vector<double>>> known = {
+        {128, 1, {0.3816, 0.7364, 0.2650}},
+        {1000, 2, {0.2105, 0.5728, 0.2646}},
+        {5000, 3, {0.7642, 0.3737, 0.6754, 0.7352, 0.5280}},
+        {100'000, 4, {0.4378, 0.0526, 0.7966, 0.4357, 0.6970}}};
+    for (const auto& [size, seed, expected] : known) {
+        Bytes data(size);
+        std::uint32_t x = seed;
+        for (std::uint8_t& byte : data) {
+            x = x * 1103515245U + 12345U;
+            byte = static_cast<std::uint8_t>(x >> 16);
+        }
+        CHECK(run(data) == "true");
+        const std::vector<double> found = chances();
+        CHECK(found.size() == expected.size());
+        for (std::size_t i = 0; i < std::min(found.size(), expected.size()); ++i)
+            CHECK(std::abs(found[i] - expected[i]) < 0.003);
+    }
+    CHECK(run(Bytes(127)) == "error" && run(Bytes(5000)) == "false" && run(Bytes(5000, 0x55)) == "false" && run({}) == "" && node.error().empty());
+    // Tăng đều: bit cân bằng nhưng byte cạnh nhau liên quan tới nhau.
+    Bytes ramp(25'600);
+    for (std::size_t i = 0; i < ramp.size(); ++i)
+        ramp[i] = static_cast<std::uint8_t>(i);
+    CHECK(run(ramp) == "false");
+    std::string text;
+    while (text.size() < 3000)
+        text += "The quick brown fox. ";
+    CHECK(run(toBytes(text)) == "false");
+}
+
 void testStatistics()
 {
     CHECK(study({}).entropy.empty() && study({}).same.empty());
@@ -2494,7 +2542,7 @@ void testGroupRandom()
 {
     const auto& types = builtinNodes();
     const char* names[] = {"Text", "Hex", "Hash", "Concat", "Branch", "Compare", "Select", "Slice", "AND", "Check",
-                           "Number to Bytes", "Bytes to Number", "XOR", "Unpack", "NOT", "OR", "Shift", "AND", "Find", "Strings", "Detect"};
+                           "Number to Bytes", "Bytes to Number", "XOR", "Unpack", "NOT", "OR", "Shift", "AND", "Find", "Strings", "Detect", "Randomness"};
     std::mt19937 random(7);
     const auto pick = [&](std::size_t count) { return static_cast<int>(random() % count); };
     int grouped = 0;
@@ -4527,6 +4575,7 @@ int main()
     testSharedValues();
     testLongData();
     testDetect();
+    testRandomness();
     testStatistics();
     testBlockMap();
     testInspect();

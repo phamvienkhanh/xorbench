@@ -487,6 +487,13 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         draw->AddCircleFilled(at(0.5f, 0.71f), line * 0.9f, ink);
         break;
     }
+    case NodeIcon::Randomness: {
+        // Đường nhiễu lên xuống thất thường.
+        const ImVec2 noise[] = {at(0.14f, 0.54f), at(0.24f, 0.30f), at(0.33f, 0.66f), at(0.43f, 0.20f), at(0.52f, 0.80f),
+                                at(0.62f, 0.38f), at(0.70f, 0.60f), at(0.78f, 0.26f), at(0.86f, 0.50f)};
+        draw->AddPolyline(noise, 9, ink, line);
+        break;
+    }
     case NodeIcon::Strings:
         // Chữ nằm giữa những byte không đọc được.
         for (const float x : {0.16f, 0.40f, 0.64f}) {
