@@ -238,6 +238,12 @@ bool Editor::watchable(const NodeView& view, int port) const
     return port < portCount(view, false) && view.out.outputs()[static_cast<std::size_t>(port)].visible;
 }
 
+void Editor::toggleWatch(const PortRef& port)
+{
+    if (std::erase_if(watched_, [&](const PortRef& p) { return p.node == port.node && p.port == port.port; }) == 0)
+        watched_.push_back(port);
+}
+
 // Mục ghim output trong menu của node; nhiều output thì là menu con.
 void Editor::drawWatchMenu(NodeId id)
 {
@@ -249,16 +255,11 @@ void Editor::drawWatchMenu(NodeId id)
     if (ports.empty() || (ports.size() > 1 && !ImGui::BeginMenu("Watch")))
         return;
     for (const int port : ports) {
-        const auto same = [&](const PortRef& p) { return p.node == id && p.port == port; };
-        const bool on = std::any_of(watched_.begin(), watched_.end(), same);
+        const bool on = std::any_of(watched_.begin(), watched_.end(), [&](const PortRef& p) { return p.node == id && p.port == port; });
         const std::string& name = view.out.outputs()[static_cast<std::size_t>(port)].shownName();
         ImGui::PushID(port);
-        if (ImGui::MenuItem(ports.size() == 1 ? "Watch" : name.c_str(), nullptr, on)) {
-            if (on)
-                std::erase_if(watched_, same);
-            else
-                watched_.push_back({id, port});
-        }
+        if (ImGui::MenuItem(ports.size() == 1 ? "Watch" : name.c_str(), nullptr, on))
+            toggleWatch({id, port});
         ImGui::PopID();
     }
     if (ports.size() > 1)

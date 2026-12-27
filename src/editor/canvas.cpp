@@ -388,6 +388,7 @@ void Editor::drawCanvas()
     // Các menu ở sau cùng, vì có thể thêm, xóa hoặc thay toàn bộ node.
     drawContextMenu();
     drawWireMenu();
+    drawPortMenu();
     drawAddMenu();
 }
 

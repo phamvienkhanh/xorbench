@@ -262,6 +262,10 @@ private:
     void drawContextMenu();
     void drawAddMenu();
     void drawWireMenu();
+    void drawPortMenu();
+    void toggleWatch(const PortRef& port);
+    bool comparable(const PortRef& a, const PortRef& b) const;
+    void comparePorts(const PortRef& a, const PortRef& b);
     void insertInto(NodeId id, const Link& link);
     bool addMenuItem(int type, const char* shortcut);
     void addFromMenu(int type);
@@ -319,6 +323,7 @@ private:
     bool acceptsWire(NodeId node, int port) const;
     void finishWireDrag(ImVec2 origin);
     void offerNodes(ImVec2 origin);
+    void offerNodes(const WireDrag& wire, ImVec2 pos);
     void updatePropertiesVisibility(float canvasWidth);
 
     bool shown(const Placed& p) const { return p.group == view_; }
@@ -438,6 +443,8 @@ private:
     ImVec2 pointer_;                     // con trỏ chuột, hoặc giữa canvas nếu chuột ở ngoài, tọa độ world
     std::optional<Link> wireUnder_;    // dây dưới con trỏ ở frame trước
     std::optional<Link> menuWire_;     // dây đang mở menu
+    std::optional<PortHover> menuPort_;   // port đang mở menu
+    std::optional<PortRef> compareWith_;  // output đã chọn để so với một output khác
     NodeId changing_ = 0;              // node sẽ đổi sang loại chọn từ menu
     std::optional<Link> addInto_;      // dây sẽ nhận node sắp thêm từ menu vào giữa
     std::optional<WireDrag> addWire_;  // dây chờ nối vào node sắp thêm từ menu

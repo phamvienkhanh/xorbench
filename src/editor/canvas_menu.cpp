@@ -8,6 +8,7 @@
 
 // Các menu mở bằng click phải trên canvas.
 
+// Click phải vào port: mở menu của port.
 // Click phải vào node: chọn node đó (trừ khi nó đã nằm trong nhóm đang chọn) rồi mở menu.
 // Click phải vào nền: mở menu thêm node.
 void Editor::handleContextClick(ImVec2 origin)
@@ -15,7 +16,17 @@ void Editor::handleContextClick(ImVec2 origin)
     const ImVec2 mouse = ImGui::GetMousePos();
     for (auto it = placed_.rbegin(); it != placed_.rend(); ++it) {
         const ImVec2 min = offset(origin, it->pos.x * worldScale(), it->pos.y * worldScale());
-        if (!shown(*it) || !grabbable(*graph_.find(it->id), layoutNode(viewOf(*it), theme_, min, worldScale()), mouse))
+        if (!shown(*it))
+            continue;
+        const NodeView view = viewOf(*it);
+        const NodeLayout layout = layoutNode(view, theme_, min, worldScale());
+        for (const bool input : {true, false})
+            if (const int port = portAt(view, layout, theme_, worldScale(), input, mouse); port >= 0) {
+                menuPort_ = PortHover{it->id, input, port, 0};
+                ImGui::OpenPopup("port_menu");
+                return;
+            }
+        if (!grabbable(*graph_.find(it->id), layout, mouse))
             continue;
         if (!selection_.contains(it->id))
             selection_ = {it->id};
@@ -83,6 +94,114 @@ void Editor::drawWireMenu()
     }
     if (!ImGui::IsPopupOpen("wire_menu"))
         menuWire_.reset();
+}
+
+// So được khi cùng nằm trên canvas đang thấy, và cùng là số hoặc cùng là bytes, text.
+bool Editor::comparable(const PortRef& a, const PortRef& b) const
+{
+    if ((a.node == b.node && a.port == b.port) || !graph_.nodes().contains(a.node) || !graph_.nodes().contains(b.node)
+        || !shown(placedOf(a.node)) || !shown(placedOf(b.node)))
+        return false;
+    const NodeView viewA = viewOf(placedOf(a.node));
+    const NodeView viewB = viewOf(placedOf(b.node));
+    if (!watchable(viewA, a.port) || !watchable(viewB, b.port))
+        return false;
+    const auto data = [](ValueType type) { return type == ValueType::Bytes || type == ValueType::Text; };
+    const ValueType typeA = portType(viewA, false, a.port);
+    const ValueType typeB = portType(viewB, false, b.port);
+    return (data(typeA) && data(typeB)) || (typeA == ValueType::Number && typeB == ValueType::Number);
+}
+
+// Thêm một node Compare nhận hai output, đặt bên phải cả hai.
+void Editor::comparePorts(const PortRef& a, const PortRef& b)
+{
+    const auto type = std::find_if(types_.begin(), types_.end(), [](const NodeType& t) { return t.name == "Compare"; });
+    ImVec2 pos(0, 0);
+    for (const PortRef& port : {a, b}) {
+        const Placed& p = placedOf(port.node);
+        pos.x = std::max(pos.x, p.pos.x + layoutNode(viewOf(p), theme_, ImVec2(0, 0), 1.0f).frame.max.x + 80.0f);
+        pos.y += p.pos.y * 0.5f;
+    }
+    const NodeView viewA = viewOf(placedOf(a.node));
+    const NodeView viewB = viewOf(placedOf(b.node));
+    const ValueType typeA = portType(viewA, false, a.port);
+    const ValueType typeB = portType(viewB, false, b.port);
+    const NodeId fromA = viewA.outputId;
+    const NodeId fromB = viewB.outputId;
+    addNode(static_cast<int>(type - types_.begin()), pos, "");
+    const NodeId id = placed_.back().id;
+    graph_.find(id)->setChoice(0, typeA == ValueType::Number ? 2 : typeA == ValueType::Text && typeB == ValueType::Text ? 1 : 0);
+    graph_.connect(fromA, a.port, id, 0);
+    graph_.connect(fromB, b.port, id, 1);
+    if (typeA != ValueType::Number)
+        openViewer({ViewerKind::Diff, id});
+}
+
+void Editor::drawPortMenu()
+{
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
+    std::optional<WireDrag> add;
+    std::optional<std::pair<PortRef, PortRef>> compare;
+    const bool shown = ImGui::BeginPopup("port_menu");
+    if (shown && (!menuPort_ || !graph_.nodes().contains(menuPort_->node))) {  // vừa mở project khác
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    } else if (shown) {
+        const auto [box, input, port, since] = *menuPort_;
+        const NodeView view = viewOf(placedOf(box));
+        const Node& node = input ? view.in : view.out;
+        const NodeId id = input ? view.inputId : view.outputId;
+        const Bytes& value = input ? node.inputValue(port) : node.outputValue(port);
+        ImGui::TextDisabled("%s", (input ? node.inputs()[port].shownName() : node.outputs()[port].shownName()).c_str());
+        if (ImGui::MenuItem("Inspect data", nullptr, false, !value.empty()))
+            openViewer({ViewerKind::Bytes, id, input, port});
+        if (ImGui::BeginMenu("Copy", !value.empty() && value.size() <= std::size_t{16} << 20)) {
+            for (int i = 0; i < static_cast<int>(std::size(copyFormatNames)); ++i)
+                if (ImGui::MenuItem(copyFormatNames[i]))
+                    ImGui::SetClipboardText(copyText(value, static_cast<CopyFormat>(i)).c_str());
+            ImGui::EndMenu();
+        }
+        const Link* const link = input ? graph_.linkTo(id, port) : nullptr;
+        if (!input) {
+            const PortRef self{box, port};
+            const bool on = std::any_of(watched_.begin(), watched_.end(), [&](const PortRef& p) { return p.node == box && p.port == port; });
+            if (ImGui::MenuItem("Watch", nullptr, on))
+                toggleWatch(self);
+            ImGui::Separator();
+            if (compareWith_ && comparable(*compareWith_, self)) {
+                const std::string name = titleOf(compareWith_->node) + ", " + viewOf(placedOf(compareWith_->node)).out.outputs()[compareWith_->port].shownName();
+                if (ImGui::MenuItem(("Compare with " + name).c_str()))
+                    compare = {*compareWith_, self};
+            }
+            if (ImGui::MenuItem("Compare with another output...", nullptr, false, portType(view, false, port) != ValueType::None && portType(view, false, port) != ValueType::Bool)) {
+                compareWith_ = self;
+                notify("Now right-click the other output and choose Compare", false);
+            }
+        }
+        ImGui::Separator();
+        if (link == nullptr && ImGui::MenuItem("Connect a new node..."))
+            add = WireDrag{id, port, input};
+        if (link != nullptr) {
+            const NodeId source = boxOf(graph_, placed_, link->from, false);
+            if (ImGui::MenuItem(("Go to " + titleOf(source)).c_str()))
+                goTo(source);
+            if (ImGui::MenuItem("Disconnect"))
+                graph_.disconnect(id, port);
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
+    if (compare) {
+        compareWith_.reset();
+        comparePorts(compare->first, compare->second);
+    }
+    if (add) {
+        const Placed& p = placedOf(menuPort_->node);
+        const ImVec2 at = portPos(layoutNode(viewOf(p), theme_, p.pos, 1.0f), add->fromInput, add->port);
+        offerNodes(*add, offset(at, add->fromInput ? -80.0f : 80.0f, 0));
+    }
+    if (!ImGui::IsPopupOpen("port_menu"))
+        menuPort_.reset();
 }
 
 // Một node trong menu thêm node; chọn thì thêm vào canvas.

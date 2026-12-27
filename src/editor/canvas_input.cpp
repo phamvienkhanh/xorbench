@@ -281,11 +281,17 @@ void Editor::offerNodes(ImVec2 origin)
         if (shown(p) && grabbable(*graph_.find(p.id), layoutNode(viewOf(p), theme_, min, worldScale()), mouse))
             return;
     }
-    addWire_ = wireDrag_;
+    offerNodes(*wireDrag_, ImVec2((mouse.x - origin.x) / worldScale(), (mouse.y - origin.y) / worldScale()));
+}
+
+// Mở menu những node nối được với dây; node được chọn có port nằm ở pos.
+void Editor::offerNodes(const WireDrag& wire, ImVec2 pos)
+{
+    addWire_ = wire;
     addPorts_.clear();
     for (const NodeType& type : types_)
         addPorts_.push_back(type.group.empty() ? -1 : graph_.fittingPort(addWire_->node, addWire_->port, addWire_->fromInput, type.make()));
-    addPos_ = ImVec2((mouse.x - origin.x) / worldScale(), (mouse.y - origin.y) / worldScale());
+    addPos_ = pos;
     ImGui::OpenPopup("add_menu");
 }
 

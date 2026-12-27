@@ -913,3 +913,8 @@ Chi tiết đã chốt:
 - rê chuột vào một thanh để xem số giá trị khác nhau và giá trị hay gặp nhất, click để tới byte đó.
 - click vào một thanh của biểu đồ khoảng cách trong trang `Statistics` thì mở `Columns` với độ dài đó.
 - chỉ xem 4 MB đầu.
+
+## Bước 90: Menu của port
+Chi tiết đã chốt:
+- click phải vào một port để mở menu: `Inspect data`, `Copy` (các dạng như trong `Inspect`, tối đa 16 MB), `Watch` với output, `Connect a new node...` với output và input chưa nối, tới node nguồn và `Disconnect` với input đã nối.
+- `Compare with another output...`: chọn ở output thứ nhất, rồi click phải vào output thứ hai và chọn `Compare with ...`. App thêm node Compare nối sẵn cả hai và mở ngay cửa sổ xem cạnh nhau. Hai số thì so theo số, không mở cửa sổ. Output true/false không so được.
