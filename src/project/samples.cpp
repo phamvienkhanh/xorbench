@@ -1153,6 +1153,636 @@ const std::vector<Sample>& samples()
   "zoom": 1.0
 }
 )json"},
+        {"Avalanche effect", "One changed bit changes half of the hash", R"json({
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 1,
+      "input": "data",
+      "output": "text",
+      "to": 3
+    },
+    {
+      "from": 1,
+      "input": "data",
+      "output": "text",
+      "to": 2
+    },
+    {
+      "from": 2,
+      "input": "data",
+      "output": "result",
+      "to": 4
+    },
+    {
+      "from": 3,
+      "input": "a",
+      "output": "hash",
+      "to": 5
+    },
+    {
+      "from": 4,
+      "input": "b",
+      "output": "hash",
+      "to": 5
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 6,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "One bit changes everything.\nFlip Bits changes a single bit of the message, and about half of the bits of the hash change.\nPick another byte or bit in Flip Bits, or another algorithm in both Hash nodes. The last node shows how many bits differ.",
+      "numbers": {
+        "height": 528,
+        "width": 1150
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -70.0
+    },
+    {
+      "choices": {},
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {
+        "text": "Change one bit and look at the hash."
+      },
+      "labels": {},
+      "name": "Message",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 177.0
+    },
+    {
+      "choices": {
+        "Flip": "One bit"
+      },
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {
+        "bit": "0",
+        "byte": "0",
+        "data": ""
+      },
+      "labels": {},
+      "name": "One bit changed",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Flip Bits",
+      "x": 290.0,
+      "y": 60.0
+    },
+    {
+      "choices": {
+        "Algorithm": "SHA-256"
+      },
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "name": "Hash of the message",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hash",
+      "x": 290.0,
+      "y": 294.0
+    },
+    {
+      "choices": {
+        "Algorithm": "SHA-256"
+      },
+      "id": 4,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "name": "Hash after the change",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hash",
+      "x": 580.0,
+      "y": 124.0
+    },
+    {
+      "choices": {
+        "Compare as": "Bytes",
+        "Condition": "a = b"
+      },
+      "id": 5,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "name": "How many bits differ",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Compare",
+      "x": 870.0,
+      "y": 166.0
+    }
+  ],
+  "pan": {
+    "x": 0.0,
+    "y": 0.0
+  },
+  "version": 1,
+  "zoom": 1.0
+}
+)json"},
+        {"Reuse a nonce", "Two AES-CTR messages with one nonce give each other away", R"json({
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 1,
+      "input": "plaintext",
+      "output": "text",
+      "to": 5
+    },
+    {
+      "from": 3,
+      "input": "key",
+      "output": "data",
+      "to": 5
+    },
+    {
+      "from": 4,
+      "input": "iv",
+      "output": "data",
+      "to": 5
+    },
+    {
+      "from": 2,
+      "input": "plaintext",
+      "output": "text",
+      "to": 6
+    },
+    {
+      "from": 3,
+      "input": "key",
+      "output": "data",
+      "to": 6
+    },
+    {
+      "from": 4,
+      "input": "iv",
+      "output": "data",
+      "to": 6
+    },
+    {
+      "from": 5,
+      "input": "a",
+      "output": "ciphertext",
+      "to": 7
+    },
+    {
+      "from": 6,
+      "input": "b",
+      "output": "ciphertext",
+      "to": 7
+    },
+    {
+      "from": 7,
+      "input": "a",
+      "output": "result",
+      "to": 8
+    },
+    {
+      "from": 1,
+      "input": "b",
+      "output": "text",
+      "to": 8
+    },
+    {
+      "from": 8,
+      "input": "text",
+      "output": "result",
+      "to": 9
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 10,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Never use a nonce twice.\nTwo messages are encrypted with AES-CTR, the same key and the same nonce. XOR of the two ciphertexts removes the key, so knowing one message gives away the other.\nPut a different nonce on one of the AES nodes and the last text turns into noise.",
+      "numbers": {
+        "height": 860,
+        "width": 1440
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -130.0
+    },
+    {
+      "choices": {},
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {
+        "text": "Meet me at the old bridge at noon."
+      },
+      "labels": {},
+      "name": "Message the attacker knows",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 379.0
+    },
+    {
+      "choices": {},
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {
+        "text": "The password is open sesame, John."
+      },
+      "labels": {},
+      "name": "Secret message",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 553.0
+    },
+    {
+      "choices": {},
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {
+        "data": "10171e252c333a41484f565d646b7279"
+      },
+      "labels": {},
+      "name": "Key",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 4,
+      "inputLabels": {},
+      "inputs": {
+        "data": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+      },
+      "labels": {},
+      "name": "Nonce, used twice",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 190.0
+    },
+    {
+      "choices": {
+        "Mode": "CTR"
+      },
+      "id": 5,
+      "inputLabels": {},
+      "inputs": {
+        "aad": "",
+        "iv": "",
+        "key": "",
+        "plaintext": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "PKCS#7 padding": true
+      },
+      "type": "AES Encrypt",
+      "x": 290.0,
+      "y": 142.0
+    },
+    {
+      "choices": {
+        "Mode": "CTR"
+      },
+      "id": 6,
+      "inputLabels": {},
+      "inputs": {
+        "aad": "",
+        "iv": "",
+        "key": "",
+        "plaintext": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "PKCS#7 padding": true
+      },
+      "type": "AES Encrypt",
+      "x": 290.0,
+      "y": 332.0
+    },
+    {
+      "choices": {
+        "Type": "Bytes"
+      },
+      "id": 7,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "name": "XOR of both ciphertexts",
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "Allow different lengths": false
+      },
+      "type": "XOR",
+      "x": 580.0,
+      "y": 262.0
+    },
+    {
+      "choices": {
+        "Type": "Bytes"
+      },
+      "id": 8,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "name": "XOR with the known message",
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "Allow different lengths": false
+      },
+      "type": "XOR",
+      "x": 870.0,
+      "y": 342.0
+    },
+    {
+      "choices": {},
+      "id": 9,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "name": "What the attacker reads",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 1160.0,
+      "y": 349.0
+    }
+  ],
+  "pan": {
+    "x": 0.0,
+    "y": 0.0
+  },
+  "version": 1,
+  "zoom": 1.0
+}
+)json"},
+        {"Change a CBC message", "Flip one bit of the IV to change the plaintext", R"json({
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 1,
+      "input": "plaintext",
+      "output": "text",
+      "to": 4
+    },
+    {
+      "from": 2,
+      "input": "key",
+      "output": "data",
+      "to": 4
+    },
+    {
+      "from": 3,
+      "input": "iv",
+      "output": "data",
+      "to": 4
+    },
+    {
+      "from": 3,
+      "input": "data",
+      "output": "data",
+      "to": 5
+    },
+    {
+      "from": 4,
+      "input": "ciphertext",
+      "output": "ciphertext",
+      "to": 6
+    },
+    {
+      "from": 2,
+      "input": "key",
+      "output": "data",
+      "to": 6
+    },
+    {
+      "from": 5,
+      "input": "iv",
+      "output": "result",
+      "to": 6
+    },
+    {
+      "from": 6,
+      "input": "text",
+      "output": "plaintext",
+      "to": 7
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 8,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "CBC does not protect against changes.\nSomeone flips one bit of the IV on the way. Decryption still works, and 100 coins become 900, without knowing the key.\nSwitch both AES nodes to GCM and connect the tag: the change is found and decryption fails.",
+      "numbers": {
+        "height": 686,
+        "width": 1150
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -130.0
+    },
+    {
+      "choices": {},
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {
+        "text": "Pay 100 coins to Bob."
+      },
+      "labels": {},
+      "name": "Order",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {
+        "data": "212c37424d58636e79848f9aa5b0bbc6"
+      },
+      "labels": {},
+      "name": "Key",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 363.0
+    },
+    {
+      "choices": {},
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {
+        "data": "50555a5f64696e73787d82878c91969b"
+      },
+      "labels": {},
+      "name": "IV",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 174.0
+    },
+    {
+      "choices": {
+        "Mode": "CBC"
+      },
+      "id": 4,
+      "inputLabels": {},
+      "inputs": {
+        "aad": "",
+        "iv": "",
+        "key": "",
+        "plaintext": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "PKCS#7 padding": true
+      },
+      "type": "AES Encrypt",
+      "x": 290.0,
+      "y": 86.0
+    },
+    {
+      "choices": {
+        "Flip": "One bit"
+      },
+      "id": 5,
+      "inputLabels": {},
+      "inputs": {
+        "bit": "3",
+        "byte": "4",
+        "data": ""
+      },
+      "labels": {},
+      "name": "IV changed on the way",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Flip Bits",
+      "x": 290.0,
+      "y": 276.0
+    },
+    {
+      "choices": {
+        "Mode": "CBC"
+      },
+      "id": 6,
+      "inputLabels": {},
+      "inputs": {
+        "aad": "",
+        "ciphertext": "",
+        "iv": "",
+        "key": "",
+        "tag": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "PKCS#7 padding": true
+      },
+      "type": "AES Decrypt",
+      "x": 580.0,
+      "y": 271.0
+    },
+    {
+      "choices": {},
+      "id": 7,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "name": "Order as received",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 870.0,
+      "y": 263.0
+    }
+  ],
+  "pan": {
+    "x": 0.0,
+    "y": 0.0
+  },
+  "version": 1,
+  "zoom": 1.0
+}
+)json"},
     };
     return all;
 }

@@ -3306,7 +3306,7 @@ void testSamples()
                 texts[sample.name].push_back(toString(node->outputValue(node->title() == "Text" ? 0 : 1)));
         }
     }
-    CHECK(samples().size() == 4);
+    CHECK(samples().size() == 7);
     const auto count = [&](const char* sample, const std::string& text) {
         return std::count(texts[sample].begin(), texts[sample].end(), text);
     };
@@ -3314,6 +3314,8 @@ void testSamples()
     CHECK(count("Try a password list", "xorbench") == 2);
     CHECK(count("See patterns in ECB", "23") == 1 && count("See patterns in ECB", "0") == 1);
     CHECK(count("Crack repeating XOR", "tiger") == 1);
+    CHECK(count("Reuse a nonce", "The password is open sesame, John.") == 2);
+    CHECK(count("Change a CBC message", "Pay 900 coins to Bob.") == 1);
 }
 
 void testRoundSeries()

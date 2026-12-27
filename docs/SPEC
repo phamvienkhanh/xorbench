@@ -880,3 +880,9 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - các output đã ghim được lưu trong file project và hiện lại khi mở (thay cho điều ghi ở Bước 73).
 - ghim hay bỏ ghim không tính là thay đổi chưa lưu, giống như vị trí xem và mức zoom.
+
+## Bước 84: Thêm project mẫu
+Chi tiết đã chốt:
+- `Avalanche effect`: đổi một bit của dữ liệu thì khoảng một nửa số bit của mã băm đổi.
+- `Reuse a nonce`: hai tin nhắn mã hóa AES-CTR dùng chung nonce, biết một tin thì đọc được tin kia.
+- `Change a CBC message`: đổi một bit của IV thì "100 coins" thành "900 coins" mà không cần khóa.
