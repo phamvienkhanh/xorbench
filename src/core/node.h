@@ -119,7 +119,8 @@ public:
 
     const std::string& title() const { return title_; }  // tên loại node, không đổi
     virtual std::string label() const { return title_; }  // tên hiển thị, có thể kèm mode và cỡ khóa
-    const std::string& name() const { return name_; }  // tên người dùng đặt cho nhóm, hoặc chữ của ghi chú
+    const std::string& name() const { return name_; }  // tên người dùng đặt cho node, hoặc chữ của ghi chú
+    virtual bool isSource() const { return false; }  // nơi dữ liệu bắt đầu, tiêu đề kèm tên port mà nó nối tới
     virtual GroupRole groupRole() const { return GroupRole::None; }
     // Node nhận mọi kiểu dữ liệu, nhưng các input phải cùng kiểu và output theo kiểu đó. Kiểu theo dây, xem Graph.
     virtual bool adaptsType() const { return false; }

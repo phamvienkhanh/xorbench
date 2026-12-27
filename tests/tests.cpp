@@ -2356,6 +2356,50 @@ void testArrange()
         std::printf("arrange 2000 nodes: %.2f s\n", seconds);
 }
 
+void testPurpose()
+{
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId random = bench.add("Random");
+    const NodeId aes = bench.add("AES Encrypt");
+    const NodeId hash = bench.add("Hash");
+    const NodeId hmac = bench.add("HMAC");
+    const auto portOf = [&](NodeId id, const std::string& name) {
+        const auto& inputs = graph.find(id)->inputs();
+        return static_cast<int>(std::find_if(inputs.begin(), inputs.end(), [&](const InputPort& i) { return i.name == name; }) - inputs.begin());
+    };
+    const int key = portOf(aes, "key");
+    CHECK(purposeOf(graph, random).empty());
+    CHECK(graph.connect(random, 0, aes, key) && purposeOf(graph, random) == "key");
+    CHECK(graph.connect(random, 0, hmac, portOf(hmac, "key")) && purposeOf(graph, random) == "key");
+    CHECK(graph.connect(random, 0, aes, portOf(aes, "iv")) && purposeOf(graph, random).empty());
+    graph.disconnect(aes, portOf(aes, "iv"));
+    CHECK(graph.connect(random, 0, hash, 0) && purposeOf(graph, random).empty());
+    graph.disconnect(hash, 0);
+    CHECK(purposeOf(graph, aes).empty());
+
+    // Port có tên chung chung thì không nói lên điều gì; người dùng đặt tên thì có.
+    const NodeId text = bench.add("Text");
+    const NodeId concat = bench.add("Concat");
+    CHECK(graph.connect(text, 0, concat, 0) && purposeOf(graph, text).empty());
+    graph.find(concat)->setInputLabel(0, "header");
+    CHECK(purposeOf(graph, text) == "header");
+    // Text nhận dữ liệu từ dây thì không còn là nguồn.
+    CHECK(graph.connect(random, 0, text, 0) && purposeOf(graph, text).empty());
+    graph.disconnect(text, 0);
+
+    // Qua ranh giới nhóm: tên port bên trong, hoặc tên người dùng đặt cho port của nhóm.
+    graph.disconnect(hmac, portOf(hmac, "key"));
+    const NodeId group = makeGroup(graph, bench.placed, {aes}, builtinNodes()).id;
+    CHECK(group != 0);
+    evaluate(graph);
+    CHECK(purposeOf(graph, random) == "key");
+    const auto link = std::find_if(graph.links().begin(), graph.links().end(), [&](const Link& l) { return l.from == random; });
+    CHECK(link != graph.links().end());
+    graph.find(link->to)->setInputLabel(link->toPort, "session key");
+    CHECK(purposeOf(graph, random) == "session key");
+}
+
 void testNodeShape()
 {
     Bench bench;
@@ -4703,6 +4747,7 @@ int main()
     testFittingPort();
     testWireGap();
     testArrange();
+    testPurpose();
     testNodeShape();
     testDetect();
     testRandomness();

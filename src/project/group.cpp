@@ -325,3 +325,32 @@ void runQueued(Graph& graph, const std::vector<ProjectNode>& placed, const std::
         queue.erase(queue.begin());
     }
 }
+
+std::string purposeOf(const Graph& graph, NodeId id)
+{
+    const Node& source = *graph.nodes().at(id);
+    if (!source.isSource() || (!source.inputs().empty() && graph.linkTo(id, 0) != nullptr))
+        return {};
+    std::set<std::string> names;
+    const std::function<void(NodeId, int)> follow = [&](NodeId from, int port) {
+        for (const Link& l : graph.links()) {
+            if (l.from != from || l.fromPort != port)
+                continue;
+            const Node& target = *graph.nodes().at(l.to);
+            const InputPort& input = target.inputs()[l.toPort];
+            const bool border = target.groupRole() == GroupRole::Inputs || target.groupRole() == GroupRole::Outputs;
+            if (border && input.label.empty())
+                follow(l.to, l.toPort);
+            else
+                names.insert(input.shownName());
+            // Tên do người dùng đặt thì luôn có nghĩa.
+            if (!input.label.empty())
+                continue;
+            static const std::set<std::string> vague = {"data", "bytes", "text", "value", "number", "next", "start"};
+            if (input.name.size() == 1 || vague.contains(input.name) || input.name.starts_with("field "))
+                names.insert("");
+        }
+    };
+    follow(id, 0);
+    return names.size() == 1 ? *names.begin() : std::string();
+}

@@ -23,8 +23,9 @@ void Editor::openPalette()
             const Node& group = *graph_.find(id);
             where = (group.name().empty() ? group.label() : group.name()) + (where.empty() ? "" : " > " + where);
         }
-        const std::string title = node.name().empty() ? node.label() : node.name();
-        items.push_back({title, where.empty() ? "Go to node" : "Go to node in " + where, p.type, [this, id = p.id] { goTo(id); }});
+        // Node đã đặt tên thì vẫn tìm được theo loại.
+        const std::string kind = node.name().empty() || node.groupRole() == GroupRole::Shell || isNote(p.id) ? "" : node.label() + ", ";
+        items.push_back({titleOf(p.id), kind + (where.empty() ? "go to node" : "go to node in " + where), p.type, [this, id = p.id] { goTo(id); }});
     }
 
     const auto command = [&](const char* name, const char* detail, std::function<void()> run) {

@@ -32,6 +32,8 @@ class open_file;
 class save_file;
 }  // namespace pfd
 
+struct NodeLayout;
+
 // Những gì cần để vẽ một node. Với khung nhóm, port bên trái và bên phải thuộc về hai node chuyển tiếp của nó.
 struct NodeView {
     NodeId id;
@@ -44,6 +46,9 @@ struct NodeView {
     bool failed;
     bool inactive;
     NodeShape shape{};
+    std::string title{};
+    std::string purpose{};  // chữ mờ sau tiêu đề, xem purposeOf()
+    std::string kind{};     // dòng nhỏ dưới tiêu đề khi title là tên người dùng đặt
     std::string action{};  // chữ trên nút hành động, rỗng = không có nút
     bool canAct = false;
 };
@@ -203,7 +208,11 @@ private:
     void drawLibrary();
     void drawProperties();
     void drawSelectionSummary();
-    void drawPanelHeader(int type, const std::string& title);
+    void drawPanelHeader(NodeId id, Node& node);
+    std::string titleOf(NodeId id) const;
+    bool renamable(NodeId id) const;
+    void startRename(NodeId id);
+    void drawRename(const NodeView& view, const NodeLayout& layout);
     void drawInput(NodeId id, Node& node, int input, float height);
     void drawChart(NodeId id, int type, const Node& node, float height);
     void drawChoices(Node& node);
@@ -384,6 +393,8 @@ private:
     NodeId resizeNote_ = 0;     // ghi chú đang được kéo góc
     ImVec2 grab_;  // khoảng cách từ góc node tới điểm cầm, tọa độ world
 
+    NodeId rename_ = 0;    // node đang được đổi tên ngay trên tiêu đề
+    bool renameFocus_ = false;
     NodeId textEdit_ = 0;  // node Text đang được nhập ngay trên canvas
     bool textFocus_ = false;
 

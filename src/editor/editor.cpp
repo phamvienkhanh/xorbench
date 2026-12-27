@@ -255,6 +255,7 @@ void Editor::showGroup(NodeId group)
     selection_.clear();
     hex_.node = 0;
     textEdit_ = 0;
+    rename_ = 0;
     dragNode_ = 0;
     wireDrag_.reset();
     marquee_.reset();
@@ -288,9 +289,31 @@ std::string Editor::groupError(NodeId group) const
     for (const NodeId id : withContents(placed_, {group})) {
         const Node& node = *graph_.nodes().at(id);
         if (!node.error().empty() && !errorSkipped(graph_, projectNodes(), id, group))
-            return (node.groupRole() == GroupRole::Outputs ? "" : node.label() + ": ") + node.error();
+            return (node.groupRole() == GroupRole::Outputs ? "" : titleOf(id) + ": ") + node.error();
     }
     return {};
+}
+
+// Tiêu đề đầy đủ để dùng ngoài canvas.
+std::string Editor::titleOf(NodeId id) const
+{
+    const Node& node = *graph_.nodes().at(id);
+    if (!node.name().empty())
+        return node.name();
+    const std::string purpose = purposeOf(graph_, id);
+    return purpose.empty() ? node.label() : node.label() + " \u2192 " + purpose;
+}
+
+bool Editor::renamable(NodeId id) const
+{
+    const GroupRole role = graph_.nodes().at(id)->groupRole();
+    return !isNote(id) && (role == GroupRole::None || role == GroupRole::Shell);
+}
+
+void Editor::startRename(NodeId id)
+{
+    rename_ = id;
+    renameFocus_ = true;
 }
 
 NodeView Editor::viewOf(const Placed& p) const
@@ -298,9 +321,12 @@ NodeView Editor::viewOf(const Placed& p) const
     const Node& node = *graph_.nodes().at(p.id);
     std::string action = node.actionLabel() != nullptr ? node.actionLabel() : "";
     bool canAct = node.canAct();
+    const bool named = !node.name().empty() && !isNote(p.id);
     const auto view = [&](NodeId input, NodeId output, std::string message, bool failed, bool inactive) {
         return NodeView{p.id,   input,  output,  node, *graph_.nodes().at(input), *graph_.nodes().at(output),
-                        std::move(message), failed, inactive, p.shape, action, canAct};
+                        std::move(message), failed, inactive, p.shape,
+                        named ? node.name() : node.label(), named ? std::string() : purposeOf(graph_, p.id),
+                        named && node.groupRole() == GroupRole::None ? node.label() : std::string(), action, canAct};
     };
     if (node.groupRole() == GroupRole::Shell) {
         const NodeId in = endOf(graph_, placed_, p.id, GroupRole::Inputs);
@@ -536,6 +562,7 @@ void Editor::restorePlaced(const std::vector<ProjectNode>& nodes)
     std::erase_if(selection_, [this](NodeId id) { return graph_.find(id) == nullptr || !shown(placedOf(id)); });
     hex_.node = 0;
     textEdit_ = 0;
+    rename_ = 0;
 }
 
 void Editor::handleKeys()
@@ -581,6 +608,8 @@ void Editor::handleKeys()
         if (!io.KeyCtrl) {
             if (ImGui::IsKeyPressed(ImGuiKey_F, false))
                 fitView();
+            if (ImGui::IsKeyPressed(ImGuiKey_F2, false) && selection_.size() == 1 && renamable(*selection_.begin()))
+                startRename(*selection_.begin());
         } else if (ImGui::IsKeyPressed(ImGuiKey_A, false)) {
             selectAll();
         } else if (ImGui::IsKeyPressed(ImGuiKey_L, false)) {

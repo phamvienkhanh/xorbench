@@ -241,16 +241,39 @@ void Editor::drawSavedGroups()
     ImGui::PopID();
 }
 
-void Editor::drawPanelHeader(int type, const std::string& title)
+void Editor::drawPanelHeader(NodeId id, Node& node)
 {
+    const int type = typeOf(id);
     const float badge = 36.0f * scale_;
     const ImVec2 pos = ImGui::GetCursorScreenPos();
     drawBadge(ImGui::GetWindowDrawList(), theme_, pos, badge, theme_.accent(type), types_[type].icon);
     ImDrawList* draw = ImGui::GetWindowDrawList();
     const float textX = pos.x + badge + 10.0f * scale_;
-    draw->AddText(ImGui::GetFont(), 17.0f * scale_, ImVec2(textX, pos.y), theme_.titleText, title.c_str());
+    const bool named = renamable(id) && node.groupRole() != GroupRole::Shell;  // nhóm có mục Name riêng
+    if (named) {
+        // Tiêu đề cũng là ô nhập tên; chưa đặt tên thì hiện tiêu đề mặc định.
+        const std::string purpose = purposeOf(graph_, id);
+        const std::string usual = purpose.empty() ? node.label() : node.label() + " \u2192 " + purpose;
+        std::string name = node.name();
+        const float inset = 4.0f * scale_;
+        ImGui::PushFont(nullptr, 17.0f);
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(inset, 0));
+        ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(0, 0, 0, 0));
+        ImGui::PushStyleColor(ImGuiCol_TextDisabled, theme_.titleText);
+        ImGui::SetCursorScreenPos(ImVec2(textX - inset, pos.y));
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (ImGui::InputTextWithHint("##name", usual.c_str(), &name))
+            node.setName(name);
+        ImGui::PopStyleColor(2);
+        ImGui::PopStyleVar();
+        ImGui::PopFont();
+        ImGui::SetItemTooltip("Click to name this node");
+        ImGui::SetCursorScreenPos(pos);
+    } else {
+        draw->AddText(ImGui::GetFont(), 17.0f * scale_, ImVec2(textX, pos.y), theme_.titleText, node.label().c_str());
+    }
     draw->AddText(ImVec2(textX, pos.y + badge - ImGui::GetFontSize()), theme_.previewText,
-                  types_[type].description.c_str());
+                  (named && !node.name().empty() ? node.label() : types_[type].description).c_str());
     ImGui::Dummy(ImVec2(0, badge));
     ImGui::Separator();
 }
@@ -268,7 +291,7 @@ void Editor::drawSelectionSummary()
         drawBadge(ImGui::GetWindowDrawList(), theme_, pos, size, theme_.accent(type), types_[type].icon);
         ImGui::GetWindowDrawList()->AddText(
             ImVec2(pos.x + size + 8.0f * scale_, pos.y + (size - ImGui::GetFontSize()) * 0.5f), theme_.titleText,
-            graph_.find(id)->label().c_str());
+            (isNote(id) ? graph_.find(id)->label() : titleOf(id)).c_str());
         ImGui::Dummy(ImVec2(0, size));
     }
     ImGui::Separator();
@@ -327,7 +350,7 @@ void Editor::drawProperties()
     const int type = typeOf(id);
 
     ImGui::PushID(id);
-    drawPanelHeader(type, node.label());
+    drawPanelHeader(id, node);
     if (node.groupRole() == GroupRole::Inputs || node.groupRole() == GroupRole::Outputs) {
         drawGroupPorts(id, node);
         ImGui::PopID();
@@ -710,7 +733,7 @@ void Editor::drawGroupActions(NodeId group)
         const Node& node = *graph_.find(id);
         ImGui::PushID(id);
         ImGui::AlignTextToFramePadding();
-        ImGui::TextUnformatted(node.label().c_str());
+        ImGui::TextUnformatted(ellipsizeStart(titleOf(id), ImGui::GetFontSize(), ImGui::GetContentRegionAvail().x - width).c_str());
         ImGui::SameLine(ImGui::GetCursorPosX() + ImGui::GetContentRegionAvail().x - width);
         ImGui::BeginDisabled(!node.canAct());
         if (ImGui::Button(node.actionLabel(), ImVec2(width, 0)))

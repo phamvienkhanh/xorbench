@@ -132,7 +132,8 @@ NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, floa
     const float width = std::max(theme.nodeWidth, view.shape.width) * scale;
     const float textSize = theme.textSize * scale;
     const float rowHeight = theme.rowHeight * scale;
-    const float portTop = min.y + theme.headerHeight * scale + pad;
+    const float kindTop = min.y + theme.headerHeight * scale + pad * 0.6f;
+    const float portTop = view.kind.empty() ? min.y + theme.headerHeight * scale + pad : kindTop + textSize + pad * 0.6f;
     // Đặt tâm các port vào ys, trả về vị trí ngay dưới hàng cuối.
     const auto placePorts = [&](const auto& ports, std::vector<float>& ys) {
         float top = portTop;
@@ -144,6 +145,7 @@ NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, floa
         return top;
     };
     NodeLayout layout;
+    layout.kindTop = kindTop;
     const float header = theme.headerHeight * scale;
     layout.toggle = {ImVec2(min.x + width - header, min.y), ImVec2(min.x + width, min.y + header)};
     if (view.shape.collapsed) {
@@ -406,7 +408,6 @@ void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
 void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const NodeView& view, const NodeLayout& layout,
               const NodeState& state, float scale)
 {
-    const Node& node = view.node;
     const ImVec2 min = layout.frame.min;
     const ImVec2 max = layout.frame.max;
     const float pad = theme.padding * scale;
@@ -436,12 +437,16 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
     const float badgeRadius = 8.0f * scale;
     const ImVec4 titleClip(min.x, min.y, max.x - pad - (view.shape.collapsed ? headerHeight - pad : 0) - (failed ? badgeRadius * 2 + pad : 0), min.y + headerHeight);
     // Tên dài (ví dụ "RSA-2048 PKCS1 Encrypt") thì thu nhỏ chữ cho vừa, tới 65% là cùng.
-    const std::string title = node.label();
+    const std::string& title = view.title;
+    const std::string purpose = view.purpose.empty() ? "" : " \u2192 " + view.purpose;
     const float titleX = min.x + pad * 2 + badge;
-    const float titleWidth = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, title.c_str()).x;
+    const float titleWidth = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, (title + purpose).c_str()).x;
     const float fit = titleSize * std::clamp((titleClip.z - titleX) / titleWidth, 0.65f, 1.0f);
     draw->AddText(font, fit, ImVec2(titleX, min.y + (headerHeight - fit) * 0.5f), theme.titleText, title.c_str(),
                   nullptr, 0.0f, &titleClip);
+    if (!purpose.empty())
+        draw->AddText(font, fit, ImVec2(titleX + font->CalcTextSizeA(fit, FLT_MAX, 0.0f, title.c_str()).x, min.y + (headerHeight - fit) * 0.5f),
+                      theme.labelText, purpose.c_str(), nullptr, 0.0f, &titleClip);
     if (failed) {
         const bool arrow = state.hovered || view.shape.collapsed;
         const ImVec2 c(max.x - (arrow ? headerHeight : pad) - badgeRadius, min.y + headerHeight * 0.5f);
@@ -486,6 +491,9 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
             draw->AddRectFilled(min, max, withAlpha(theme.canvasBg, 150), rounding);
         return;
     }
+    if (!view.kind.empty())
+        draw->AddText(font, textSize, ImVec2(min.x + pad, layout.kindTop), theme.previewText,
+                      ellipsizeEnd(view.kind, textSize, max.x - min.x - pad * 2).c_str());
     drawBody(draw, theme, graph, view, layout, state, scale);
 
     // Port và tên port

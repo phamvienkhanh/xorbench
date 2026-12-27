@@ -62,7 +62,7 @@ void Editor::drawViewer()
 std::string Editor::viewerTitle() const
 {
     const Node& node = *graph_.nodes().at(viewer_->node);
-    const std::string name = node.name().empty() ? node.label() : node.name();
+    const std::string name = titleOf(viewer_->node);
     if (viewer_->kind == ViewerKind::Rounds)
         return "Rounds of " + name;
     if (viewer_->kind == ViewerKind::Diff)

@@ -123,7 +123,7 @@ struct Copy {
     {
         for (const auto& [id, node] : project.graph.nodes())
             if (!node->error().empty() && !errorSkipped(project.graph, project.nodes, id, group))
-                return node->label() + ": " + node->error();
+                return (node->name().empty() ? node->label() : node->name()) + ": " + node->error();
         return "waiting for input";
     }
 

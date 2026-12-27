@@ -141,6 +141,9 @@ void Editor::handleCanvasClick(ImVec2 origin)
                                                      theme_.hexCellWidth * worldScale(), worldScale(), 0, nodeHexRows)
                                          : std::nullopt) {
             hex_ = {id, 0, {std::min(*cell, node.inputs()[0].local.size()), -1}, true};
+        } else if (node.body() != BodyKind::Group && renamable(id) && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)
+                   && mouse.y < layout.frame.min.y + theme_.headerHeight * worldScale()) {
+            startRename(id);
         } else {
             if (inGroup)
                 selection_ = group;  // kéo một node trong nhóm là kéo cả nhóm

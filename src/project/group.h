@@ -89,3 +89,7 @@ std::set<NodeId> copyNodes(const Graph& source, std::vector<ProjectNode> from, c
 // Thêm một port vào node Inputs hoặc Outputs; false nếu đã đủ số port.
 bool addPort(Node& end);
 void removePort(Node& end, int port);
+
+// Tên port mà mọi dây của node nguồn này cùng đi tới, ví dụ "key"; nhìn xuyên qua ranh giới nhóm.
+// Rỗng nếu node không phải nguồn, các port khác tên nhau, hoặc tên port không nói lên điều gì (data, a, b).
+std::string purposeOf(const Graph& graph, NodeId id);

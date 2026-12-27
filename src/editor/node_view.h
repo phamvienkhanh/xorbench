@@ -26,6 +26,7 @@ struct NodeLayout {
     Box frame{};
     std::vector<float> inputY;  // tâm từng port; port ẩn không chiếm hàng
     std::vector<float> outputY;
+    float kindTop = 0;   // dòng nhỏ ghi loại node
     float countTop = 0;  // nhãn số byte, phía trên lưới hex hoặc preview
     Box body{};          // nút đường dẫn, lưới hex, ô text hoặc preview
     Box action{};

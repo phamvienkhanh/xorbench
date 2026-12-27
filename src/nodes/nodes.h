@@ -13,6 +13,7 @@
 class ReadFileNode : public Node {
 public:
     ReadFileNode();
+    bool isSource() const override { return true; }
 
 private:
     std::unique_ptr<Node> makeTwin() const override { return std::make_unique<ReadFileNode>(); }
@@ -64,6 +65,7 @@ std::string outsideBits(const std::string& name, int bits);
 class HexNode : public Node {
 public:
     HexNode();
+    bool isSource() const override { return true; }
 
 private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
@@ -72,6 +74,7 @@ private:
 class TextNode : public Node {
 public:
     TextNode();
+    bool isSource() const override { return true; }
 
 private:
     std::unique_ptr<Node> makeTwin() const override { return std::make_unique<TextNode>(); }
@@ -82,6 +85,7 @@ private:
 class RandomNode : public Node {
 public:
     RandomNode();
+    bool isSource() const override { return true; }
     const char* actionLabel() const override { return "Generate"; }
 
 private:

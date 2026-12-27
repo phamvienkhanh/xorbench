@@ -248,7 +248,7 @@ void Editor::drawCanvas()
         const NodeView& view = views.at(p.id);
         const Node& node = view.node;
         const NodeLayout& layout = layouts.at(p.id);
-        if (!screen.touches(layout.frame, 16.0f * worldScale()) && textEdit_ != p.id)
+        if (!screen.touches(layout.frame, 16.0f * worldScale()) && textEdit_ != p.id && rename_ != p.id)
             continue;
         const NodeState state{
             theme_.accent(p.type),
@@ -279,6 +279,8 @@ void Editor::drawCanvas()
             }
         }
 
+        if (rename_ == p.id)
+            drawRename(view, layout);
         if (textEdit_ != p.id)
             continue;
         if (graph_.linkTo(p.id, 0) != nullptr || view.shape.collapsed) {
@@ -353,6 +355,28 @@ void Editor::drawCanvas()
     // Các menu ở sau cùng, vì có thể thêm, xóa hoặc thay toàn bộ node.
     drawContextMenu();
     drawAddMenu();
+}
+
+// Ô nhập tên nằm ngay trên tiêu đề. Để trống thì node trở lại tiêu đề mặc định.
+void Editor::drawRename(const NodeView& view, const NodeLayout& layout)
+{
+    const float scale = worldScale();
+    const float header = theme_.headerHeight * scale;
+    std::string name = view.node.name();
+    ImGui::PushID(view.id);
+    ImGui::PushFont(nullptr, theme_.titleSize * zoom_);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(4.0f * scale, 2.0f * scale));
+    ImGui::SetCursorScreenPos(ImVec2(layout.frame.min.x + 30.0f * scale, layout.frame.min.y + (header - ImGui::GetFrameHeight()) * 0.5f));
+    ImGui::SetNextItemWidth(layout.frame.max.x - layout.frame.min.x - 36.0f * scale);
+    if (std::exchange(renameFocus_, false))
+        ImGui::SetKeyboardFocusHere();
+    if (ImGui::InputTextWithHint("##rename", view.node.label().c_str(), &name, ImGuiInputTextFlags_AutoSelectAll))
+        graph_.find(view.id)->setName(name);
+    if (ImGui::IsItemDeactivated())
+        rename_ = 0;
+    ImGui::PopStyleVar();
+    ImGui::PopFont();
+    ImGui::PopID();
 }
 
 // Dữ liệu đang đi trên dây.
