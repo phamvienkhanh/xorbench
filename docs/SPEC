@@ -891,3 +891,9 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - bộ thử ngẫu nhiên bấm thêm vào menu dây, đổi loại node, trang `Picture`, cỡ giao diện, danh sách node chậm, danh sách ghim trong file project.
 - sửa lỗi: node bị đẩy ra quá xa (hơn 1.000.000 đơn vị) làm file vừa lưu không mở lại được. Giờ vị trí được giữ trong giới hạn khi lưu.
+
+## Bước 86: Tìm node theo lựa chọn
+Chi tiết đã chốt:
+- ô tìm trong thư viện, menu thêm node và bảng lệnh tìm cả trong mô tả, nhóm và các lựa chọn của node: `sha512` ra Hash và HMAC, `gcm` ra AES, `pbkdf2` ra KDF. Không cần gõ dấu gạch.
+- node thêm vào từ kết quả đó được đặt sẵn lựa chọn đã gõ. Loại khớp theo tên đứng trước.
+- rê chuột vào thẻ trong thư viện để xem mô tả và tên các port.

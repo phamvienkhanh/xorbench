@@ -170,7 +170,7 @@ void Editor::drawLibrary()
     for (const std::string group : nodeGroups) {
         std::vector<int> members;
         for (int i = 0; i < static_cast<int>(types_.size()); ++i)
-            if (types_[i].group == group && containsIgnoreCase(types_[i].name, search_))
+            if (types_[i].group == group && finder_.find(i, search_))
                 members.push_back(i);
         if (members.empty())
             continue;
@@ -197,7 +197,21 @@ void Editor::drawLibrary()
 void Editor::drawLibraryCard(int i)
 {
     const NodeType& type = types_[i];
-    libraryCard(theme_, type.name, type.description, theme_.accent(i), type.icon, "XB_NODE_TYPE", i, scale_);
+    const std::string option = finder_.find(i, search_)->optionText();
+    libraryCard(theme_, type.name, option.empty() ? type.description : option, theme_.accent(i), type.icon, "XB_NODE_TYPE", i, scale_);
+    if (!ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal) || !ImGui::BeginTooltip())
+        return;
+    const auto names = [](const auto& ports) {
+        std::string text;
+        for (const auto& port : ports)
+            if (port.visible)
+                text += (text.empty() ? "" : ", ") + port.name;
+        return text.empty() ? std::string("none") : text;
+    };
+    ImGui::TextUnformatted(type.description.c_str());
+    ImGui::TextDisabled("Inputs: %s", names(finder_.example(i).inputs()).c_str());
+    ImGui::TextDisabled("Outputs: %s", names(finder_.example(i).outputs()).c_str());
+    ImGui::EndTooltip();
 }
 
 // Các nhóm người dùng đã lưu.

@@ -23,6 +23,7 @@
 #include "core/evaluator.h"
 #include "core/inspect.h"
 #include "core/align.h"
+#include "core/node_search.h"
 #include "core/port_help.h"
 #include "core/round.h"
 #include "core/statistics.h"
@@ -279,6 +280,32 @@ int typeNamed(const std::string& name)
 }
 
 // Mỗi tên trong bảng chú thích phải là tên port có thật, và các port khó hiểu đều có chú thích.
+void testNodeSearch()
+{
+    const auto& types = builtinNodes();
+    const NodeSearch finder(types);
+    const auto names = [&](const std::string& query) {
+        std::vector<std::string> found;
+        for (const int type : finder.matches(query))
+            found.push_back(types[static_cast<std::size_t>(type)].name);
+        return found;
+    };
+    const auto finds = [&](const std::string& query, const std::string& name) { return std::ranges::count(names(query), name) == 1; };
+    const auto option = [&](const std::string& query, const std::string& name) {
+        const auto hit = finder.find(typeNamed(name), query);
+        return hit ? hit->optionText() : "none";
+    };
+    CHECK(names("").size() == types.size() && names("zzzz").empty() && names("hash")[0] == "Hash" && names("aes")[0] == "AES Encrypt");
+    CHECK(finds("sha-256", "Hash") && finds("SHA256", "HMAC") && !finds("sha256", "Text") && finds("base64", "Encode") && finds("entropy", "Analyze"));
+    CHECK(option("sha512", "Hash") == "SHA-512" && option("gcm", "AES Encrypt") == "GCM" && option("aes ctr", "AES Decrypt") == "CTR");
+    CHECK(option("pbkdf2 sha512", "KDF") == "PBKDF2, SHA-512" && option("argon", "KDF") == "Argon2id" && option("hash", "Hash").empty());
+    CHECK(!finds("aes sha512", "AES Encrypt") && !finds("q", "Hash") && finds("curve25519", "Ed25519 Sign"));
+
+    const auto node = types[static_cast<std::size_t>(typeNamed("KDF"))].make();
+    applyOptions(*node, finder.find(typeNamed("KDF"), "scrypt")->options);
+    CHECK(node->choices()[0].value() == "scrypt");
+}
+
 void testPortHelp()
 {
     int found = 0;
@@ -5088,6 +5115,7 @@ int main()
     testBytesToText();
     testWriteFile();
     testPortHelp();
+    testNodeSearch();
     testSamples();
     testLooksLikeProject();
     testProject();

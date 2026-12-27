@@ -107,11 +107,13 @@ void Editor::addFromMenu(int type)
         const TypeChange change = changeType(graph_, nodes, changing_, type, types_);
         restorePlaced(nodes);
         selection_ = {change.id};
+        if (const auto hit = finder_.find(type, addSearch_))
+            applyOptions(*graph_.find(change.id), hit->options);
         if (change.lost > 0)
             notify(std::to_string(change.lost) + (change.lost == 1 ? " wire does not fit" : " wires do not fit") + " the new node", true);
         return;
     }
-    addNode(type, addPos_);
+    addNode(type, addPos_, addSearch_);
     Placed& added = placed_.back();
     if (addInto_) {
         const ImVec2 size = layoutNode(viewOf(added), theme_, ImVec2(0, 0), 1.0f).frame.max;
@@ -179,10 +181,13 @@ void Editor::drawAddMenu()
             // Đang tìm: danh sách phẳng, Enter thêm kết quả đầu tiên.
             int first = -1;
             bool chosen = false;
-            for (int i = 0; i < static_cast<int>(types_.size()); ++i) {
-                if (!offered(i) || !containsIgnoreCase(types_[i].name, addSearch_))
+            for (const int i : finder_.matches(addSearch_)) {
+                if (!offered(i))
                     continue;
-                chosen |= addMenuItem(i, first < 0 ? "Enter" : nullptr);
+                std::string shortcut = finder_.find(i, addSearch_)->optionText();
+                if (first < 0)
+                    shortcut += shortcut.empty() ? "Enter" : "  Enter";
+                chosen |= addMenuItem(i, shortcut.c_str());
                 if (first < 0)
                     first = i;
             }

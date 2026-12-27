@@ -28,7 +28,7 @@ std::string suggestedSavePath(const std::string& current, const char* name)
 }  // namespace
 
 Editor::Editor(const std::vector<NodeType>& types, std::filesystem::path settingsFile)
-    : types_(types), settingsFile_(std::move(settingsFile)), settings_(loadSettings(settingsFile_))
+    : types_(types), finder_(types), settingsFile_(std::move(settingsFile)), settings_(loadSettings(settingsFile_))
 {
     groupsFolder_ = settingsFile_.parent_path() / "groups";
     savedGroups_ = listGroups(groupsFolder_);
@@ -213,9 +213,11 @@ void Editor::addFiles(const std::vector<std::string>& paths)
         selection_ = added;
 }
 
-void Editor::addNode(int type, ImVec2 pos)
+void Editor::addNode(int type, ImVec2 pos, const std::string& query)
 {
     const NodeId id = graph_.add(types_[type].make());
+    if (const auto hit = finder_.find(type, query))
+        applyOptions(*graph_.find(id), hit->options);
     placed_.push_back({id, type, pos, view_});
     selection_ = {id};
 }

@@ -75,7 +75,7 @@ void Editor::openPalette()
     };
     for (int i = 0; i < static_cast<int>(types_.size()); ++i)
         if (!types_[i].group.empty())
-            items.push_back({"Add " + types_[i].name, types_[i].description, i, [this, i, middle] { addNode(i, middle()); }});
+            items.push_back({"Add " + types_[i].name, types_[i].description, i, [this, i, middle] { addNode(i, middle(), addQuery()); }, true});
 }
 
 // Mở nhóm chứa node, chọn node và đưa nó vào giữa canvas.
@@ -189,7 +189,8 @@ void Editor::drawPalette()
                 const float left = badge + 16.0f * scale_;
                 const std::string name = ellipsizeEnd(item.name, ImGui::GetFontSize(), room * 0.62f - left);
                 draw->AddText(offset(min, left, inset), theme_.titleText, name.c_str());
-                const std::string detail = ellipsizeEnd(item.detail, ImGui::GetFontSize(), room * 0.36f);
+                const auto hit = item.adds ? finder_.find(item.type, addQuery()) : std::nullopt;
+                const std::string detail = ellipsizeEnd(hit && !hit->options.empty() ? hit->optionText() : item.detail, ImGui::GetFontSize(), room * 0.36f);
                 draw->AddText(offset(min, room - ImGui::CalcTextSize(detail.c_str()).x - 8.0f * scale_, inset), theme_.previewText, detail.c_str());
             }
         ImGui::PopStyleVar();
@@ -216,12 +217,25 @@ std::vector<int> Editor::matchingItems() const
     for (int i = 0; i < static_cast<int>(palette_.items.size()); ++i) {
         const PaletteItem& item = palette_.items[static_cast<std::size_t>(i)];
         const std::string text = item.name + " " + item.detail;
-        if (std::all_of(words.begin(), words.end(), [&](const std::string& word) { return containsIgnoreCase(text, word); }))
+        if (item.adds ? finder_.find(item.type, addQuery()).has_value() : std::all_of(words.begin(), words.end(), [&](const std::string& word) { return containsIgnoreCase(text, word); }))
             found.push_back(i);
     }
-    std::stable_partition(found.begin(), found.end(), [&](int i) {
-        const std::string& name = palette_.items[static_cast<std::size_t>(i)].name;
-        return containsIgnoreCase(name.substr(0, palette_.query.size()), palette_.query);
-    });
+    // Tên bắt đầu bằng câu tìm lên trước; loại node chỉ khớp nhờ mô tả hay lựa chọn thì xuống cuối.
+    const auto rank = [&](int i) {
+        const PaletteItem& item = palette_.items[static_cast<std::size_t>(i)];
+        if (containsIgnoreCase(item.name.substr(0, palette_.query.size()), palette_.query))
+            return 0;
+        return item.adds && !finder_.find(item.type, addQuery())->byName ? 2 : 1;
+    };
+    std::stable_sort(found.begin(), found.end(), [&](int a, int b) { return rank(a) < rank(b); });
     return found;
+}
+
+// Câu tìm trong bảng lệnh, bỏ chữ "add" ở đầu.
+std::string Editor::addQuery() const
+{
+    const std::string& query = palette_.query;
+    const std::size_t space = std::min(query.find(' '), query.size());
+    const bool add = space > 0 && containsIgnoreCase(std::string("add").substr(0, space), query.substr(0, space)) && space <= 3;
+    return add ? query.substr(space) : query;
 }

@@ -15,6 +15,7 @@
 #include "core/graph.h"
 #include "core/group_end.h"
 #include "core/inspect.h"
+#include "core/node_search.h"
 #include "core/registry.h"
 #include "core/statistics.h"
 #include "editor/hex_edit.h"
@@ -204,6 +205,7 @@ private:
         std::string detail;
         int type;  // loại node để vẽ biểu tượng, -1 = lệnh
         std::function<void()> run;
+        bool adds = false;  // thêm một node loại `type`
     };
     struct Palette {
         bool open = false;  // mở ở frame này
@@ -268,6 +270,7 @@ private:
     void openPalette();
     void drawPalette();
     std::vector<int> matchingItems() const;
+    std::string addQuery() const;
     void goTo(NodeId id);
     std::vector<NodeId> failingNodes() const;
     void goToNextError();
@@ -342,7 +345,8 @@ private:
     void ungroupSelected();
     bool canGroup() const;
 
-    void addNode(int type, ImVec2 pos);
+    // query: câu tìm đã dùng để chọn loại node, để đặt sẵn lựa chọn mà nó nói tới.
+    void addNode(int type, ImVec2 pos, const std::string& query = "");
     void addFiles(const std::vector<std::string>& paths);
     void removeSelected();
     void duplicateSelected();
@@ -402,6 +406,7 @@ private:
 
     Theme theme_{};
     const std::vector<NodeType>& types_;
+    NodeSearch finder_;
     float scale_ = 1.0f;
 
     Graph graph_;

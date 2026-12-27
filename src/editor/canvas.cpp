@@ -86,7 +86,7 @@ void Editor::drawCanvas()
                          (mouse.y - origin.y) / worldScale() - theme_.headerHeight * 0.5f);
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("XB_NODE_TYPE"))
         {
-            addNode(*static_cast<const int*>(payload->Data), pos);
+            addNode(*static_cast<const int*>(payload->Data), pos, search_);
             dropped_ = placed_.back().id;
         }
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("XB_GROUP"))
