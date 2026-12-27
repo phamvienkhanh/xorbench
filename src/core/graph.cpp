@@ -21,10 +21,18 @@ void Graph::restore(NodeId id, std::unique_ptr<Node> node)
 
 void Graph::remove(NodeId id)
 {
-    for (const Link& link : links_)
-        if (link.from == id)
-            nodes_.at(link.to)->dirty_ = true;
-    std::erase_if(links_, [id](const Link& l) { return l.from == id || l.to == id; });
+    for (const Link& link : linksFrom(id))
+        nodes_.at(link.to)->dirty_ = true;
+    if (outgoing_.contains(id) || incoming_.contains(id)) {
+        std::erase_if(links_, [id](const Link& l) { return l.from == id || l.to == id; });
+        for (const Link& link : linksFrom(id))
+            std::erase(incoming_[link.to], link);
+        if (const auto in = incoming_.find(id); in != incoming_.end())
+            for (const Link& link : in->second)
+                std::erase(outgoing_[link.from], link);
+        outgoing_.erase(id);
+        incoming_.erase(id);
+    }
     nodes_.erase(id);
 }
 
@@ -57,18 +65,28 @@ bool Graph::connect(NodeId from, int fromPort, NodeId to, int toPort)
         return false;
 
     disconnect(to, toPort);
-    links_.push_back({from, fromPort, to, toPort});
+    const Link link{from, fromPort, to, toPort};
+    links_.push_back(link);
+    outgoing_[from].push_back(link);
+    incoming_[to].push_back(link);
     find(to)->dirty_ = true;
-    updateAdaptedTypes();
+    // Kiểu của các node adaptsType() chỉ đi theo dây giữa chúng, kể cả qua ranh giới nhóm.
+    const auto passes = [this](NodeId id) { return nodes_.at(id)->adaptsType() || nodes_.at(id)->forwards(); };
+    if (passes(from) || passes(to))
+        updateAdaptedTypes();
     updateGroupTypes();
     return true;
 }
 
 void Graph::disconnect(NodeId to, int toPort)
 {
-    const auto removed = std::erase_if(links_, [&](const Link& l) { return l.to == to && l.toPort == toPort; });
-    if (removed == 0)
+    const Link* const found = linkTo(to, toPort);
+    if (found == nullptr)
         return;
+    const Link link = *found;
+    std::erase(links_, link);
+    std::erase(outgoing_[link.from], link);
+    std::erase(incoming_[to], link);
     nodes_.at(to)->dirty_ = true;
     updateGroupTypes();
 }
@@ -157,8 +175,8 @@ bool Graph::undecided(NodeId id, std::set<NodeId>& seen) const
 // Output này đi tới (kể cả qua các node chuyển tiếp) một input bool hoặc number thì trả về kiểu đó, không thì None.
 ValueType Graph::shortTarget(NodeId id, int port) const
 {
-    for (const Link& l : links_) {
-        if (l.from != id || l.fromPort != port)
+    for (const Link& l : linksFrom(id)) {
+        if (l.fromPort != port)
             continue;
         const Node& target = *nodes_.at(l.to);
         const ValueType type = target.forwards() ? shortTarget(l.to, l.toPort) : target.inputs()[l.toPort].type;
@@ -174,8 +192,9 @@ bool Graph::suits(NodeId id, int port, ValueType from, std::set<NodeId>& changin
 {
     const Node& node = *nodes_.at(id);
     const auto suitsTargets = [&](int output) {
-        return std::all_of(links_.begin(), links_.end(), [&](const Link& l) {
-            return l.from != id || l.fromPort != output || suits(l.to, l.toPort, from, changing);
+        const std::vector<Link>& links = linksFrom(id);
+        return std::all_of(links.begin(), links.end(), [&](const Link& l) {
+            return l.fromPort != output || suits(l.to, l.toPort, from, changing);
         });
     };
     if (node.forwards())
@@ -218,27 +237,74 @@ bool Graph::compatible(const Link& link) const
     return other == ValueType::None || other == to;
 }
 
+// Cùng nghĩa với !undecided(), nhưng tính một lần cho cả sơ đồ: đi xuôi từ những node có dữ liệu.
+std::set<NodeId> Graph::decided() const
+{
+    std::set<NodeId> known;
+    std::vector<NodeId> next;
+    for (const auto& [id, node] : nodes_) {
+        for (int i = 0; node->adaptsType() && i < static_cast<int>(node->inputs().size()); ++i) {
+            const Link* link = linkTo(id, i);
+            bool has = !node->inputs()[i].local.empty();
+            if (link != nullptr) {
+                const Origin source = origin(link->from, link->fromPort);
+                const Node& from = *nodes_.at(source.id);
+                has = !from.forwards() && !from.adaptsType() && from.outputs()[source.port].type != ValueType::None;
+            }
+            if (has) {
+                known.insert(id);
+                next.push_back(id);
+                break;
+            }
+        }
+    }
+    const std::function<void(NodeId, int)> spread = [&](NodeId from, int port) {
+        for (const Link& l : linksFrom(from)) {
+            if (l.fromPort != port)
+                continue;
+            const Node& to = *nodes_.at(l.to);
+            if (to.forwards())
+                spread(l.to, l.toPort);
+            else if (to.adaptsType() && known.insert(l.to).second)
+                next.push_back(l.to);
+        }
+    };
+    while (!next.empty()) {
+        const NodeId id = next.back();
+        next.pop_back();
+        spread(id, 0);
+    }
+    return known;
+}
+
 // Kiểu của các node adaptsType(): theo dây nối vào, chưa có dữ liệu nào thì theo nơi nó nối tới.
 void Graph::updateAdaptedTypes()
 {
-    const auto wanted = [this](NodeId id) -> std::optional<ValueType> {
+    const std::set<NodeId> known = decided();
+    const auto typeFrom = [&](const Link& link) {
+        const Origin source = origin(link.from, link.fromPort);
+        const Node& node = *nodes_.at(source.id);
+        const bool open = node.forwards() || (node.adaptsType() && !known.contains(source.id));
+        return open ? ValueType::None : node.outputs()[source.port].type;
+    };
+    const auto wanted = [&](NodeId id) -> std::optional<ValueType> {
         const Node& node = *nodes_.at(id);
         std::optional<ValueType> type;
         for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
             const Link* link = linkTo(id, i);
-            const ValueType source = link == nullptr ? ValueType::None : sourceType(link->from, link->fromPort);
+            const ValueType source = link == nullptr ? ValueType::None : typeFrom(*link);
             if (source == ValueType::None)
                 continue;
             if (type && !sameFamily(*type, source))
                 return node.outputs()[0].type;  // dây không hợp sẽ bị ngắt, xem dropHiddenLinks()
             type = type && *type != source ? ValueType::Bytes : source;
         }
-        if (type || !undecided(id))
+        if (type || known.contains(id))
             return type;
         const std::function<std::optional<ValueType>(NodeId, int)> target = [&](NodeId from, int port) {
             std::optional<ValueType> found;
-            for (const Link& l : links_) {
-                if (found || l.from != from || l.fromPort != port)
+            for (const Link& l : linksFrom(from)) {
+                if (found || l.fromPort != port)
                     continue;
                 const Node& to = *nodes_.at(l.to);
                 if (to.forwards())
@@ -288,8 +354,8 @@ void Graph::updateGroupTypes()
         ValueType best = shortTarget(id, port);
         if (best != ValueType::None)
             return best;
-        for (const Link& l : links_) {
-            if (l.from != id || l.fromPort != port)
+        for (const Link& l : linksFrom(id)) {
+            if (l.fromPort != port)
                 continue;
             const ValueType type = typeOf(l.to, l.toPort, true);
             unknown = unknown || type == ValueType::None;
@@ -356,6 +422,7 @@ void Graph::dropHiddenLinks()
     if (kept.size() == links_.size())
         return;
     links_ = std::move(kept);
+    indexLinks();
     dropHiddenLinks();  // mất dây có thể làm đổi kiểu port của nhóm
 }
 
@@ -368,6 +435,7 @@ void Graph::moveOutputs(NodeId id, const std::vector<int>& moves)
         l.fromPort = moves[l.fromPort];
         return l.fromPort < 0;
     });
+    indexLinks();
 }
 
 void Graph::moveInputs(NodeId id, const std::vector<int>& moves)
@@ -378,14 +446,34 @@ void Graph::moveInputs(NodeId id, const std::vector<int>& moves)
         l.toPort = moves[l.toPort];
         return l.toPort < 0;
     });
+    indexLinks();
     nodes_.at(id)->dirty_ = true;
 }
 
 const Link* Graph::linkTo(NodeId to, int toPort) const
 {
-    const auto it = std::find_if(links_.begin(), links_.end(),
-                                 [&](const Link& l) { return l.to == to && l.toPort == toPort; });
-    return it == links_.end() ? nullptr : &*it;
+    const auto links = incoming_.find(to);
+    if (links == incoming_.end())
+        return nullptr;
+    const auto it = std::find_if(links->second.begin(), links->second.end(), [&](const Link& l) { return l.toPort == toPort; });
+    return it == links->second.end() ? nullptr : &*it;
+}
+
+const std::vector<Link>& Graph::linksFrom(NodeId id) const
+{
+    static const std::vector<Link> none;
+    const auto links = outgoing_.find(id);
+    return links == outgoing_.end() ? none : links->second;
+}
+
+void Graph::indexLinks()
+{
+    outgoing_.clear();
+    incoming_.clear();
+    for (const Link& link : links_) {
+        outgoing_[link.from].push_back(link);
+        incoming_[link.to].push_back(link);
+    }
 }
 
 // Có đường đi theo chiều dây từ `from` tới `target` không (kể cả from == target).
@@ -398,8 +486,8 @@ bool Graph::reaches(NodeId from, NodeId target) const
         next.pop_back();
         if (id == target)
             return true;
-        for (const Link& l : links_)
-            if (l.from == id && !nodes_.at(l.to)->inputs()[l.toPort].nextRound && seen.insert(l.to).second)
+        for (const Link& l : linksFrom(id))
+            if (!nodes_.at(l.to)->inputs()[l.toPort].nextRound && seen.insert(l.to).second)
                 next.push_back(l.to);
     }
     return false;

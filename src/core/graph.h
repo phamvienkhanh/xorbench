@@ -4,6 +4,7 @@
 #include <map>
 #include <memory>
 #include <set>
+#include <unordered_map>
 #include <vector>
 
 #include "core/node.h"
@@ -47,6 +48,7 @@ public:
     void moveOutputs(NodeId id, const std::vector<int>& moves);  // dây ở output i sang moves[i], -1 = ngắt
     void moveInputs(NodeId id, const std::vector<int>& moves);
     const Link* linkTo(NodeId to, int toPort) const;
+    const std::vector<Link>& linksFrom(NodeId id) const;  // theo thứ tự nối
 
 private:
     struct Origin {
@@ -64,8 +66,14 @@ private:
     ValueType shortTarget(NodeId id, int port) const;
     bool compatible(const Link& link) const;
     void updateGroupTypes();
+    std::set<NodeId> decided() const;  // các node adaptsType() đã có kiểu
+
+    // links_ đổi thì phải đổi outgoing_ và incoming_ theo.
+    void indexLinks();
 
     std::map<NodeId, std::unique_ptr<Node>> nodes_;
     std::vector<Link> links_;
+    std::unordered_map<NodeId, std::vector<Link>> outgoing_;  // dây trong links_, tra theo node ở mỗi đầu
+    std::unordered_map<NodeId, std::vector<Link>> incoming_;
     NodeId nextId_ = 1;
 };

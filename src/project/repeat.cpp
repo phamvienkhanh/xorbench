@@ -461,6 +461,32 @@ void showRound(Graph& graph, const std::vector<ProjectNode>& placed, NodeId grou
     }
 }
 
+// Kết quả của nhóm có đi vòng về input của chính nó không. Bên trong nhóm có thể không có đường nào từ input đó
+// tới output, nên dây vẫn nối được; nhưng nhóm lặp chạy lại cả khi chỉ một input đổi, và sẽ chạy mãi.
+bool feedsItself(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId group)
+{
+    const NodeId start = endOf(graph, placed, group, GroupRole::Inputs);
+    const NodeId out = endOf(graph, placed, group, GroupRole::Outputs);
+    std::set<NodeId> seen{out};
+    std::vector<NodeId> next{out};
+    while (!next.empty()) {
+        const NodeId id = next.back();
+        next.pop_back();
+        if (id == start)
+            return true;
+        for (const Link& link : graph.linksFrom(id))
+            if (!graph.nodes().at(link.to)->inputs()[link.toPort].nextRound && seen.insert(link.to).second)
+                next.push_back(link.to);
+        if (graph.nodes().at(id)->groupRole() != GroupRole::Inputs)
+            continue;
+        const auto at = std::find_if(placed.begin(), placed.end(), [&](const ProjectNode& p) { return p.id == id; });
+        const NodeId end = endOf(graph, placed, at->group, GroupRole::Outputs);
+        if (graph.nodes().at(end)->choices()[0].selected != 0 && seen.insert(end).second)
+            next.push_back(end);
+    }
+    return false;
+}
+
 }  // namespace
 
 RepeatPlan repeatPlan(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId group)
@@ -476,6 +502,8 @@ RepeatPlan repeatPlan(const Graph& graph, const std::vector<ProjectNode>& placed
             plan.error = error;
     };
 
+    if (feedsItself(graph, placed, group))
+        fail("the result goes back into an input of the same group");
     plan.skip = out.toggles()[3].on;
     plan.table = out.toggles()[4].on;
     plan.join = out.toggles()[static_cast<std::size_t>(out.choices()[0].selected - 1)].on;
@@ -563,6 +591,7 @@ bool canSplit(const Node& in, int port)
 void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types)
 {
     std::vector<std::pair<NodeId, GroupEndNode*>> groups;
+    std::set<NodeId> running;  // nhóm lặp chạy được
     for (const ProjectNode& p : placed) {
         if (auto* const round = dynamic_cast<RoundNode*>(graph.find(p.id)))
             round->setOwner(repeatedAround(graph, placed, p.id));
@@ -575,6 +604,8 @@ void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const 
         if (plan.on)
             out.setSource([&graph, &placed, &types, plan, group = p.id] { return prepare(graph, placed, types, group, plan); });
         groups.emplace_back(p.id, &out);
+        if (plan.on && plan.error.empty())
+            running.insert(p.id);
     }
     for (bool again = true; again;) {
         evaluate(graph);
@@ -584,7 +615,7 @@ void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const 
                 showRound(graph, placed, group, out->viewed());
                 again = true;
             }
-            if (out->choices()[0].selected == 0)
+            if (!running.contains(group))
                 continue;
             std::uint64_t computed = 0;
             for (const NodeId id : withContents(placed, {group}))

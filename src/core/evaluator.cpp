@@ -22,9 +22,10 @@ void evaluate(Graph& graph)
             return;
         // Chép ra trước: tính node phía trước có thể làm đổi danh sách dây.
         std::vector<NodeId> sources;
-        for (const Link& link : graph.links())
-            if (link.to == id && !graph.find(id)->inputs()[link.toPort].nextRound)
-                sources.push_back(link.from);
+        const std::vector<InputPort>& inputs = graph.find(id)->inputs();
+        for (int i = 0; i < static_cast<int>(inputs.size()); ++i)
+            if (const Link* link = graph.linkTo(id, i); link != nullptr && !inputs[i].nextRound)
+                sources.push_back(link->from);
         for (const NodeId source : sources)
             self(self, source);
 
@@ -106,8 +107,8 @@ void evaluate(Graph& graph)
 
         if (std::exchange(node.keepDependents_, false))
             return;
-        for (const Link& link : graph.links())
-            if (link.from == id && !graph.find(link.to)->inputs()[link.toPort].nextRound)
+        for (const Link& link : graph.linksFrom(id))
+            if (!graph.find(link.to)->inputs()[link.toPort].nextRound)
                 graph.find(link.to)->dirty_ = true;
     };
 

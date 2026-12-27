@@ -935,3 +935,9 @@ Chi tiết đã chốt:
 - menu của output có `Remember this value`. Sau khi sửa input, chọn `Show what changed` để mở giá trị trước và bây giờ cạnh nhau, byte khác nhau tô đỏ. Không cần dựng hai sơ đồ để so.
 - mỗi output nhớ một giá trị. Giá trị đã nhớ không lưu trong project và mất khi mở project khác.
 - cửa sổ xem cạnh nhau, kể cả của node Compare, có thêm số bit khác nhau khi hai dữ liệu dài bằng nhau.
+
+## Bước 94: Sơ đồ nhiều cổng logic, và hai lỗi nặng
+Chi tiết đã chốt:
+- project có nhiều cổng AND, OR, XOR, NOT mở và chép nhanh hơn nhiều: 800 cổng mở trong khoảng 0,5 giây thay vì 9 giây, chép trong 1,3 giây thay vì 55 giây.
+- sửa lỗi app treo: nhóm lặp có output nối vòng về input của chính nó, trực tiếp hoặc qua một nhóm lặp khác. Giờ nhóm báo lỗi "the result goes back into an input of the same group".
+- sửa lỗi app tắt đột ngột: gõ trong một ô text, rời ra, text ngắn đi, rồi bề rộng ô đổi (kéo mép panel, hiện thanh cuộn). Đây là lỗi của ImGui, app tránh nó mà không sửa submodule.

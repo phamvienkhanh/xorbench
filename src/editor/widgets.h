@@ -47,3 +47,6 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
 // Một hàng rộng hết panel: nhãn bên trái, công tắc bên phải.
 std::string timeText(double milliseconds);  // "0.4 ms", "12 ms", "1.5 s"
 bool toggleSwitch(const char* label, bool* value);
+
+// Ô text nhiều dòng, tự xuống hàng. Dùng thay cho ImGui::InputTextMultiline().
+bool textBox(const char* label, std::string* text, ImVec2 size, bool readOnly = false);

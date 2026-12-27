@@ -3610,6 +3610,79 @@ void testRepeat()
 }
 
 // Nối một chuỗi N lần từ đúng một input, theo cả hai cách.
+// Output của nhóm lặp vòng về input của chính nó, dù bên trong không có đường nối input đó với output.
+void testRepeatFeedsItself()
+{
+    const auto& types = builtinNodes();
+    Bench bench;
+    Graph& graph = bench.graph;
+    // Nhóm có một Text đi ra và một Hash nhận vào, không nối với nhau.
+    const auto loose = [&] {
+        const NodeId text = bench.add("Text");
+        const NodeId hash = bench.add("Hash");
+        const NodeId before = bench.add("Text");
+        const NodeId after = bench.add("Hash");
+        graph.find(text)->setLocal(0, toBytes("a"));
+        CHECK(graph.connect(before, 0, hash, 0) && graph.connect(text, 0, after, 0));
+        const NodeId group = makeGroup(graph, bench.placed, {text, hash}, types).id;
+        CHECK(group != 0);
+        bench.remove(before);
+        Node& out = *graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs));
+        out.setChoice(0, 1);
+        out.setNumber(0, 3);
+        return std::pair(group, after);
+    };
+    const auto end = [&](NodeId group, GroupRole role) { return endOf(graph, bench.placed, group, role); };
+    const auto problem = [&](NodeId group) { return graph.find(end(group, GroupRole::Outputs))->error(); };
+
+    const auto [group, after] = loose();
+    finishRepeats(graph, bench.placed);
+    CHECK(problem(group).empty());
+    CHECK(graph.connect(after, 0, end(group, GroupRole::Inputs), 0));
+    evaluateGroups(graph, bench.placed, types);  // trước đây không bao giờ dừng
+    CHECK(problem(group) == "the result goes back into an input of the same group");
+    graph.disconnect(end(group, GroupRole::Inputs), 0);
+    finishRepeats(graph, bench.placed);
+    CHECK(problem(group).empty());
+
+    // Vòng đi qua một nhóm lặp khác cũng vậy.
+    const auto [other, last] = loose();
+    CHECK(graph.connect(after, 0, end(other, GroupRole::Inputs), 0));
+    finishRepeats(graph, bench.placed);
+    CHECK(problem(group).empty() && problem(other).empty());
+    CHECK(graph.connect(last, 0, end(group, GroupRole::Inputs), 0));
+    evaluateGroups(graph, bench.placed, types);
+    CHECK(!problem(group).empty() && !problem(other).empty());
+}
+
+void testManyGates()
+{
+    const auto& types = builtinNodes();
+    Project project;
+    const auto place = [&](const char* name) {
+        const auto type = std::find_if(types.begin(), types.end(), [&](const NodeType& t) { return t.name == name; });
+        const NodeId id = project.graph.add(type->make());
+        project.nodes.push_back({id, static_cast<int>(type - types.begin()), 0, 0});
+        return id;
+    };
+    std::vector<NodeId> ids{place("Text"), place("Text")};
+    project.graph.find(ids[0])->setLocal(0, toBytes("ab"));
+    project.graph.find(ids[1])->setLocal(0, toBytes("cd"));
+    for (std::size_t i = 2; i < 400; ++i) {
+        ids.push_back(place("XOR"));
+        CHECK(project.graph.connect(ids[i - 2], 0, ids[i], 0) && project.graph.connect(ids[i - 1], 0, ids[i], 1));
+    }
+    Project opened = importProject(exportProject(project, types), types);
+    evaluate(opened.graph);
+    CHECK(opened.graph.links().size() == 796);
+    // Dãy lặp lại sau mỗi ba node: a, b, a xor b.
+    CHECK(opened.graph.find(opened.nodes[399].id)->outputValue(0) == toBytes("ab"));
+    // Bỏ một node thì dây của nó mất theo, node phía sau vẫn nối đúng.
+    opened.graph.remove(opened.nodes[200].id);
+    CHECK(opened.graph.links().size() == 792 && opened.graph.linkTo(opened.nodes[201].id, 1) == nullptr
+          && opened.graph.linkTo(opened.nodes[201].id, 0) != nullptr && opened.graph.linksFrom(opened.nodes[199].id).size() == 1);
+}
+
 void testRepeatText()
 {
     const auto& types = builtinNodes();
@@ -5259,6 +5332,8 @@ int main()
     testLineUp();
     testRepeat();
     testRepeatText();
+    testRepeatFeedsItself();
+    testManyGates();
     testRepeatStop();
     testRepeatLines();
     testRepeatView();

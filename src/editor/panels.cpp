@@ -403,7 +403,7 @@ void Editor::drawProperties()
         ImGui::Spacing();
         ImGui::TextUnformatted("Text");
         std::string text = node.name();
-        if (ImGui::InputTextMultiline("##note", &text, ImVec2(-FLT_MIN, 200.0f * scale_), ImGuiInputTextFlags_WordWrap))
+        if (textBox("##note", &text, ImVec2(-FLT_MIN, 200.0f * scale_)))
             node.setName(text);
     }
 
@@ -484,8 +484,7 @@ void Editor::drawProperties()
             float rest = height;
             std::string text = longText(out.outputValue(i), rest);
             const ImVec2 size(-FLT_MIN, std::max(rest - ImGui::GetStyle().ItemSpacing.y, 80.0f * scale_));
-            ImGui::InputTextMultiline("##text", &text, size,
-                                      ImGuiInputTextFlags_WordWrap | ImGuiInputTextFlags_ReadOnly);
+            textBox("##text", &text, size, true);
         } else {
             drawHexGrid(view.outputId, false, i, out.outputValue(i), false, height);
         }
@@ -637,9 +636,8 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
         std::string text = linked ? longText(node.inputValue(i), height) : toUtf8(input.local);
         if (linked)
             ImGui::PushStyleColor(ImGuiCol_Text, theme_.labelText);
-        const ImGuiInputTextFlags flags = ImGuiInputTextFlags_WordWrap | (linked ? ImGuiInputTextFlags_ReadOnly : 0);
         const ImVec2 box(-FLT_MIN, std::max(height - spacing, 80.0f * scale_));
-        if (ImGui::InputTextMultiline("##text", &text, box, flags) && !linked)
+        if (textBox("##text", &text, box, linked) && !linked)
             node.setLocal(i, toBytes(text));
         if (linked)
             ImGui::PopStyleColor();

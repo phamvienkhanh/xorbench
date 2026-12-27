@@ -327,7 +327,7 @@ void Editor::drawCanvas()
             textFocus_ = false;
         }
         const ImVec2 box(layout.body.max.x - layout.body.min.x, layout.body.max.y - layout.body.min.y);
-        if (ImGui::InputTextMultiline("##inline", &text, box, ImGuiInputTextFlags_WordWrap))
+        if (textBox("##inline", &text, box))
             graph_.find(p.id)->setLocal(0, toBytes(text));
         if (ImGui::IsItemDeactivated())
             textEdit_ = 0;

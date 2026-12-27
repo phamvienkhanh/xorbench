@@ -4,6 +4,9 @@
 #include <cfloat>
 #include <cstdio>
 
+#include "imgui_internal.h"
+#include "misc/cpp/imgui_stdlib.h"
+
 namespace {
 
 float textWidth(const std::string& text, float fontSize)
@@ -601,4 +604,14 @@ bool toggleSwitch(const char* label, bool* value)
     draw->AddCircleFilled(ImVec2(*value ? min.x + width - radius : min.x + radius, min.y + radius), radius * 0.75f,
                           IM_COL32_WHITE);
     return clicked;
+}
+
+bool textBox(const char* label, std::string* text, ImVec2 size, bool readOnly)
+{
+    // Rời ô rồi thì ImGui vẫn nhớ con trỏ và độ dài cũ. Khi bề rộng ô đổi, nó dùng lại chúng với text hiện tại
+    // và đọc quá cuối nếu text đã ngắn đi. Bỏ trạng thái đó khi ô không được nhập.
+    const ImGuiID id = ImGui::GetID(label);
+    if (ImGuiInputTextState* state = ImGui::GetInputTextState(id); state != nullptr && ImGui::GetActiveID() != id)
+        state->ID = 0;
+    return ImGui::InputTextMultiline(label, text, size, ImGuiInputTextFlags_WordWrap | (readOnly ? ImGuiInputTextFlags_ReadOnly : 0));
 }
