@@ -2282,6 +2282,45 @@ void testInspect()
     CHECK(hexText({1, 0xAB}, " ") == "01 ab" && hexText({}).empty() && describe({}).empty());
 }
 
+void testFindAndStrings()
+{
+    Graph graph;
+    const NodeId id = add<FindNode>(graph);
+    Node& find = *graph.find(id);
+    const auto run = [&](const std::string& data, int kind, const Bytes& pattern) {
+        find.setLocal(0, toBytes(data));
+        find.setChoice(0, kind);
+        find.setLocal(1, pattern);
+        evaluate(graph);
+        return find.error().empty() ? boolText(find.outputValue(0)) + " " + toString(find.outputValue(1)) + " " + toString(find.outputValue(2)) + " " + toString(find.outputValue(3))
+                                    : "error";
+    };
+    CHECK(run("abcabcab", 0, toBytes("abc")) == "true 2 0 0\n3\n" && run("aaaa", 1, toBytes("aa")) == "true 3 0 0\n1\n2\n");
+    CHECK(run("abc", 0, toBytes("x")) == "false 0  " && find.outputState(2) == OutputState::Inactive && find.outputState(0) == OutputState::Ready);
+    CHECK(run("abc", 0, toBytes("abcd")) == "false 0  " && run("", 0, toBytes("a")) == "false 0  ");
+    CHECK(run("abc", 0, {}) == "   " && find.outputState(0) == OutputState::Waiting && find.error().empty());
+    CHECK(run("a1c a2c abd", 2, toBytes("61 ?? 63")) == "true 2 0 0\n4\n" && run("abc", 2, toBytes("????")) == "true 2 0 0\n1\n");
+    CHECK(run("abc", 2, toBytes("6")) == "error" && run("abc", 2, toBytes("6?")) == "error" && run("abc", 2, toBytes("0x61")) == "error");
+    CHECK(run(std::string(20000, 'a'), 1, toBytes("a")).starts_with("true 20000 0 ") && find.status().find("first 10000 are listed") != std::string::npos);
+
+    const NodeId reader = add<StringsNode>(graph);
+    Node& strings = *graph.find(reader);
+    const auto read = [&](const Bytes& data, int kind, const char* least, bool positions) {
+        strings.setLocal(0, data);
+        strings.setLocal(1, toBytes(least));
+        strings.setChoice(0, kind);
+        strings.setToggle(0, positions);
+        evaluate(graph);
+        return strings.error().empty() ? toString(strings.outputValue(0)) + toString(strings.outputValue(1)) : "error";
+    };
+    const Bytes mixed = toBytes(std::string("\x01hello\0\xFF" "ab\0world!", 17));
+    CHECK(read(mixed, 0, "4", true) == "1: hello\n11: world!\n2" && read(mixed, 0, "2", false) == "hello\nab\nworld!\n3");
+    CHECK(read(toBytes("ti\u1EBFng\x01"), 0, "2", false) == "ti\nng\n2" && read(toBytes("ti\u1EBFng\x01"), 1, "5", false) == "ti\u1EBFng\n1");
+    CHECK(read({1, 'h', 0, 'i', 0, '!', 0, 9, 9}, 2, "3", true) == "1: hi!\n1" && read({0xC3}, 1, "1", true) == "0");
+    CHECK(read({}, 0, "4", true) == "0" || strings.status() == "Enter data");
+    CHECK(read(mixed, 0, "0", true) == "error" && read(mixed, 0, "x", true) == "error");
+}
+
 void testGateTypes()
 {
     Graph graph;
@@ -2367,7 +2406,7 @@ void testGroupRandom()
 {
     const auto& types = builtinNodes();
     const char* names[] = {"Text", "Hex", "Hash", "Concat", "Branch", "Compare", "Select", "Slice", "AND", "Check",
-                           "Number to Bytes", "Bytes to Number", "XOR", "Unpack", "NOT", "OR", "Shift", "AND"};
+                           "Number to Bytes", "Bytes to Number", "XOR", "Unpack", "NOT", "OR", "Shift", "AND", "Find", "Strings"};
     std::mt19937 random(7);
     const auto pick = [&](std::size_t count) { return static_cast<int>(random() % count); };
     int grouped = 0;
@@ -4400,6 +4439,7 @@ int main()
     testSharedValues();
     testLongData();
     testInspect();
+    testFindAndStrings();
     testGateTypes();
     testProjectBranch();
     testConcat();

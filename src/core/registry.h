@@ -49,6 +49,8 @@ enum class NodeIcon {
     RoundNumber,
     Math,
     NumberToText,
+    Find,
+    Strings,
     Group,
     GroupInputs,
     GroupOutputs,

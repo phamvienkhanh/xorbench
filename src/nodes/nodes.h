@@ -512,6 +512,27 @@ private:
 };
 
 // Đoán khóa XOR lặp của dữ liệu vốn là text. Dò ở nền.
+// Mọi chỗ một mẫu xuất hiện trong dữ liệu.
+class FindNode : public Node {
+public:
+    FindNode();
+
+private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<FindNode>(); }
+    void choiceChanged() override;
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+// Các chuỗi đọc được nằm trong dữ liệu.
+class StringsNode : public Node {
+public:
+    StringsNode();
+
+private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<StringsNode>(); }
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
 class XorCrackNode : public Node {
 public:
     XorCrackNode();

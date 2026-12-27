@@ -81,6 +81,8 @@ const std::vector<NodeType>& builtinNodes()
         {"Math", "Add, multiply, mod, ...", "Logic", NodeIcon::Math, make<MathNode>},
         {"Shift", "Shift or rotate bits", "Logic", NodeIcon::Shift, make<ShiftNode>},
         {"Number to Text", "Decimal or hex digits", "Convert", NodeIcon::NumberToText, make<NumberToTextNode>},
+        {"Find", "Bytes, text, hex with ??", "Analysis", NodeIcon::Find, make<FindNode>},
+        {"Strings", "Readable text inside data", "Analysis", NodeIcon::Strings, make<StringsNode>},
     };
     return types;
 }

@@ -467,6 +467,20 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         draw->AddRectFilled(at(0.68f, 0.36f), at(0.82f, 0.76f), ink);
         stroke(at(0.12f, 0.85f), at(0.88f, 0.85f));
         break;
+    case NodeIcon::Find:
+        // Kính lúp.
+        draw->AddCircle(at(0.42f, 0.42f), size * 0.24f, ink, 0, line * 1.2f);
+        draw->AddLine(at(0.60f, 0.60f), at(0.84f, 0.84f), ink, line * 1.8f);
+        break;
+    case NodeIcon::Strings:
+        // Chữ nằm giữa những byte không đọc được.
+        for (const float x : {0.16f, 0.40f, 0.64f}) {
+            draw->AddRectFilled(at(x, 0.16f), at(x + 0.16f, 0.26f), withAlpha(ink, 110));
+            draw->AddRectFilled(at(x, 0.76f), at(x + 0.16f, 0.86f), withAlpha(ink, 110));
+        }
+        stroke(at(0.16f, 0.42f), at(0.84f, 0.42f));
+        stroke(at(0.16f, 0.60f), at(0.62f, 0.60f));
+        break;
     case NodeIcon::Length:
         // Thước kẻ.
         draw->AddRect(at(0.10f, 0.32f), at(0.90f, 0.68f), ink, size * 0.05f, line);
