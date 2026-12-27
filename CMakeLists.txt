@@ -107,6 +107,7 @@ add_executable(xorbench
     src/editor/canvas_menu.cpp
     src/editor/canvas_overlay.cpp
     src/editor/node_view.cpp
+    src/editor/palette.cpp
     src/editor/footer.cpp
     src/editor/panels.cpp
     src/editor/viewer.cpp

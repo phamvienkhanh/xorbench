@@ -168,6 +168,20 @@ private:
         bool hideFailed = false;
     };
 
+    struct PaletteItem {
+        std::string name;
+        std::string detail;
+        int type;  // loại node để vẽ biểu tượng, -1 = lệnh
+        std::function<void()> run;
+    };
+    struct Palette {
+        bool open = false;  // mở ở frame này
+        std::string query;
+        std::vector<PaletteItem> items;
+        std::vector<int> shown;
+        int chosen = 0;
+    };
+
     enum class DialogPurpose {
         NodePath,
         OpenProject,
@@ -210,6 +224,10 @@ private:
     void drawFooter();
     void drawProjectMenu(ImVec2 corner);
     void drawSettings();
+    void openPalette();
+    void drawPalette();
+    std::vector<int> matchingItems() const;
+    void goTo(NodeId id);
     void openViewer(Viewer viewer, BytesPage page = BytesPage::Bytes);
     void drawViewer();
     std::string viewerTitle() const;
@@ -396,6 +414,9 @@ private:
     int settingsPage_ = 0;
     std::optional<Viewer> viewer_;
     bool openViewer_ = false;
+    Palette palette_;
+    std::function<void()> paletteRun_;  // mục vừa chọn, chạy ở đầu frame sau
+    bool openSettings_ = false;
     RoundsShown rounds_;
     BytesShown bytes_;
     std::string csv_;  // chờ người dùng chọn chỗ lưu

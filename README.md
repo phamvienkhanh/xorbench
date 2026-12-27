@@ -52,6 +52,7 @@ ctest --preset debug
 
 - Click tên nhóm trong panel trái để đóng/mở nhóm.
 - Kéo node từ panel trái vào canvas; kéo node để di chuyển.
+- `Ctrl+P` hoặc `Ctrl+F` mở bảng lệnh: gõ tên để tới một node (kể cả trong nhóm), chạy lệnh, đổi theme hoặc thêm node. Mũi tên để chọn, `Enter` để chạy.
 - Kéo từ port này sang port kia để nối; kéo đầu dây ra khỏi port input để ngắt. Thả dây ra chỗ trống thì chọn được node mới để nối luôn.
 - Rê chuột vào dây để xem dữ liệu đang đi qua. Thả một node chưa nối gì lên dây để chèn nó vào giữa.
 - Kéo trên nền canvas để khoanh vùng chọn nhiều node; kéo một node trong nhóm để di chuyển cả nhóm.

@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <functional>
 #include <string>
+#include <utility>
 
 #include "editor/editor.h"
 #include "editor/widgets.h"
@@ -138,7 +139,7 @@ void Editor::drawFooter()
 
     float x = min.x;
     const float gearWidth = 40.0f * scale_;
-    if (button("##gear", x, gearWidth))
+    if (button("##gear", x, gearWidth) || std::exchange(openSettings_, false))
         ImGui::OpenPopup("Settings");
     drawGear(draw, ImVec2(x + gearWidth * 0.5f, min.y + size.y * 0.5f), theme_.titleText, scale_);
     x += gearWidth;
@@ -188,6 +189,7 @@ void Editor::drawFooter()
     drawProjectMenu(ImVec2(menuX, min.y));
     drawSettings();
     drawViewer();
+    drawPalette();
     drawProjectPrompt();
     drawQuestion();
     drawRestorePrompt();

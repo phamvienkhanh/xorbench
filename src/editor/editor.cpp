@@ -56,7 +56,7 @@ void Editor::applyTheme()
 
 double Editor::waitTime() const
 {
-    if (animating_ || !queue_.empty() || command_ || openGroup_ || ImGui::IsAnyMouseDown())
+    if (animating_ || !queue_.empty() || command_ || openGroup_ || paletteRun_ || palette_.open || openSettings_ || ImGui::IsAnyMouseDown())
         return 0;
     const bool busy = std::any_of(graph_.nodes().begin(), graph_.nodes().end(), [](const auto& n) { return n.second->busy(); });
     if (busy || bytes_.studying.valid() || bytes_.mapping.valid() || openFile_ || saveFile_)
@@ -76,6 +76,8 @@ void Editor::frame(float scale)
     pollDialog();
     if (openGroup_)
         showGroup(*std::exchange(openGroup_, std::nullopt));
+    if (paletteRun_)
+        std::exchange(paletteRun_, nullptr)();
     handleKeys();
     evaluateAll();
     runQueued(graph_, projectNodes(), types_, queue_);
@@ -549,6 +551,8 @@ void Editor::handleKeys()
             command_ = ProjectCommand::Open;
         else if (ImGui::IsKeyPressed(ImGuiKey_N, false))
             command_ = ProjectCommand::New;
+        else if (ImGui::IsKeyPressed(ImGuiKey_P, false) || ImGui::IsKeyPressed(ImGuiKey_F, false))
+            openPalette();
     }
     // Đang nhập text thì Ctrl+Z là của ô text.
     if (io.WantTextInput)

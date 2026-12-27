@@ -745,3 +745,9 @@ Chi tiết đã chốt:
 - `Ctrl+L`, hoặc `Arrange` trong menu click phải, xếp node thành các cột từ trái sang phải theo chiều dữ liệu đi, giữ thứ tự trên dưới khi có thể và cố để dây thẳng. Dây dài có chỗ riêng ở mỗi cột nó đi qua. Các phần không nối với nhau được xếp chồng.
 - chọn từ hai node trở lên thì chỉ xếp các node đó, không thì xếp mọi node đang thấy rồi đưa tất cả vào tầm nhìn. Ghi chú đứng yên.
 - `Align` căn theo cạnh trái, phải, trên, dưới, hoặc chia đều khoảng trống theo chiều ngang, dọc.
+
+## Bước 61: Bảng lệnh
+Chi tiết đã chốt:
+- `Ctrl+P` hoặc `Ctrl+F` mở một ô tìm kiếm giữa màn hình, tìm chung trong: các node trên canvas (kể cả bên trong nhóm), các lệnh, theme, và các loại node để thêm.
+- gõ nhiều từ thì mục nào chứa đủ các từ mới hiện, tên bắt đầu đúng như đã gõ thì lên trước. Mũi tên và `Enter`, hoặc click.
+- chọn một node thì app mở nhóm chứa nó, chọn nó và đưa vào giữa canvas. Node thêm từ đây nằm ở giữa canvas.
