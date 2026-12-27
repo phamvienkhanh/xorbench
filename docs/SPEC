@@ -670,3 +670,9 @@ Chi tiết đã chốt:
 - chạy dưới 20 ms thì vẫn dùng một luồng. Các nhóm lặp lồng nhau dùng chung số luồng của máy, tối đa 16.
 - nhóm có `Previous Round` vẫn chạy lần lượt.
 - đo lại: dò 1.000.000 PIN bằng SHA-256 từ khoảng 7 giây còn 1,5 giây trên máy 6 nhân.
+
+## Bước 48: Bỏ qua vòng lỗi
+Chi tiết đã chốt:
+- công tắc `Skip failed rounds` trong panel của nhóm lặp, mặc định tắt. Vòng lỗi không góp gì vào kết quả, output không ghép thì lấy của vòng thành công sau cùng, `Previous Round` giữ giá trị cũ.
+- nhóm ghi số vòng lỗi, ví dụ `Ran 100 rounds, 99 failed`. Mọi vòng đều lỗi thì nhóm báo lỗi kèm lý do của vòng đầu.
+- dùng để thử lần lượt nhiều khóa với AES-GCM: khóa sai thì node báo lỗi, khóa đúng thì ra dữ liệu.

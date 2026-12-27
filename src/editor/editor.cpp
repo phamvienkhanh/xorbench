@@ -285,7 +285,7 @@ std::string Editor::groupError(NodeId group) const
 {
     for (const NodeId id : withContents(placed_, {group})) {
         const Node& node = *graph_.nodes().at(id);
-        if (!node.error().empty())
+        if (!node.error().empty() && !errorSkipped(graph_, projectNodes(), id, group))
             return (node.groupRole() == GroupRole::Outputs ? "" : node.label() + ": ") + node.error();
     }
     return {};

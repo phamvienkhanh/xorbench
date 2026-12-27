@@ -51,6 +51,9 @@ struct Part {
     std::int64_t ran = 0;    // vòng chạy sau cùng, đếm từ 1
     std::int64_t found = 0;  // vòng đạt điều kiện dừng, đếm từ 1
     std::string error{};
+    std::int64_t worked = 0;  // số vòng không lỗi
+    std::int64_t failed = 0;  // số vòng lỗi đã bỏ qua
+    std::string failure{};    // lỗi của vòng đầu tiên trong số đó
 
     bool stopped() const { return found > 0 || !error.empty(); }
 };
@@ -118,7 +121,7 @@ struct Copy {
     std::string firstError() const
     {
         for (const auto& [id, node] : project.graph.nodes())
-            if (!node->error().empty())
+            if (!node->error().empty() && !errorSkipped(project.graph, project.nodes, id, group))
                 return node->label() + ": " + node->error();
         return "waiting for input";
     }
@@ -141,6 +144,18 @@ struct Copy {
         GroupEndNode& in = endNode(project.graph, project.nodes, group, GroupRole::Inputs);
         for (int i = 0; i < maxGroupPorts; ++i)
             in.provide(i, given[static_cast<std::size_t>(i)].value, given[static_cast<std::size_t>(i)].state);
+    }
+
+    // Có output, hoặc giá trị giữ cho vòng sau, không ra được kết quả.
+    bool failedRound(const Node& out) const
+    {
+        for (int i = 0; i < maxGroupPorts; ++i)
+            if (out.outputs()[i].visible && out.outputState(i) == OutputState::Waiting)
+                return true;
+        return std::any_of(kept.begin(), kept.end(), [&](const auto& k) {
+            const Link* link = project.graph.linkTo(k.first, PreviousRoundNode::next);
+            return link != nullptr && project.graph.nodes().at(link->from)->outputState(link->fromPort) == OutputState::Waiting;
+        });
     }
 
     // Output này được ghép từ mọi vòng, thay vì lấy của vòng cuối.
@@ -167,6 +182,8 @@ struct Copy {
         for (int i = 0; i < maxGroupPorts; ++i) {
             const auto slot = static_cast<std::size_t>(i);
             if (!joins(i)) {
+                if (next.worked == 0)
+                    continue;
                 part.values[slot] = std::move(next.values[slot]);
                 part.states[slot] = next.states[slot];
             } else if (next.started[slot]) {
@@ -176,6 +193,10 @@ struct Copy {
         part.ran = next.ran;
         part.found = next.found;
         part.error = std::move(next.error);
+        if (part.failed == 0)
+            part.failure = std::move(next.failure);
+        part.worked += next.worked;
+        part.failed += next.failed;
     }
 
     // Chạy các vòng từ place tới trước last, dừng sớm khi pause() là true. Trả về vòng chạy tiếp theo.
@@ -197,14 +218,22 @@ struct Copy {
                            given[static_cast<std::size_t>(plan.splitPort)].state);
             }
             settle(progress);
-            const auto fail = [&] { part.error = "Round " + std::to_string(place.round + 1) + ": " + firstError(); };
+            if (failedRound(out)) {
+                const std::string failure = "Round " + std::to_string(place.round + 1) + ": " + firstError();
+                if (!plan.skip) {
+                    part.error = failure;
+                    return place;
+                }
+                // Các node Previous Round giữ giá trị cũ, như khi ở nhánh tắt.
+                if (part.failed++ == 0)
+                    part.failure = failure;
+                place = after(place);
+                continue;
+            }
+            ++part.worked;
             for (int i = 0; i < maxGroupPorts; ++i) {
                 if (!out.outputs()[i].visible)
                     continue;
-                if (out.outputState(i) == OutputState::Waiting) {
-                    fail();
-                    return place;
-                }
                 if (!joins(i)) {
                     part.values[static_cast<std::size_t>(i)] = out.outputValue(i);
                     part.states[static_cast<std::size_t>(i)] = out.outputState(i);
@@ -226,10 +255,6 @@ struct Copy {
                     continue;
                 const Node& source = *project.graph.find(link->from);
                 const OutputState state = source.outputState(link->fromPort);
-                if (state == OutputState::Waiting) {
-                    fail();
-                    return place;
-                }
                 if (state != OutputState::Ready)  // ở nhánh tắt thì vòng sau dùng lại giá trị cũ
                     continue;
                 keptValues[k] = *convert(source.sharedOutput(link->fromPort), source.outputs()[link->fromPort].type,
@@ -298,6 +323,8 @@ struct Copy {
             if (view == 0 || !kept.empty())
                 runAll(progress, view > 0 ? view : plan.rounds, part);
             result.error = std::move(part.error);
+            if (view == 0 && part.worked == 0 && part.failed > 0)
+                result.error = "Every round failed. " + part.failure;
         }
         result.values = std::move(part.values);
         result.states = std::move(part.states);
@@ -308,7 +335,9 @@ struct Copy {
         result.status = "Ran " + std::to_string(plan.rounds) + (plan.rounds == 1 ? " round" : " rounds");
         if (part.found > 0)
             result.status = "Found in round " + std::to_string(part.found) + " of " + std::to_string(plan.rounds);
-        else if (plan.stopPort >= 0)
+        if (part.failed > 0)
+            result.status += ", " + std::to_string(part.failed) + " failed";
+        if (plan.stopPort >= 0 && part.found == 0)
             notFound(endNode(project.graph, project.nodes, group, GroupRole::Outputs), result);
         return result;
     }
@@ -373,7 +402,10 @@ RepeatRun prepare(const Graph& graph, const std::vector<ProjectNode>& placed, co
     // Phần còn lại của plan suy ra được từ nội dung nhóm.
     std::string key = std::to_string(plan.rounds) + " " + std::to_string(plan.splitPort) + " "
                       + std::to_string(plan.blockSize) + "\n" + exportProject(copy->project, types) + values;
-    return {std::move(key), plan.rounds, [copy](RepeatProgress& progress, std::int64_t view) { return copy->run(progress, view); }};
+    bool ready = true;
+    for (int i = 0; i < maxGroupPorts; ++i)
+        ready = ready && (!in.outputs()[i].visible || in.outputState(i) != OutputState::Waiting);
+    return {std::move(key), plan.rounds, ready, [copy](RepeatProgress& progress, std::int64_t view) { return copy->run(progress, view); }};
 }
 
 // Cho bên trong nhóm thấy dữ liệu của vòng đang xem.
@@ -407,6 +439,7 @@ RepeatPlan repeatPlan(const Graph& graph, const std::vector<ProjectNode>& placed
             plan.error = error;
     };
 
+    plan.skip = out.toggles()[3].on;
     plan.join = out.toggles()[static_cast<std::size_t>(out.choices()[0].selected - 1)].on;
     for (const NodeId id : withContents(placed, {group})) {
         const Node& node = *graph.nodes().at(id);
@@ -448,6 +481,28 @@ RepeatPlan repeatPlan(const Graph& graph, const std::vector<ProjectNode>& placed
     if (plan.splitPort < 0)
         fail(out.choices()[0].value() + " needs a bytes or text input to split");
     return plan;
+}
+
+bool errorSkipped(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId id, NodeId group)
+{
+    const Node& node = *graph.nodes().at(id);
+    const auto parent = [&](NodeId child) {
+        return std::find_if(placed.begin(), placed.end(), [child](const ProjectNode& p) { return p.id == child; })->group;
+    };
+    // Lỗi trên node Outputs là lỗi của cả nhóm lặp, nên chỉ xét từ nhóm bên ngoài nó.
+    NodeId at = parent(id);
+    if (at != 0 && at != group && node.groupRole() == GroupRole::Outputs)
+        at = parent(at);
+    else if (node.groupRole() == GroupRole::Outputs)
+        return false;
+    for (; at != 0; at = parent(at)) {
+        const Node& out = *graph.nodes().at(endOf(graph, placed, at, GroupRole::Outputs));
+        if (out.choices()[0].selected != 0 && out.toggles()[3].on)
+            return true;
+        if (at == group)
+            break;
+    }
+    return false;
 }
 
 bool canCount(const Node& in, int port)

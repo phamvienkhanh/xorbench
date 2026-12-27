@@ -24,5 +24,8 @@ bool canStop(const Node& out, int port);
 // Input này cắt thành khối hoặc dòng được, tức là có dữ liệu bytes hoặc text.
 bool canSplit(const Node& in, int port);
 
+// Lỗi của node này được bỏ qua, vì nó nằm trong một nhóm lặp (là `group` hoặc ở bên trong `group`) có bật bỏ qua vòng lỗi.
+bool errorSkipped(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId id, NodeId group);
+
 // Như evaluate(), và chạy các nhóm lặp ở nền. Gọi evaluate() thường thì nhóm lặp chờ tới lần gọi hàm này.
 void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types);

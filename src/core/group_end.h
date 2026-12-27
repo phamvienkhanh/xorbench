@@ -23,6 +23,7 @@ struct RepeatPlan {
     int roundsPort = -1;      // input cho số vòng, thay cho rounds; -1 = không dùng
     int stopPort = -1;        // output bool: vòng nào ra true thì dừng ở đó; -1 = chạy đủ số vòng
     bool join = false;    // ghép kết quả của mọi vòng, thay vì lấy của vòng cuối
+    bool skip = false;    // vòng lỗi thì bỏ qua thay vì dừng
     bool varies = false;  // bên trong có node Previous Round hoặc Round Number của nhóm này
 
     bool operator==(const RepeatPlan&) const = default;
@@ -62,6 +63,7 @@ struct RoundView {
 struct RepeatRun {
     std::string key;
     std::int64_t rounds;
+    bool ready;  // mọi input của nhóm đã có dữ liệu
     // view > 0: chỉ chạy tới đầu vòng đó rồi trả về kept.
     std::function<RepeatResult(RepeatProgress&, std::int64_t view)> run;
 };

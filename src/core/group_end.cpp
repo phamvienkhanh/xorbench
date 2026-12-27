@@ -40,7 +40,7 @@ std::vector<Toggle> joinToggles(GroupRole role)
     if (role != GroupRole::Outputs)
         return {};
     return {{"Join all rounds", false, false, false}, {"Join all blocks", true, false, false},
-            {"Join all lines", true, false, false}};
+            {"Join all lines", true, false, false}, {"Skip failed rounds", false, false, false}};
 }
 
 }  // namespace
@@ -77,7 +77,7 @@ void GroupEndNode::storedChanged()
 void GroupEndNode::choiceChanged()
 {
     for (int i = 0; i < static_cast<int>(toggles().size()); ++i)
-        showToggle(i, choices()[0].selected == i + 1);
+        showToggle(i, i < 3 ? choices()[0].selected == i + 1 : choices()[0].selected != 0);
 }
 
 bool GroupEndNode::contentsChanged(std::uint64_t computed)
@@ -185,8 +185,8 @@ std::string GroupEndNode::repeat(std::vector<Bytes>& out, bool delivered)
         recompute();
         return plan_.error;
     }
-    // Vòng đầu còn chưa ra kết quả thì chưa lặp.
-    if (waiting || !plan_.error.empty()) {
+    // Vòng đầu còn chưa ra kết quả thì chưa lặp, trừ khi vòng lỗi được bỏ qua.
+    if ((waiting && !(plan_.skip && next.ready)) || !plan_.error.empty()) {
         if (busy())
             progress_->cancel = true;
         return plan_.error;

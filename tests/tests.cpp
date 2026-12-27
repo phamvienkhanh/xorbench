@@ -3369,6 +3369,88 @@ void testRepeatParallel()
     CHECK(end.error().starts_with("Round 25001: ") && graph.find(view)->waiting());
 }
 
+void testRepeatSkip()
+{
+    // Thử lần lượt từng khóa AES-GCM: khóa sai làm node báo lỗi, khóa đúng ra dữ liệu.
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId keys = bench.add("Text"), decode = bench.add("Decode"), data = bench.add("Hex"), iv = bench.add("Hex"), tag = bench.add("Hex");
+    const NodeId decrypt = bench.add("AES Decrypt"), view = bench.add("Text");
+    Graph one;
+    const NodeId encrypt = add<AesEncryptNode>(one);
+    one.find(encrypt)->setLocal(0, toBytes("secret"));
+    one.find(encrypt)->setLocal(1, Bytes(16, 0x33));
+    one.find(encrypt)->setLocal(2, Bytes(12, 7));
+    evaluate(one);
+    graph.find(data)->setLocal(0, one.find(encrypt)->outputValue(0));
+    graph.find(tag)->setLocal(0, one.find(encrypt)->outputValue(1));
+    graph.find(iv)->setLocal(0, Bytes(12, 7));
+    graph.find(decode)->setChoice(0, 2);
+    const auto input = [&](const char* name) {
+        const auto& inputs = graph.find(decrypt)->inputs();
+        return static_cast<int>(std::find_if(inputs.begin(), inputs.end(), [&](const InputPort& p) { return p.name == name; }) - inputs.begin());
+    };
+    CHECK(graph.connect(keys, 0, decode, 0) && graph.connect(data, 0, decrypt, 0) && graph.connect(decode, 0, decrypt, input("key")));
+    CHECK(graph.connect(iv, 0, decrypt, input("iv")) && graph.connect(tag, 0, decrypt, input("tag")) && graph.connect(decrypt, 0, view, 0));
+    const auto list = [](int count, int right) {
+        std::string text;
+        for (int i = 0; i < count; ++i) {
+            char hex[4];
+            std::snprintf(hex, sizeof hex, "%02x", i == right ? 0x33 : 0x40 + i % 64);
+            for (int k = 0; k < 16; ++k)
+                text += hex;
+            text += "\n";
+        }
+        return toBytes(text);
+    };
+    graph.find(keys)->setLocal(0, list(100, 60));
+    const NodeId group = makeGroup(graph, bench.placed, {decode, decrypt}, builtinNodes()).id;
+    Node& out = *graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs));
+    out.setChoice(0, 3);
+    const auto result = [&] {
+        finishRepeats(graph, bench.placed);
+        return toString(graph.find(view)->outputValue(0));
+    };
+    result();
+    CHECK(graph.find(view)->waiting() && out.toggles()[3].visible);
+    CHECK(!errorSkipped(graph, bench.placed, decrypt, group));
+    out.setToggle(3, true);
+    CHECK(result() == "secret" && out.status() == "Ran 100 rounds, 99 failed" && out.error().empty());
+    CHECK(errorSkipped(graph, bench.placed, decrypt, group) && !errorSkipped(graph, bench.placed, out.groupRole() == GroupRole::Outputs ? endOf(graph, bench.placed, group, GroupRole::Outputs) : 0, group));
+    // Không ghép thì lấy của vòng thành công sau cùng, và nhiều luồng cũng cho kết quả đó.
+    out.setToggle(2, false);
+    CHECK(result() == "secret");
+    graph.find(keys)->setLocal(0, list(20000, 11111));
+    CHECK(result() == "secret" && out.status() == "Ran 20000 rounds, 19999 failed");
+    // Không vòng nào được thì là lỗi, kèm lý do của vòng đầu.
+    graph.find(keys)->setLocal(0, list(50, -1));
+    result();
+    CHECK(out.error().starts_with("Every round failed. Round 1: AES") && graph.find(view)->waiting());
+    // Input chưa có dữ liệu thì chờ, không chạy.
+    graph.disconnect(keys, 0);
+    graph.disconnect(endOf(graph, bench.placed, group, GroupRole::Inputs), 0);
+    result();
+    CHECK(out.error().empty() && graph.find(view)->waiting());
+
+    // Previous Round giữ giá trị của vòng thành công gần nhất.
+    Bench chain;
+    Graph& g = chain.graph;
+    const NodeId lines = chain.add("Text"), hex = chain.add("Decode"), join = chain.add("Concat"), last = chain.add("Text");
+    g.find(lines)->setLocal(0, toBytes("61\nzz\n62\nzz\nzz\n63"));
+    g.find(hex)->setChoice(0, 2);
+    CHECK(g.connect(lines, 0, hex, 0) && g.connect(hex, 0, join, 1) && g.connect(join, 0, last, 0));
+    const NodeId shell = makeGroup(g, chain.placed, {hex, join}, builtinNodes()).id;
+    const NodeId previous = chain.add("Previous Round");
+    chain.placed.back().group = shell;
+    CHECK(g.connect(previous, 0, join, 0) && g.connect(join, 0, previous, 1));
+    Node& end = *g.find(endOf(g, chain.placed, shell, GroupRole::Outputs));
+    end.setChoice(0, 3);
+    end.setToggle(2, false);
+    end.setToggle(3, true);
+    finishRepeats(g, chain.placed);
+    CHECK(toString(g.find(last)->outputValue(0)) == "abc" && end.status() == "Ran 6 rounds, 3 failed");
+}
+
 void testRepeatRounds()
 {
     Bench bench;
@@ -4280,6 +4362,7 @@ int main()
     testRepeatLines();
     testRepeatView();
     testRepeatParallel();
+    testRepeatSkip();
     testRepeatRounds();
     testRepeatBlocks();
     testNodeGroups();

@@ -144,6 +144,18 @@ void libraryCard(const Theme& theme, const std::string& name, const std::string&
     draw->PopClipRect();
 }
 
+// Text chỉ để đọc. Dữ liệu có thể rất dài mà ô text phải xử lý lại toàn bộ ở mỗi frame, nên chỉ lấy phần đầu và
+// ghi chú bằng một dòng, bớt vào height.
+std::string longText(const Bytes& value, float& height)
+{
+    constexpr std::ptrdiff_t most = 64 * 1024;
+    if (value.size() <= static_cast<std::size_t>(most))
+        return toUtf8(value);
+    ImGui::TextDisabled("First 64 KB of %zu bytes", value.size());
+    height -= ImGui::GetTextLineHeightWithSpacing();
+    return toUtf8(Bytes(value.begin(), value.begin() + most));
+}
+
 }  // namespace
 
 void Editor::drawLibrary()
@@ -405,8 +417,9 @@ void Editor::drawProperties()
         drawNumbers(out, i);
         const float height = slot - (ImGui::GetCursorPosY() - top);
         if (output.type == ValueType::Text) {
-            std::string text = toUtf8(out.outputValue(i));
-            const ImVec2 size(-FLT_MIN, std::max(height - ImGui::GetStyle().ItemSpacing.y, 80.0f * scale_));
+            float rest = height;
+            std::string text = longText(out.outputValue(i), rest);
+            const ImVec2 size(-FLT_MIN, std::max(rest - ImGui::GetStyle().ItemSpacing.y, 80.0f * scale_));
             ImGui::InputTextMultiline("##text", &text, size,
                                       ImGuiInputTextFlags_WordWrap | ImGuiInputTextFlags_ReadOnly);
         } else {
@@ -557,16 +570,7 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
         break;
     case InputKind::Text: {
         // Chỉ đọc (không disable) khi đã nối, để vẫn cuộn được.
-        // Dữ liệu từ dây có thể rất dài, mà ô text phải xử lý lại toàn bộ ở mỗi frame.
-        constexpr std::size_t most = 64 * 1024;
-        const std::size_t size = node.inputValue(i).size();
-        const bool cut = linked && size > most;
-        std::string text = cut ? toUtf8(Bytes(node.inputValue(i).begin(), node.inputValue(i).begin() + most))
-                               : toUtf8(linked ? node.inputValue(i) : input.local);
-        if (cut) {
-            ImGui::TextDisabled("First 64 KB of %zu bytes", size);
-            height -= ImGui::GetTextLineHeightWithSpacing();
-        }
+        std::string text = linked ? longText(node.inputValue(i), height) : toUtf8(input.local);
         if (linked)
             ImGui::PushStyleColor(ImGuiCol_Text, theme_.labelText);
         const ImGuiInputTextFlags flags = ImGuiInputTextFlags_WordWrap | (linked ? ImGuiInputTextFlags_ReadOnly : 0);
