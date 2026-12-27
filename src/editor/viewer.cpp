@@ -232,6 +232,7 @@ void Editor::drawByteViewer()
         ImGui::EndTabItem();
     };
     page("Bytes", BytesPage::Bytes, &Editor::drawBytesPage);
+    page("Text", BytesPage::Text, &Editor::drawTextPage);
     page("Statistics", BytesPage::Statistics, &Editor::drawStatisticsPage);
     page("Blocks", BytesPage::Blocks, &Editor::drawBlocksPage);
     page("Picture", BytesPage::Picture, &Editor::drawPicturePage);
@@ -615,6 +616,48 @@ void Editor::drawPicturePage(const Bytes& data)
     ImGui::TextWrapped("%s", "Each dot is one byte. Records, tables and raw images show as columns when the row length is right; "
                              "encrypted and compressed data looks like noise.");
     ImGui::PopStyleColor();
+    ImGui::EndChild();
+}
+
+// Dữ liệu dạng text, có số dòng; dòng dài thì tự xuống hàng.
+void Editor::drawTextPage(const Bytes& data)
+{
+    const float letter = ImGui::CalcTextSize("0").x;  // chữ rộng bằng nhau
+    const float gutter = letter * 9.0f;
+    const float room = ImGui::GetContentRegionAvail().x - gutter - ImGui::GetStyle().ScrollbarSize - ImGui::GetStyle().WindowPadding.x * 2;
+    const std::pair<const std::uint8_t*, std::size_t> wanted(data.data(), static_cast<std::size_t>(std::max(room / letter, 20.0f)));
+    if (bytes_.wrapped != wanted) {
+        bytes_.wrapped = wanted;
+        bytes_.rows = textRows(data, wanted.second);
+    }
+    const auto last = std::find_if(bytes_.rows.rbegin(), bytes_.rows.rend(), [](const TextRow& row) { return row.line != 0; });
+    ImGui::TextDisabled("%u lines, %zu bytes%s", last->line, data.size(), data.size() > maxTextBytes ? ", showing the first 4 MB" : "");
+
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, theme_.nodeBg);
+    ImGui::BeginChild("text", ImVec2(0, 0), ImGuiChildFlags_Borders);
+    ImGui::PopStyleColor();
+    ImGuiListClipper clipper;
+    clipper.Begin(static_cast<int>(bytes_.rows.size()));
+    while (clipper.Step())
+        for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
+            const TextRow& row = bytes_.rows[static_cast<std::size_t>(i)];
+            ImGui::PushID(i);
+            if (ImGui::Selectable("##row") && row.size > 0) {
+                jumpTo(row.begin, row.size);
+                bytes_.page = BytesPage::Bytes;
+            }
+            ImGui::SetItemTooltip("Offset %u\nClick to see these bytes", row.begin);
+            ImGui::PopID();
+            ImGui::SameLine(0, 0);
+            const float left = ImGui::GetStyle().WindowPadding.x;
+            ImGui::SetCursorPosX(left);
+            if (row.line != 0)
+                ImGui::TextDisabled("%7u", row.line);
+            else
+                ImGui::TextUnformatted("");
+            ImGui::SameLine(left + gutter);
+            ImGui::TextUnformatted(rowText(data, row).c_str());
+        }
     ImGui::EndChild();
 }
 

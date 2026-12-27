@@ -471,6 +471,12 @@ void Editor::drawProperties()
                 out.setOutputLabel(i, label);
         } else {
             portLabel(theme_, output.shownName(), output.type, note, scale_);
+            if (output.type == ValueType::Text && !out.outputValue(i).empty()) {
+                ImGui::SameLine();
+                if (ImGui::TextLink("Inspect"))
+                    openViewer({ViewerKind::Bytes, view.outputId, false, i}, BytesPage::Text);
+                ImGui::SetItemTooltip("Read all of it in a large window");
+            }
         }
         drawNumbers(out, i);
         const float height = slot - (ImGui::GetCursorPosY() - top);

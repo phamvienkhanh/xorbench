@@ -918,3 +918,8 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - click phải vào một port để mở menu: `Inspect data`, `Copy` (các dạng như trong `Inspect`, tối đa 16 MB), `Watch` với output, `Connect a new node...` với output và input chưa nối, tới node nguồn và `Disconnect` với input đã nối.
 - `Compare with another output...`: chọn ở output thứ nhất, rồi click phải vào output thứ hai và chọn `Compare with ...`. App thêm node Compare nối sẵn cả hai và mở ngay cửa sổ xem cạnh nhau. Hai số thì so theo số, không mở cửa sổ. Output true/false không so được.
+
+## Bước 91: Đọc text dài
+Chi tiết đã chốt:
+- cửa sổ `Inspect` có thêm trang `Text`: có số dòng, dòng dài tự xuống hàng, byte không phải text hiện thành dấu thay thế. Click vào một dòng để tới các byte của nó. Xem được 4 MB đầu, còn ô text trong panel chỉ hiện 64 KB đầu.
+- output kiểu text trong panel có chữ `Inspect` cạnh tên. Mở từ menu của dây hoặc port kiểu text thì vào thẳng trang này.

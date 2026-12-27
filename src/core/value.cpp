@@ -1,8 +1,5 @@
 #include "core/value.h"
 
-namespace {
-
-// Độ dài ký tự UTF-8 hợp lệ bắt đầu tại i, 0 nếu không hợp lệ.
 std::size_t charSize(const Bytes& b, std::size_t i)
 {
     const std::uint8_t c = b[i];
@@ -21,8 +18,6 @@ std::size_t charSize(const Bytes& b, std::size_t i)
             return 0;
     return size;
 }
-
-}  // namespace
 
 bool isUtf8(const Bytes& bytes)
 {

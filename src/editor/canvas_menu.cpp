@@ -69,7 +69,7 @@ void Editor::drawWireMenu()
         insert = ImGui::MenuItem("Insert a node...");
         const Node& from = *graph_.find(link.from);
         if (ImGui::MenuItem("Inspect data", nullptr, false, !from.outputValue(link.fromPort).empty()))
-            openViewer({ViewerKind::Bytes, link.from, false, link.fromPort});
+            openViewer({ViewerKind::Bytes, link.from, false, link.fromPort}, from.outputs()[link.fromPort].type == ValueType::Text ? BytesPage::Text : BytesPage::Bytes);
         ImGui::Separator();
         if (ImGui::MenuItem(("Go to " + titleOf(source)).c_str()))
             goTo(source);
@@ -154,7 +154,7 @@ void Editor::drawPortMenu()
         const Bytes& value = input ? node.inputValue(port) : node.outputValue(port);
         ImGui::TextDisabled("%s", (input ? node.inputs()[port].shownName() : node.outputs()[port].shownName()).c_str());
         if (ImGui::MenuItem("Inspect data", nullptr, false, !value.empty()))
-            openViewer({ViewerKind::Bytes, id, input, port});
+            openViewer({ViewerKind::Bytes, id, input, port}, portType(view, input, port) == ValueType::Text ? BytesPage::Text : BytesPage::Bytes);
         if (ImGui::BeginMenu("Copy", !value.empty() && value.size() <= std::size_t{16} << 20)) {
             for (int i = 0; i < static_cast<int>(std::size(copyFormatNames)); ++i)
                 if (ImGui::MenuItem(copyFormatNames[i]))

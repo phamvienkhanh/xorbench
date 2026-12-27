@@ -2635,6 +2635,24 @@ void testColumns()
     CHECK(studyColumns(Bytes(maxColumnBytes + 100), 1)[0].rows == maxColumnBytes);
 }
 
+void testTextRows()
+{
+    const auto shown = [](const std::string& text, std::size_t columns) {
+        const Bytes data = toBytes(text);
+        std::string all;
+        for (const TextRow& row : textRows(data, columns))
+            all += std::to_string(row.line) + ":" + rowText(data, row) + "|";
+        return all;
+    };
+    CHECK(shown("", 10).empty() && shown("a\nb", 10) == "1:a|2:b|" && shown("a\n", 10) == "1:a|" && shown("\n\n", 10) == "1:|2:|");
+    CHECK(shown("abcdef\r\ngh", 3) == "1:abc|0:def|0:|2:gh|" && shown("abc\n", 3) == "1:abc|");
+    CHECK(shown("\tab", 5) == "1:    a|0:b|" && shown("\t\t", 2) == "1:    |0:    |");
+    // Ký tự nhiều byte không bị cắt đôi, byte lẻ thành dấu thay thế.
+    CHECK(shown("\xC3\xA9\xC3\xA9\xC3\xA9", 2) == "1:\xC3\xA9\xC3\xA9|0:\xC3\xA9|" && shown("a\xFF\x01", 9) == "1:a\xEF\xBF\xBD\xEF\xBF\xBD|");
+    const std::vector<TextRow> large = textRows(Bytes(maxTextBytes + 9, 'x'), 1000);
+    CHECK(large.back().begin + large.back().size == maxTextBytes);
+}
+
 void testInspect()
 {
     const auto copied = [](const std::string& text, CopyFormat format) { return copyText(toBytes(text), format); };
@@ -5190,6 +5208,7 @@ int main()
     testStatistics();
     testBlockMap();
     testColumns();
+    testTextRows();
     testInspect();
     testFindAndStrings();
     testGateTypes();

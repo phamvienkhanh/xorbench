@@ -29,6 +29,20 @@ Differences differences(const Bytes& a, const Bytes& b, std::size_t limit);
 // Các cách hiểu một đoạn byte: số nguyên và số thực LE/BE nếu dài 1, 2, 4, 8 byte, nhị phân nếu ngắn, và text.
 std::vector<std::pair<std::string, std::string>> describe(const Bytes& bytes);
 
+// Một hàng khi xem dữ liệu dạng text: cắt ở chỗ xuống dòng, và ở mỗi `columns` ký tự nếu dòng dài hơn.
+struct TextRow {
+    std::uint32_t begin = 0;
+    std::uint32_t size = 0;  // không tính ký tự xuống dòng
+    std::uint32_t line = 0;  // đếm từ 1; 0 = phần tiếp theo của dòng phía trên
+};
+
+// Chỉ xem 4 MB đầu.
+inline constexpr std::size_t maxTextBytes = std::size_t{4} << 20;
+std::vector<TextRow> textRows(const Bytes& data, std::size_t columns);
+
+// Nội dung một hàng để hiện lên: byte không phải text thành dấu thay thế, tab thành khoảng trắng.
+std::string rowText(const Bytes& data, const TextRow& row);
+
 std::string hexText(const Bytes& bytes, const char* separator = "");
 
 // Các dạng để chép dữ liệu ra ngoài. Dạng cuối chỉ có nghĩa khi dữ liệu là text.

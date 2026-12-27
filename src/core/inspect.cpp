@@ -154,6 +154,56 @@ std::vector<std::pair<std::string, std::string>> describe(const Bytes& bytes)
     return lines;
 }
 
+std::vector<TextRow> textRows(const Bytes& data, std::size_t columns)
+{
+    const std::size_t size = std::min(data.size(), maxTextBytes);
+    std::vector<TextRow> rows;
+    std::uint32_t line = 1;
+    std::size_t begin = 0;
+    std::size_t used = 0;
+    const auto add = [&](std::size_t end) {
+        const bool goesOn = begin > 0 && data[begin - 1] != '\n';
+        rows.push_back({static_cast<std::uint32_t>(begin), static_cast<std::uint32_t>(end - begin), goesOn ? 0 : line});
+        used = 0;
+    };
+    for (std::size_t i = 0; i < size;) {
+        if (data[i] == '\n') {
+            add(i);
+            begin = ++i;
+            ++line;
+            continue;
+        }
+        const std::size_t width = data[i] == '\t' ? 4 : 1;
+        if (used + width > columns && i > begin) {
+            add(i);
+            begin = i;
+        }
+        used += width;
+        i += std::max<std::size_t>(charSize(data, i), 1);
+    }
+    // Xuống dòng ở cuối dữ liệu không tạo thêm một dòng trống.
+    if (begin < size)
+        add(size);
+    return rows;
+}
+
+std::string rowText(const Bytes& data, const TextRow& row)
+{
+    std::string text;
+    const std::size_t end = std::min<std::size_t>(std::size_t{row.begin} + row.size, data.size());
+    for (std::size_t i = row.begin; i < end;) {
+        const std::size_t size = charSize(data, i);
+        if (data[i] == '\t')
+            text += "    ";
+        else if (size == 0 || (data[i] < 0x20 && data[i] != '\r') || data[i] == 0x7F)
+            text += "\xEF\xBF\xBD";
+        else if (data[i] != '\r')
+            text.append(reinterpret_cast<const char*>(&data[i]), size);
+        i += std::max<std::size_t>(size, 1);
+    }
+    return text;
+}
+
 std::string hexText(const Bytes& bytes, const char* separator)
 {
     constexpr char digits[] = "0123456789abcdef";
