@@ -127,6 +127,8 @@ add_executable(xorbench
     src/editor/wire_draw.cpp
     src/editor/find_data.cpp
     src/editor/footer.cpp
+    src/editor/library_panel.cpp
+    src/editor/panel_fields.cpp
     src/editor/panels.cpp
     src/editor/plot.cpp
     src/editor/viewer.cpp
@@ -149,7 +151,19 @@ install(CODE "configure_file(\"${PROJECT_SOURCE_DIR}/data/xorbench.desktop.in\"
 
 include(CTest)
 if(BUILD_TESTING)
-    add_executable(xorbench_tests tests/tests.cpp)
+    add_executable(xorbench_tests
+        tests/main.cpp
+        tests/analysis_tests.cpp
+        tests/bytes_tests.cpp
+        tests/canvas_tests.cpp
+        tests/core_tests.cpp
+        tests/crypto_tests.cpp
+        tests/group_tests.cpp
+        tests/history_tests.cpp
+        tests/logic_tests.cpp
+        tests/project_tests.cpp
+        tests/repeat_tests.cpp
+    )
     target_include_directories(xorbench_tests SYSTEM PRIVATE ${JSON_DIR})
     target_link_libraries(xorbench_tests PRIVATE xorbench_nodes xorbench_project)
     target_compile_options(xorbench_tests PRIVATE ${WARNINGS})

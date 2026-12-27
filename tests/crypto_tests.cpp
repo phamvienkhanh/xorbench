@@ -1,0 +1,610 @@
+#include "common.h"
+
+#include <map>
+
+#include "key_vectors.h"
+
+namespace {
+
+void testHash()
+{
+    Graph graph;
+    Node& node = *graph.find(add<HashNode>(graph));
+    const auto hashOf = [&](const std::string& algorithm, const std::string& data) {
+        choose(node, algorithm);
+        node.setLocal(0, toBytes(data));
+        evaluate(graph);
+        CHECK(node.error().empty());
+        return hex(node.outputValue(0));
+    };
+    // Vector "abc" của NIST FIPS 180/202, RFC 1321, RFC 7693, GB/T 32905 và trang RIPEMD-160.
+    CHECK(hashOf("SHA-256", "") == "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    CHECK(hashOf("SHA-256", "abc") == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    CHECK(hashOf("SHA-224", "abc") == "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7");
+    CHECK(hashOf("SHA-384", "abc")
+          == "cb00753f45a35e8bb5a03d699ac65007272c32ab0eded1631a8b605a43ff5bed8086072ba1e7cc2358baeca134c825a7");
+    CHECK(hashOf("SHA-512", "abc")
+          == "ddaf35a193617abacc417349ae20413112e6fa4e89a97ea20a9eeee64b55d39a"
+             "2192992a274fc1a836ba3c23a3feebbd454d4423643ce80e2a9ac94fa54ca49f");
+    CHECK(hashOf("SHA-512/256", "abc") == "53048e2681941ef99b2e29b76b4c7dabe4c2d0c634fc6d46e0e2f13107e7af23");
+    CHECK(hashOf("SHA3-256", "abc") == "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532");
+    CHECK(hashOf("SHAKE128", "") == "7f9c2ba4e88f827d616045507605853ed73b8093f6efbc88eb1a6eacfa66ef26");
+    CHECK(hashOf("SHAKE256", "")
+          == "46b9dd2b0ba88d13233b3feb743eeb243fcd52ea62b81b82b50c27646ed5762f"
+             "d75dc4ddd8c0f200cb05019d67b592f6fc821c49479ab48640292eacb3b7c4be");
+    CHECK(hashOf("Keccak-256", "abc") == "4e03657aea45a94fc7d47ba826c8d667c0d1e6e33a64a036ec44f58fa12d6c45");
+    CHECK(hashOf("BLAKE2s-256", "abc") == "508c5e8c327c14e2e1a72ba34eeb452f37458b209ed63a294d999b4c86675982");
+    CHECK(hashOf("BLAKE2b-512", "abc")
+          == "ba80a53f981c4d0d6a2797b69f12f6e94c212f14685ac4b74b12bb6fdbffa2d1"
+             "7d87c5392aab792dc252d5de4533cc9518d38aa8dbf1925ab92386edd4009923");
+    CHECK(hashOf("SM3", "abc") == "66c7f0f462eeedd9d1f2d46bdc10e4e24167c4875cf2f7a2297da02b8f4ba8e0");
+    CHECK(hashOf("RIPEMD-160 (legacy)", "abc") == "8eb208f7e05d987a9b044a8e98c6b087f15a0bfc");
+    CHECK(hashOf("SHA-1 (legacy)", "abc") == "a9993e364706816aba3e25717850c26c9cd0d89d");
+    CHECK(hashOf("MD5 (legacy)", "abc") == "900150983cd24fb0d6963f7d28e17f72");
+
+    // Mọi lựa chọn đều phải chạy được, không chỉ những cái có vector ở trên.
+    for (const std::string& option : node.choices()[0].options)
+        CHECK(!hashOf(option, "abc").empty());
+}
+
+void testHmac()
+{
+    Graph graph;
+    Node& node = *graph.find(add<HmacNode>(graph));
+    const auto macOf = [&](const Bytes& key, const std::string& data) {
+        node.setLocal(0, toBytes(data));
+        node.setLocal(1, key);
+        evaluate(graph);
+        CHECK(node.error().empty());
+        return hex(node.outputValue(0));
+    };
+    // RFC 4231, test case 1 và 2.
+    CHECK(macOf(Bytes(20, 0x0b), "Hi There") == "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7");
+    CHECK(node.status().empty());
+    CHECK(macOf(toBytes("Jefe"), "what do ya want for nothing?")
+          == "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843");
+    CHECK(macOf({}, "") == "b613679a0814d9ec772f95d778c35fc5ff1697c493715653c6c712144292c5ad");
+    CHECK(!node.status().empty());  // nhắc key đang rỗng
+    for (const std::string& option : node.choices()[0].options) {
+        choose(node, option);
+        CHECK(!macOf(toBytes("k"), "abc").empty());
+    }
+}
+
+void testAesVectors()
+{
+    // Mã hóa ra đúng vector, rồi giải mã về đúng dữ liệu gốc.
+    const auto check = [](const std::string& mode, const std::string& key, const std::string& iv,
+                          const std::string& aad, const std::string& plain, const std::string& cipher,
+                          const std::string& tag) {
+        const AesResult e = aes(true, mode, unhex(plain), unhex(key), unhex(iv), unhex(aad), {}, false);
+        CHECK(e.error.empty());
+        CHECK(hex(e.data) == cipher);
+        CHECK(hex(e.tag) == tag);
+        const AesResult d = aes(false, mode, unhex(cipher), unhex(key), unhex(iv), unhex(aad), unhex(tag), false);
+        CHECK(d.error.empty());
+        CHECK(hex(d.data) == plain);
+    };
+    // NIST SP 800-38A
+    const std::string k128 = "2b7e151628aed2a6abf7158809cf4f3c";
+    const std::string iv = "000102030405060708090a0b0c0d0e0f";
+    const std::string p1 = "6bc1bee22e409f96e93d7e117393172a";
+    const std::string p2 = p1 + "ae2d8a571e03ac9c9eb76fac45af8e51";
+    check("ECB", k128, "", "", p1, "3ad77bb40d7a3660a89ecaf32466ef97", "");
+    check("ECB", "8e73b0f7da0e6452c810f32b809079e562f8ead2522c6b7b", "", "", p1, "bd334f1d6e45f25ff712a214571fa5cc", "");
+    check("ECB", "603deb1015ca71be2b73aef0857d77811f352c073b6108d72d9810a30914dff4", "", "", p1,
+          "f3eed1bdb5d2a03c064b5a7e3db181f8", "");
+    check("CBC", k128, iv, "", p2, "7649abac8119b246cee98e9b12e9197d5086cb9b507219ee95db113a917678b2", "");
+    check("CFB", k128, iv, "", p2, "3b3fd92eb72dad20333449f8e83cfb4ac8a64537a0b3a93fcde3cdad9f1ce58b", "");
+    check("CFB8", k128, iv, "", p1, "3b79424c9c0dd436bace9e0ed4586a4f", "");
+    check("OFB", k128, iv, "", p2, "3b3fd92eb72dad20333449f8e83cfb4a7789508d16918f03f53c52dac54ed825", "");
+    check("CTR", k128, "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff", "", p1, "874d6191b620e3261bef6864990db6ce", "");
+    // IEEE 1619, vector 2
+    check("XTS", std::string(32, '1') + std::string(32, '2'), "33333333330000000000000000000000", "",
+          std::string(64, '4'), "c454185e6a16936e39334038acef838bfb186fff7480adc4289382ecd6d394f0", "");
+    // McGrew-Viega GCM, test case 4
+    check("GCM", "feffe9928665731c6d6a8f9467308308", "cafebabefacedbaddecaf888",
+          "feedfacedeadbeeffeedfacedeadbeefabaddad2",
+          "d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a72"
+          "1c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b39",
+          "42831ec2217774244b7221b784d0d49ce3aa212f2c02a4e035c17e2329aca12e"
+          "21d514b25466931c7d8f6a5aac84aa051ba30b396a0aac973d58e091",
+          "5bc94fbc3221a5db94fae95ae7121a47");
+    // RFC 7253, phụ lục A
+    check("OCB", "000102030405060708090a0b0c0d0e0f", "bbaa99887766554433221101", "0001020304050607",
+          "0001020304050607", "6820b3657b6f615a", "5725bda0d3b4eb3a257c9af1f8f03009");
+    // CCM với tag 16 byte: tính tay từ khối AES-ECB theo SP 800-38C
+    check("CCM", "404142434445464748494a4b4c4d4e4f", "101112131415161718191a1b", "0001020304050607",
+          "202122232425262728292a2b2c2d2e2f3031323334353637", "e3b201a9f5b71a7a9b1ceaeccd97e70b6176aad9a4428aa5",
+          "4eb727d63f92ca99a3eab9a643271933");
+}
+
+void testAesBehaviour()
+{
+    const std::vector<std::string> all = {"GCM", "CCM", "OCB", "CBC", "CTR", "CFB", "CFB8", "OFB", "XTS", "ECB"};
+    CHECK(AesEncryptNode().choices()[0].options == all);
+    for (const std::string& mode : all) {
+        const bool xts = mode == "XTS";
+        const bool aead = mode == "GCM" || mode == "CCM" || mode == "OCB";
+        for (const std::size_t keySize : {16, 24, 32, 64}) {
+            Bytes key(keySize, 7);
+            key[0] = 1;  // XTS cần hai nửa khác nhau
+            const Bytes iv(aead ? 12 : 16, 9);
+            const Bytes aad = toBytes("header");
+            const bool valid = xts ? keySize == 32 || keySize == 64 : keySize != 64;
+            for (const std::size_t size : {0, 1, 16, 33, 1000}) {
+                const Bytes plain(size, 0x5a);
+                const AesResult e = aes(true, mode, plain, key, iv, aad);
+                CHECK(e.error.empty() == (valid && (!xts || size >= 16)));
+                if (!e.error.empty()) {
+                    CHECK(e.data.empty() && e.tag.empty());
+                    continue;
+                }
+                const AesResult d = aes(false, mode, e.data, key, iv, aad, e.tag);
+                CHECK(d.error.empty());
+                CHECK(d.data == plain);
+            }
+        }
+        if (mode != "ECB")
+            CHECK(!aes(true, mode, Bytes(32, 1), Bytes(16, 1), {}).error.empty());  // thiếu IV
+    }
+
+    // Sai key, IV, AAD, tag hoặc dữ liệu: báo lỗi và không đưa ra dữ liệu.
+    const Bytes key(16, 1);
+    const Bytes iv(12, 2);
+    const Bytes aad = {3};
+    for (const std::string mode : {"GCM", "CCM", "OCB"}) {
+        const AesResult e = aes(true, mode, toBytes("secret"), key, iv, aad);
+        Bytes badTag = e.tag;
+        badTag[15] ^= 1;
+        Bytes badData = e.data;
+        badData[0] ^= 1;
+        for (const AesResult& d : {aes(false, mode, e.data, key, iv, aad, badTag),
+                                   aes(false, mode, badData, key, iv, aad, e.tag),
+                                   aes(false, mode, e.data, Bytes(16, 9), iv, aad, e.tag),
+                                   aes(false, mode, e.data, key, Bytes(12, 9), aad, e.tag),
+                                   aes(false, mode, e.data, key, iv, {4}, e.tag),
+                                   aes(false, mode, e.data, key, iv, aad, Bytes(8, 0))}) {
+            CHECK(!d.error.empty());
+            CHECK(d.data.empty());
+        }
+    }
+    CHECK(aes(true, "XTS", Bytes(16, 1), Bytes(32, 1), Bytes(16, 1)).error.find("halves") != std::string::npos);
+    CHECK(!aes(true, "CBC", Bytes(15, 1), key, Bytes(16, 1), {}, {}, false).error.empty());
+    CHECK(!aes(false, "CBC", Bytes(16, 1), key, Bytes(16, 1)).error.empty());  // padding hỏng
+    CHECK(!aes(true, "CCM", Bytes(70000, 1), key, Bytes(13, 1)).error.empty());  // IV 13 byte: tối đa 64 KB
+    CHECK(aes(true, "CCM", Bytes(70000, 1), key, Bytes(12, 1)).error.empty());
+}
+
+void testHiddenPorts()
+{
+    Graph graph;
+    const NodeId tag = add<HexNode>(graph);
+    const NodeId enc = add<AesEncryptNode>(graph);
+    const NodeId dec = add<AesDecryptNode>(graph);
+    const NodeId iv = add<HexNode>(graph);
+    CHECK(graph.connect(enc, 1, tag, 0));
+    CHECK(graph.connect(enc, 1, dec, 4));
+    CHECK(graph.connect(iv, 0, enc, 2));
+    choose(*graph.find(enc), "CBC");  // mất port tag và aad, còn iv
+    evaluate(graph);
+    CHECK(graph.links().size() == 1);
+    CHECK(graph.linkTo(enc, 2) != nullptr);
+    CHECK(!graph.connect(enc, 1, tag, 0));
+    choose(*graph.find(enc), "ECB");
+    evaluate(graph);
+    CHECK(graph.links().empty());
+    CHECK(!graph.connect(iv, 0, enc, 2));
+    choose(*graph.find(enc), "GCM");
+    CHECK(graph.connect(enc, 1, tag, 0));
+}
+
+void testCurve25519()
+{
+    // RFC 7748, mục 6.1
+    const Bytes a = unhex("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a");
+    const Bytes aPublic = unhex("8520f0098930a754748b7ddcb43ef75a0dbf3a0d26381af4eba4a98eaa9b4e6a");
+    const Bytes b = unhex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb");
+    const Bytes bPublic = unhex("de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f");
+    const Bytes secret = unhex("4a5d9d5ba4ce2de1728e3bf480350f25e07e21c947d19e3376f09b3c1e161742");
+    CHECK(run(std::make_unique<RawKeygenNode>("X25519"), {}, {}, a).out[1] == aPublic);
+    CHECK(run(std::make_unique<X25519Node>(), {a, bPublic}).out[0] == secret);
+    CHECK(run(std::make_unique<X25519Node>(), {b, aPublic}).out[0] == secret);
+    CHECK(!run(std::make_unique<X25519Node>(), {a, Bytes(32, 0)}).error.empty());  // điểm bậc thấp
+    CHECK(!run(std::make_unique<X25519Node>(), {a, Bytes(31, 1)}).error.empty());
+
+    // RFC 8032, mục 7.1, test 1 và 2
+    const auto check = [](const std::string& key, const std::string& pub, const std::string& data,
+                          const std::string& signature) {
+        CHECK(hex(run(std::make_unique<RawKeygenNode>("Ed25519"), {}, {}, unhex(key)).out[1]) == pub);
+        CHECK(hex(run(std::make_unique<Ed25519SignNode>(), {unhex(data), unhex(key)}).out[0]) == signature);
+        CHECK(run(std::make_unique<Ed25519VerifyNode>(), {unhex(data), unhex(signature), unhex(pub)}).out[0]
+              == yes);
+    };
+    check("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+          "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a", "",
+          "e5564300c360ac729086e2cc806e828a84877f1eb8e5d974d873e06522490155"
+          "5fb8821590a33bacc61e39701cf9b46bd25bf5f0595bbe24655141438e7a100b");
+    check("4ccd089b28ff96da9db6c346ec114e0f5b8a319f35aba624da8cf6ed4fb8a6fb",
+          "3d4017c3e843895a92b70aa74d1b7ebc9c982ccf2ec4968cc0cd55f12af4660c", "72",
+          "92a009a9f0d4cab8720e820b5f642540a2b27b5416503f8fb3762223ebdb69da"
+          "085ac1e43e15996e458f3613d0f11d8c387b2eaeb4302aeeb00d291612bb0c00");
+
+    const auto pair = generate(std::make_unique<RawKeygenNode>("Ed25519"));
+    const Bytes data = toBytes("message");
+    Bytes signature = run(std::make_unique<Ed25519SignNode>(), {data, pair[0]}).out[0];
+    CHECK(run(std::make_unique<Ed25519VerifyNode>(), {data, signature, pair[1]}).out[0] == yes);
+    CHECK(run(std::make_unique<Ed25519VerifyNode>(), {toBytes("other"), signature, pair[1]}).out[0] == no);
+    signature.pop_back();
+    const Run cut = run(std::make_unique<Ed25519VerifyNode>(), {data, signature, pair[1]});
+    CHECK(cut.error.empty() && cut.out[0] == no);
+    CHECK(generate(std::make_unique<RawKeygenNode>("X25519"))[0].size() == 32);
+}
+
+void testEc()
+{
+    const Bytes data = toBytes("message");
+    const auto curves = EcKeygenNode().choices()[0].options.size();
+    for (int curve = 0; curve < static_cast<int>(curves); ++curve) {
+        const auto a = generate(std::make_unique<EcKeygenNode>(), curve);
+        const auto b = generate(std::make_unique<EcKeygenNode>(), curve);
+        const Run ab = run(std::make_unique<EcdhNode>(), {a[0], b[1]});
+        CHECK(ab.error.empty() && !ab.out[0].empty());
+        CHECK(ab.out[0] == run(std::make_unique<EcdhNode>(), {b[0], a[1]}).out[0]);
+
+        for (const int hash : {0, 1, 2}) {
+            const Run s = run(std::make_unique<EcdsaSignNode>(), {data, a[0]}, {hash});
+            CHECK(s.error.empty());
+            const auto verify = [&](const Bytes& d, const Bytes& sig, const Bytes& key, int h) {
+                const Run v = run(std::make_unique<EcdsaVerifyNode>(), {d, sig, key}, {h});
+                CHECK(v.error.empty());
+                return v.out[0];
+            };
+            CHECK(verify(data, s.out[0], a[1], hash) == yes);
+            CHECK(verify(toBytes("other"), s.out[0], a[1], hash) == no);
+            CHECK(verify(data, s.out[0], b[1], hash) == no);
+            CHECK(verify(data, s.out[0], a[1], (hash + 1) % 3) == no);
+            CHECK(verify(data, {1, 2, 3}, a[1], hash) == no);
+        }
+    }
+    const auto p256 = generate(std::make_unique<EcKeygenNode>(), 0);
+    const auto p384 = generate(std::make_unique<EcKeygenNode>(), 1);
+    CHECK(run(std::make_unique<EcdhNode>(), {p256[0], p384[1]}).error.find("curves") != std::string::npos);
+    CHECK(!run(std::make_unique<EcdhNode>(), {p256[1], p256[1]}).error.empty());  // đưa nhầm khóa công khai
+    CHECK(!run(std::make_unique<EcdsaVerifyNode>(), {data, {}, p256[1]}).error.empty());
+    CHECK(run(std::make_unique<EcdsaSignNode>(), {}).error.empty());  // node vừa thêm thì chưa báo lỗi
+}
+
+// Chữ ký dạng thô r || s: dài cố định, đổi qua lại được với DER.
+void testEcdsaRaw()
+{
+    const Bytes data = toBytes("message");
+    const std::size_t sizes[] = {64, 96, 132, 56, 64, 64, 96, 128};
+    for (int curve = 0; curve < 8; ++curve) {
+        const auto key = generate(std::make_unique<EcKeygenNode>(), curve);
+        const auto verify = [&](const Bytes& d, const Bytes& signature, int format) {
+            const Run v = run(std::make_unique<EcdsaVerifyNode>(), {d, signature, key[1]}, {0, format});
+            CHECK(v.error.empty());
+            return v.out[0];
+        };
+        // Lặp lại để gặp r hoặc s có byte 0 ở đầu.
+        for (int i = 0; i < 20; ++i) {
+            const Run s = run(std::make_unique<EcdsaSignNode>(), {data, key[0]}, {0, 1});
+            CHECK(s.error.empty() && s.out[0].size() == sizes[curve] && verify(data, s.out[0], 1) == yes);
+            CHECK(verify(toBytes("other"), s.out[0], 1) == no && verify(data, s.out[0], 0) == no);
+        }
+        const Bytes der = run(std::make_unique<EcdsaSignNode>(), {data, key[0]}, {0, 0}).out[0];
+        CHECK(verify(data, der, 0) == yes && verify(data, der, 1) == no);
+        CHECK(verify(data, Bytes(sizes[curve], 0), 1) == no && verify(data, Bytes(sizes[curve], 0xff), 1) == no);
+        CHECK(verify(data, Bytes(sizes[curve] - 1, 1), 1) == no);
+    }
+}
+
+void testRsa()
+{
+    const auto a = generate(std::make_unique<RsaKeygenNode>());
+    const auto b = generate(std::make_unique<RsaKeygenNode>());
+    CHECK(toString(a[0]).starts_with("-----BEGIN PRIVATE KEY-----"));
+    CHECK(toString(a[1]).starts_with("-----BEGIN PUBLIC KEY-----"));
+
+    const std::size_t oaepLimits[] = {190, 158, 126, 214};
+    for (const int padding : {0, 1}) {
+        for (const int hash : {0, 1, 2, 3}) {
+            const std::size_t limit = padding == 0 ? oaepLimits[hash] : 245;
+            for (const std::size_t size : {std::size_t{0}, std::size_t{5}, limit}) {
+                const Bytes plain(size, 0x42);
+                const Run e = run(std::make_unique<RsaEncryptNode>(), {plain, a[1]}, {padding, hash});
+                CHECK(e.error.empty() && e.out[0].size() == 256);
+                const Run d = run(std::make_unique<RsaDecryptNode>(), {e.out[0], a[0]}, {padding, hash});
+                CHECK(d.error.empty() && d.out[0] == plain);
+            }
+            const Run tooLong = run(std::make_unique<RsaEncryptNode>(), {Bytes(limit + 1, 1), a[1]}, {padding, hash});
+            CHECK(tooLong.error.find(std::to_string(limit)) != std::string::npos);
+        }
+    }
+    const Bytes data = toBytes("message");
+    const Bytes cipher = run(std::make_unique<RsaEncryptNode>(), {data, a[1]}).out[0];
+    CHECK(!run(std::make_unique<RsaDecryptNode>(), {cipher, b[0]}).error.empty());  // sai khóa
+    CHECK(run(std::make_unique<RsaDecryptNode>(), {cipher, b[0]}).out[0].empty());
+    CHECK(!run(std::make_unique<RsaDecryptNode>(), {data, a[0]}).error.empty());  // sai độ dài
+
+    for (const int padding : {0, 1}) {
+        for (const int hash : {0, 1, 2}) {
+            const Run s = run(std::make_unique<RsaSignNode>(), {data, a[0]}, {padding, hash});
+            CHECK(s.error.empty());
+            const auto verify = [&](const Bytes& d, const Bytes& sig, const Bytes& key, int pad) {
+                const Run v = run(std::make_unique<RsaVerifyNode>(), {d, sig, key}, {pad, hash});
+                CHECK(v.error.empty());
+                return v.out[0];
+            };
+            CHECK(verify(data, s.out[0], a[1], padding) == yes);
+            CHECK(verify(toBytes("other"), s.out[0], a[1], padding) == no);
+            CHECK(verify(data, s.out[0], b[1], padding) == no);
+            CHECK(verify(data, s.out[0], a[1], 1 - padding) == no);
+            CHECK(verify(data, {1, 2, 3}, a[1], padding) == no);
+        }
+    }
+
+    // Khóa hỏng, sai loại, có mật khẩu.
+    const auto ec = generate(std::make_unique<EcKeygenNode>());
+    CHECK(run(std::make_unique<RsaSignNode>(), {data, ec[0]}).error == "Not an RSA key");
+    CHECK(!run(std::make_unique<RsaSignNode>(), {data, toBytes("junk")}).error.empty());
+    CHECK(run(std::make_unique<RsaSignNode>(),
+              {data, toBytes("-----BEGIN ENCRYPTED PRIVATE KEY-----\nAAAA\n-----END ENCRYPTED PRIVATE KEY-----\n")})
+              .error.find("Password")
+          != std::string::npos);
+}
+
+// Kết quả của thư viện khác, xem key_vectors.h.
+void testKeyVectors()
+{
+    const Bytes data = toBytes("XorBench");
+    const auto text = [](const char* pem) { return toBytes(pem); };
+    const Run oaep = run(std::make_unique<RsaDecryptNode>(), {unhex(rsaOaep), text(rsaPrivate)}, {0, 0});
+    CHECK(oaep.error.empty() && oaep.out[0] == data);
+    CHECK(run(std::make_unique<RsaVerifyNode>(), {data, unhex(rsaPss), text(rsaPublic)}, {0, 1}).out[0] == yes);
+    CHECK(run(std::make_unique<RsaVerifyNode>(), {data, unhex(rsaPkcs1), text(rsaPublic)}, {1, 2}).out[0] == yes);
+    CHECK(run(std::make_unique<RsaSignNode>(), {data, text(rsaPrivate)}, {1, 2}).out[0] == unhex(rsaPkcs1));
+    CHECK(run(std::make_unique<EcdsaVerifyNode>(), {data, unhex(ecSignature), text(ecPublic)}, {0}).out[0] == yes);
+    const Bytes secret = run(std::make_unique<EcdhNode>(), {text(ecPrivate), text(ecPeerPublic)}).out[0];
+    CHECK(secret.size() == 32 && secret[0] == 0 && secret == unhex(ecSecret));
+}
+
+enum KdfInput { Secret, Salt, Info, Iterations, N, R, P, Passes, Memory, Lanes, Length };
+
+// Đặt thuật toán và các input rồi chờ kết quả.
+const Node& derive(Graph& graph, NodeId id, int algorithm, int hash, const std::map<int, Bytes>& inputs)
+{
+    Node& node = *graph.find(id);
+    node.setChoice(0, algorithm);
+    node.setChoice(1, hash);
+    for (const auto& [input, value] : inputs)
+        node.setLocal(input, value);
+    finishJobs(graph);
+    return node;
+}
+
+void testKdf()
+{
+    enum { Hkdf, Pbkdf2, Scrypt, Argon2id };
+    Graph graph;
+    const NodeId id = add<KdfNode>(graph);
+    evaluate(graph);
+    CHECK(graph.find(id)->error().empty() && !graph.find(id)->status().empty());  // vừa thêm thì chưa báo lỗi
+    const auto key = [&](int algorithm, int hash, const std::map<int, Bytes>& inputs) {
+        const Node& node = derive(graph, id, algorithm, hash, inputs);
+        CHECK(node.error().empty());
+        return hex(node.outputValue(0));
+    };
+    const auto error = [&](int algorithm, const std::map<int, Bytes>& inputs) {
+        const Node& node = derive(graph, id, algorithm, 0, inputs);
+        CHECK(node.error().empty() || node.outputValue(0).empty());
+        return node.error();
+    };
+    const auto n = [](int value) { return toBytes(std::to_string(value)); };
+    // RFC 5869 test case 1, RFC 7914 mục 11 và 12, RFC 6070, và vector của bản Argon2 gốc.
+    CHECK(key(Hkdf, 0, {{Secret, Bytes(22, 0x0b)}, {Salt, unhex("000102030405060708090a0b0c")},
+                        {Info, unhex("f0f1f2f3f4f5f6f7f8f9")}, {Length, n(42)}})
+          == "3cb25f25faacd57a90434f64d0362f2a2d2d0a90cf1a5a4c5db02d56ecc4c5bf34007208d5b887185865");
+    CHECK(key(Pbkdf2, 0, {{Secret, toBytes("passwd")}, {Salt, toBytes("salt")}, {Iterations, n(1)}, {Length, n(64)}})
+          == "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc"
+             "49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783");
+    CHECK(key(Pbkdf2, 3, {{Secret, toBytes("password")}, {Iterations, n(4096)}, {Length, n(20)}})
+          == "4b007901b765489abead49d926f721d065a429c1");
+    CHECK(key(Scrypt, 0, {{Salt, toBytes("NaCl")}, {N, n(1024)}, {P, n(16)}, {Length, n(64)}})
+          == "fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b373162"
+             "2eaf30d92e22a3886ff109279d9830dac727afb94a83ee6d8360cbdfa2cc0640");
+    CHECK(key(Argon2id, 0, {{Salt, toBytes("somesalt")}, {Passes, n(2)}, {Lanes, n(1)}, {Length, n(32)}})
+          == "09316115d5cf24ed5a15a31a3ba326e5cf32edc24702987c02b6566f61913cf7");
+
+    CHECK(error(Argon2id, {{Salt, toBytes("short")}}).find("8 bytes") != std::string::npos);
+    CHECK(error(Argon2id, {{Salt, toBytes("somesalt")}, {Memory, n(7)}}).starts_with("memory KiB must be 8 to"));
+    CHECK(error(Argon2id, {{Memory, n(1048576)}, {Passes, n(5)}}).find("too large") != std::string::npos);
+    CHECK(error(Scrypt, {{N, n(1000)}}).find("power of 2") != std::string::npos);
+    CHECK(error(Scrypt, {{N, n(1048576)}, {R, n(16)}, {P, n(1)}}).find("1 GiB") != std::string::npos);
+    CHECK(error(Pbkdf2, {{Iterations, toBytes("abc")}}).starts_with("iterations must be"));
+    CHECK(error(Pbkdf2, {{Iterations, {}}}).starts_with("iterations must be"));
+    CHECK(error(Pbkdf2, {{Iterations, n(20000000)}, {Length, n(33)}}).find("10000000") != std::string::npos);
+    CHECK(error(Hkdf, {{Length, n(0)}}).starts_with("length must be"));
+}
+
+// Đổi input trong lúc đang tính: kết quả cuối phải ứng với input mới, và không lộ kết quả cũ.
+void testKdfChanges()
+{
+    Bench bench;
+    const NodeId id = bench.add("KDF");
+    const NodeId view = bench.add("Hex");
+    CHECK(bench.graph.connect(id, 0, view, 0));
+    Node& kdf = *bench.graph.find(id);
+    kdf.setChoice(0, 1);
+    kdf.setLocal(Secret, toBytes("old"));
+    kdf.setLocal(Salt, toBytes("salt"));
+    evaluate(bench.graph);
+    CHECK(kdf.busy() && bench.graph.find(view)->waiting() && kdf.outputValue(0).empty());
+    kdf.setLocal(Secret, toBytes("new"));
+    kdf.setLocal(Iterations, toBytes("1000"));
+    evaluate(bench.graph);
+    CHECK(kdf.busy() && kdf.outputValue(0).empty());
+    finishJobs(bench.graph);
+    const Bytes changed = bench.graph.find(view)->outputValue(0);
+    Graph fresh;
+    const NodeId other = add<KdfNode>(fresh);
+    CHECK(changed.size() == 32
+          && changed == derive(fresh, other, 1, 0, {{Secret, toBytes("new")}, {Salt, toBytes("salt")},
+                                                    {Iterations, toBytes("1000")}}).outputValue(0));
+
+    // Xóa node đang tính thì không phải chờ.
+    kdf.setLocal(Iterations, toBytes("3000000"));
+    evaluate(bench.graph);
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    const auto start = std::chrono::steady_clock::now();
+    bench.remove(id);
+    CHECK(std::chrono::steady_clock::now() - start < std::chrono::milliseconds(100));
+}
+
+// Undo khôi phục KDF và Write File cùng lúc: kết quả tới muộn cũng không được tự ghi file.
+void testKdfAutoWrite()
+{
+    const fs::path out = tempDir() / "kdf.bin";
+    Bench bench;
+    const NodeId id = bench.add("KDF");
+    const NodeId writer = bench.add("Write File");
+    Node& kdf = *bench.graph.find(id);
+    kdf.setChoice(0, 1);
+    kdf.setLocal(Secret, toBytes("pw"));
+    kdf.setLocal(Iterations, toBytes("1000"));
+    bench.graph.find(writer)->setLocal(1, toBytes(out.string()));
+    CHECK(bench.graph.connect(id, 0, writer, 0));
+    finishJobs(bench.graph);
+    bench.graph.find(writer)->setToggle(0, true);
+    bench.record();
+    CHECK(!fs::exists(out));
+    bench.remove(id);
+    bench.remove(writer);
+    bench.record();
+    bench.undo();
+    CHECK(bench.graph.find(writer)->toggles()[0].on && bench.graph.find(writer)->waiting());
+    finishJobs(bench.graph);
+    CHECK(!fs::exists(out) && !bench.graph.find(writer)->status().empty());
+    // Sau đó dữ liệu đổi thì lại tự ghi như thường.
+    bench.graph.find(id)->setLocal(Secret, toBytes("pw2"));
+    finishJobs(bench.graph);
+    CHECK(readFile(out).size() == 32);
+}
+
+void testChaCha()
+{
+    // RFC 8439, mục 2.8.2.
+    const Bytes plain = toBytes("Ladies and Gentlemen of the class of '99: If I could offer you only one tip for the "
+                                "future, sunscreen would be it.");
+    const Bytes key = unhex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
+    const Bytes nonce = unhex("070000004041424344454647");
+    const Bytes aad = unhex("50515253c0c1c2c3c4c5c6c7");
+    const auto encrypt = [](const std::vector<Bytes>& in) { return run(std::make_unique<ChaChaEncryptNode>(), in); };
+    const auto decrypt = [](const std::vector<Bytes>& in) { return run(std::make_unique<ChaChaDecryptNode>(), in); };
+    const Run sealed = encrypt({plain, key, nonce, aad});
+    CHECK(hex(sealed.out[0])
+          == "d31a8d34648e60db7b86afbc53ef7ec2a4aded51296e08fea9e2b5a736ee62d63dbea45e8ca9671282fafb69da92728b1a71de0a"
+             "9e060b2905d6a5b67ecd3b3692ddbd7f2d778b8c9803aee328091b58fab324e4fad675945585808b4831d7bc3ff4def08e4b7a9d"
+             "e576d26586cec64b6116");
+    CHECK(hex(sealed.out[1]) == "1ae10b594f09e26a7e902ecbd0600691");
+
+    for (const Bytes& data : {Bytes{}, Bytes{7}, Bytes(1000, 0x5a)}) {
+        for (const Bytes& extra : {Bytes{}, aad}) {
+            const Run e = encrypt({data, key, nonce, extra});
+            CHECK(e.error.empty() && e.out[0].size() == data.size() && e.out[1].size() == 16);
+            const Run d = decrypt({e.out[0], key, nonce, extra, e.out[1]});
+            CHECK(d.error.empty() && d.out[0] == data);
+        }
+    }
+    // Sai bất kỳ input nào cũng phải báo lỗi và không lộ dữ liệu.
+    const std::vector<Bytes> good = {sealed.out[0], key, nonce, aad, sealed.out[1]};
+    CHECK(decrypt(good).out[0] == plain);
+    for (std::size_t i = 0; i < good.size(); ++i) {
+        std::vector<Bytes> bad = good;
+        bad[i][0] ^= 1;
+        CHECK(decrypt(bad).error.starts_with("Authentication failed") && decrypt(bad).out[0].empty());
+    }
+    CHECK(encrypt({plain, Bytes(16), nonce}).error == "Key must be 32 bytes, got 16");
+    CHECK(encrypt({plain, key, Bytes(8)}).error == "Nonce must be 12 bytes, got 8");
+    CHECK(decrypt({plain, key, nonce, {}, Bytes(4)}).error == "Tag must be 16 bytes, got 4");
+    CHECK(encrypt({}).error.empty());  // node vừa thêm thì chưa báo lỗi
+}
+
+// Ghép IV, ciphertext và tag thành một khối rồi tách ra để giải mã.
+void testPackAes()
+{
+    Graph graph;
+    const NodeId encrypt = add<AesEncryptNode>(graph);
+    const NodeId decrypt = add<AesDecryptNode>(graph);
+    const NodeId packed = add<ConcatNode>(graph);
+    const Bytes key(32, 7);
+    const Bytes iv(12, 9);
+    graph.find(encrypt)->setLocal(0, toBytes("hello"));
+    graph.find(encrypt)->setLocal(1, key);
+    graph.find(encrypt)->setLocal(2, iv);
+    graph.find(decrypt)->setLocal(1, key);
+    graph.find(packed)->setChoice(0, 1);
+    graph.find(packed)->setLocal(0, iv);
+    CHECK(graph.connect(encrypt, 0, packed, 1));
+    CHECK(graph.connect(encrypt, 1, packed, 2));
+    const NodeId parts = add<SliceNode>(graph);
+    graph.find(parts)->setChoice(0, 2);
+    CHECK(graph.connect(packed, 0, parts, 0));
+    const auto cut = [&](int output, Number64 start, Number64 length, int input) {
+        graph.find(parts)->setNumber(output * 2, start);
+        graph.find(parts)->setNumber(output * 2 + 1, length);
+        CHECK(graph.connect(parts, output, decrypt, input));
+    };
+    cut(0, 12, 5, 0);
+    cut(1, 0, 12, 2);
+    cut(2, -16, {}, 4);
+    evaluate(graph);
+    CHECK(graph.find(packed)->outputValue(0).size() == 12 + 5 + 16);
+    CHECK(graph.find(decrypt)->error().empty() && graph.find(decrypt)->outputValue(0) == toBytes("hello"));
+}
+
+void testRandom()
+{
+    Graph graph;
+    Node& node = *graph.find(add<RandomNode>(graph));
+    evaluate(graph);
+    CHECK(node.outputValue(0).empty());  // chưa bấm nút
+
+    choose(node, "32 bytes");
+    node.runAction();
+    evaluate(graph);
+    const Bytes first = node.outputValue(0);
+    CHECK(first.size() == 32);
+    CHECK(node.status().empty());
+
+    choose(node, "16 bytes");  // đổi độ dài: giữ giá trị cũ tới khi bấm nút
+    evaluate(graph);
+    CHECK(node.outputValue(0) == first);
+    CHECK(!node.status().empty());
+    node.runAction();
+    evaluate(graph);
+    CHECK(node.outputValue(0).size() == 16);
+}
+
+}  // namespace
+
+void cryptoTests()
+{
+    testHash();
+    testHmac();
+    testRandom();
+    testAesVectors();
+    testAesBehaviour();
+    testHiddenPorts();
+    testCurve25519();
+    testEc();
+    testEcdsaRaw();
+    testRsa();
+    testKeyVectors();
+    testChaCha();
+    testKdf();
+    testKdfChanges();
+    testKdfAutoWrite();
+    testPackAes();
+}

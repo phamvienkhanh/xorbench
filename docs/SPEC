@@ -1197,3 +1197,8 @@ Chi tiết đã chốt:
 ## Bước 127: Lưu an toàn
 - project, bản nháp, nhóm đã lưu và các file xuất ra vốn đã ghi vào file tạm rồi mới thay file cũ. Hết chỗ trên ổ đĩa hoặc app tắt giữa chừng thì file cũ vẫn còn nguyên.
 - file cài đặt trước đây bị ghi đè trực tiếp nên có thể mất hết cài đặt và danh sách project gần đây, giờ cũng ghi theo cách đó.
+
+## Bước 128: Dọn code
+- `src/editor/panels.cpp` tách thành ba file: `library_panel.cpp` (panel bên trái), `panels.cpp` (panel thuộc tính) và `panel_fields.cpp` (từng loại ô trong panel thuộc tính).
+- `tests/tests.cpp` hơn 6.000 dòng tách thành 10 file theo nhóm, ví dụ `crypto_tests.cpp`, `repeat_tests.cpp`. Phần dùng chung nằm trong `tests/common.h`.
+- không đổi tính năng, không bớt test nào.
