@@ -392,7 +392,7 @@ private:
     // query: câu tìm đã dùng để chọn loại node, để đặt sẵn lựa chọn mà nó nói tới.
     void addNode(int type, ImVec2 pos, const std::string& query = "");
     void addFiles(const std::vector<std::string>& paths);
-    void removeSelected();
+    void removeSelected(bool reconnect = false);
     void duplicateSelected();
     void nudgeSelected();
     bool nudging() const;
@@ -414,6 +414,8 @@ private:
     void collapseSelected();
     std::vector<Node*> bypassable();  // các node đang chọn có thể bỏ qua
     void bypassSelected();
+    void selectConnected(bool after);  // thêm mọi node phía trước hoặc phía sau vào lựa chọn
+    void keepValue(const PortRef& source);  // tạo node Hex hoặc Text giữ giá trị hiện tại của output
     bool isNote(NodeId id) const { return graph_.nodes().at(id)->body() == BodyKind::Note; }
     void runAction(NodeId id);
     void evaluateAll();

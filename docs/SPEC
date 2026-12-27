@@ -1054,3 +1054,12 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - tối đa 7 project gần đây, kèm thư mục chứa nó. Chưa mở project nào thì chỉ có cột mẫu.
 - tự biến mất khi có node đầu tiên hoặc khi đang kéo một node từ thư viện vào. Cửa sổ quá nhỏ thì không hiện.
+
+## Bước 109: Thao tác nhanh trên sơ đồ
+- `Shift+Delete` hoặc `Delete and reconnect`: xóa node rồi nối thẳng dây vào với dây ra, kể cả khi xóa cả một chuỗi node.
+- `Select connected` trong menu của node: chọn thêm mọi node phía trước, hoặc phía sau.
+- `Keep this value in a new node` trong menu của output: tạo node Hex hoặc Text chứa giá trị hiện tại, để so sánh sau khi output đã đổi.
+
+Chi tiết đã chốt:
+- dây được nối lại theo đúng quy tắc của `Bypass`: input đầu tiên cùng loại với output đầu tiên. Node không hợp thì chỉ xóa.
+- node giữ giá trị được đặt ngay dưới node gốc và có tên kèm chữ `kept`. Chỉ dùng cho bytes và text, tối đa 16 MB.

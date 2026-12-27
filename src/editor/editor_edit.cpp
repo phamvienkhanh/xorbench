@@ -52,10 +52,10 @@ void Editor::addNode(int type, ImVec2 pos, const std::string& query)
     selection_ = {id};
 }
 
-void Editor::removeSelected()
+void Editor::removeSelected(bool reconnect)
 {
     std::vector<ProjectNode> nodes = projectNodes();
-    removeNodes(graph_, nodes, selection_);
+    (reconnect ? removeAndReconnect : removeNodes)(graph_, nodes, selection_);
     restorePlaced(nodes);
     dragNode_ = 0;
     wireDrag_.reset();
@@ -99,6 +99,32 @@ bool Editor::canGroup() const
         const GroupRole role = graph_.nodes().at(id)->groupRole();
         return role == GroupRole::None || role == GroupRole::Shell;
     });
+}
+
+void Editor::selectConnected(bool after)
+{
+    for (bool grown = true; grown;) {
+        grown = false;
+        for (const Link& link : graph_.links()) {
+            const NodeId from = boxOf(graph_, placed_, link.from, false);
+            const NodeId to = boxOf(graph_, placed_, link.to, true);
+            if (selection_.contains(after ? from : to) && shown(placedOf(after ? to : from)))
+                grown = selection_.insert(after ? to : from).second || grown;
+        }
+    }
+}
+
+void Editor::keepValue(const PortRef& source)
+{
+    const NodeView view = viewOf(placedOf(source.node));
+    const bool text = view.out.outputs()[source.port].type == ValueType::Text;
+    const Bytes value = view.out.outputValue(source.port);
+    const std::string name = titleOf(source.node) + ", kept";
+    const NodeLayout layout = layoutNode(view, theme_, placedOf(source.node).pos, 1.0f);
+    addNode(typeNamed(text ? "Text" : "Hex"), ImVec2(layout.frame.min.x, layout.frame.max.y + 24.0f));
+    Node& node = *graph_.find(placed_.back().id);
+    node.setLocal(0, value);
+    node.setName(name);
 }
 
 void Editor::groupSelected()

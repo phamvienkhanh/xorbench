@@ -60,8 +60,11 @@ void Editor::openPalette()
     }
     if (!bypassable().empty())
         command("Bypass selected nodes", "Ctrl+B", [this] { bypassSelected(); });
-    if (!selection_.empty())
+    if (!selection_.empty()) {
+        command("Select everything before", "", [this] { selectConnected(false); });
+        command("Select everything after", "", [this] { selectConnected(true); });
         command(allCollapsed() ? "Expand selected nodes" : "Collapse selected nodes", "", [this] { collapseSelected(); });
+    }
     command("Show or hide the node library", "", [this] { toggleLibrary(); });
     command("Show or hide the properties panel", "", [this] { propertiesCollapsed_ = !propertiesCollapsed_; });
     command(settings_.wireValues ? "Hide values on wires" : "Show values on wires", "", [this] {

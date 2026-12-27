@@ -140,6 +140,7 @@ void Editor::drawPortMenu()
 {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
     std::optional<WireDrag> add;
+    std::optional<PortRef> keep;
     std::optional<std::pair<PortRef, PortRef>> compare;
     const bool shown = ImGui::BeginPopup("port_menu");
     if (shown && (!menuPort_ || !graph_.nodes().contains(menuPort_->node))) {  // vừa mở project khác
@@ -178,6 +179,10 @@ void Editor::drawPortMenu()
             }
             if (ImGui::MenuItem("Remember this value", nullptr, false, !value.empty()))
                 remembered_[{id, port}] = node.sharedOutput(port);
+            if (const ValueType type = portType(view, false, port);
+                ImGui::MenuItem("Keep this value in a new node", nullptr, false,
+                                !value.empty() && value.size() <= std::size_t{16} << 20 && (type == ValueType::Bytes || type == ValueType::Text)))
+                keep = self;
             if (remembered_.contains({id, port}) && ImGui::MenuItem("Show what changed"))
                 openViewer({ViewerKind::Changes, id, false, port});
         }
@@ -198,6 +203,8 @@ void Editor::drawPortMenu()
         compareWith_.reset();
         comparePorts(compare->first, compare->second);
     }
+    if (keep)
+        keepValue(*keep);
     if (add) {
         const Placed& p = placedOf(menuPort_->node);
         const ImVec2 at = portPos(layoutNode(viewOf(p), theme_, p.pos, 1.0f), add->fromInput, add->port);
@@ -383,6 +390,13 @@ void Editor::drawContextMenu()
                 change = *selection_.begin();
             drawWatchMenu(*selection_.begin());
         }
+        if (ImGui::BeginMenu("Select connected", linked)) {
+            if (ImGui::MenuItem("Everything before"))
+                selectConnected(false);
+            if (ImGui::MenuItem("Everything after"))
+                selectConnected(true);
+            ImGui::EndMenu();
+        }
         if (selection_.size() > 1) {
             ImGui::Separator();
             if (ImGui::MenuItem("Arrange", "Ctrl+L"))
@@ -399,6 +413,8 @@ void Editor::drawContextMenu()
             }
         }
         ImGui::Separator();
+        if (ImGui::MenuItem("Delete and reconnect", "Shift+Del", false, removable && !bypassable().empty()))
+            removeSelected(true);
         if (ImGui::MenuItem("Delete", "Del", false, removable))
             removeSelected();
         ImGui::EndPopup();

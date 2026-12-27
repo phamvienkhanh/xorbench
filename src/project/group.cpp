@@ -243,6 +243,25 @@ std::set<NodeId> ungroup(Graph& graph, std::vector<ProjectNode>& placed, NodeId 
     return members;
 }
 
+void removeAndReconnect(Graph& graph, std::vector<ProjectNode>& placed, const std::set<NodeId>& ids)
+{
+    // Từng node một, để dây đi xuyên qua cả một chuỗi node bị xóa.
+    for (const NodeId id : ids) {
+        const Node* node = graph.find(id);
+        if (node == nullptr)  // đã bị xóa cùng nhóm của nó
+            continue;
+        const int through = node->bypassInput();
+        if (const Link* into = through >= 0 ? graph.linkTo(id, through) : nullptr) {
+            const Link source = *into;
+            const std::vector<Link> leaving = graph.linksFrom(id);
+            for (const Link& link : leaving)
+                if (link.fromPort == 0)
+                    graph.connect(source.from, source.fromPort, link.to, link.toPort);
+        }
+        removeNodes(graph, placed, {id});
+    }
+}
+
 void removeNodes(Graph& graph, std::vector<ProjectNode>& placed, const std::set<NodeId>& ids)
 {
     const std::set<NodeId> doomed = withContents(placed, withoutEnds(graph, ids));

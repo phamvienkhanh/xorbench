@@ -128,6 +128,7 @@ constexpr Shortcut shortcuts[] = {
     {"Ctrl+D", "Duplicate"},
     {"Ctrl+B", "Bypass, or stop bypassing"},
     {"Delete", "Delete"},
+    {"Shift+Delete", "Delete and reconnect"},
     {"Arrow keys", "Move by 10"},
     {"Shift+arrow keys", "Move by 1"},
     {"F2", "Rename"},

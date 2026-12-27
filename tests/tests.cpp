@@ -5572,6 +5572,29 @@ void testBypass()
     CHECK(loop.graph.find(result)->outputValue(0) == toBytes("seed"));
 }
 
+void testRemoveAndReconnect()
+{
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId text = bench.add("Text");
+    const NodeId decode = bench.add("Decode");
+    const NodeId hash = bench.add("Hash");
+    const NodeId view = bench.add("Hex");
+    const NodeId other = bench.add("Hex");
+    CHECK(graph.connect(text, 0, decode, 0) && graph.connect(decode, 0, hash, 0) && graph.connect(hash, 0, view, 0) && graph.connect(hash, 0, other, 0));
+    removeAndReconnect(graph, bench.placed, {decode, hash});
+    CHECK(graph.nodes().size() == 3 && bench.placed.size() == 3 && graph.links().size() == 2);
+    CHECK(graph.linkTo(view, 0) != nullptr && graph.linkTo(view, 0)->from == text && graph.linkTo(other, 0)->from == text);
+
+    // Compare không có input nào hợp với output: chỉ xóa. Nhóm thì xóa cả những gì bên trong.
+    const NodeId compare = bench.add("Compare");
+    const NodeId check = bench.add("Check");
+    CHECK(graph.connect(text, 0, compare, 0));
+    const NodeId group = makeGroup(graph, bench.placed, {view, check}, builtinNodes()).id;
+    removeAndReconnect(graph, bench.placed, {compare, group});
+    CHECK(graph.nodes().size() == 2 && graph.links().size() == 1);
+}
+
 void testFindNext()
 {
     // So với cách tìm thô trên dữ liệu có nhiều đoạn giống nhau.
@@ -5816,6 +5839,7 @@ int main()
     testWireBounds();
     testWirePath();
     testBypass();
+    testRemoveAndReconnect();
     testFindNext();
     testFindData();
     testRevision();

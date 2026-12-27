@@ -77,6 +77,9 @@ GroupResult makeGroup(Graph& graph, std::vector<ProjectNode>& placed, const std:
 // Bỏ nhóm, đưa các node bên trong ra ngoài. Trả về các node đó.
 std::set<NodeId> ungroup(Graph& graph, std::vector<ProjectNode>& placed, NodeId group);
 
+// Xóa node, nối thẳng dây vào của nó với dây ra khi node bỏ qua được (xem Node::bypassInput).
+void removeAndReconnect(Graph& graph, std::vector<ProjectNode>& placed, const std::set<NodeId>& ids);
+
 // Xóa node cùng những gì bên trong. Node Inputs và Outputs chỉ bị xóa cùng với nhóm.
 void removeNodes(Graph& graph, std::vector<ProjectNode>& placed, const std::set<NodeId>& ids);
 

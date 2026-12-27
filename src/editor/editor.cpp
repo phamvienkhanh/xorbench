@@ -435,7 +435,7 @@ void Editor::handleKeys()
     if (node == nullptr || graph_.linkTo(hex_.node, hex_.input) != nullptr) {
         // Không đang nhập ô hex nào: Delete xóa các node đang chọn.
         if (!selection_.empty() && ImGui::IsKeyPressed(ImGuiKey_Delete, false))
-            removeSelected();
+            removeSelected(io.KeyShift);
         if (dragging)
             return;
         if (!io.KeyCtrl) {
