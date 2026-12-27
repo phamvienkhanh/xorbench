@@ -663,3 +663,10 @@ Chi tiết đã chốt:
 - node, dây và chấm sáng ở ngoài màn hình thì không vẽ.
 - FPS chỉ tính trong lúc app đang vẽ liên tục.
 - đo lại: 500 node còn 1,3 đến 2,9 ms mỗi khung hình, 2000 node còn 6 đến 9 ms.
+
+## Bước 47: Nhóm lặp trên nhiều nhân CPU
+Chi tiết đã chốt:
+- nhóm không có `Previous Round` thì các vòng không phụ thuộc nhau, nên được chia cho nhiều luồng. Kết quả giống hệt khi chạy lần lượt: ghép theo đúng thứ tự vòng, dừng ở vòng đạt điều kiện đầu tiên, báo lỗi của vòng lỗi đầu tiên.
+- chạy dưới 20 ms thì vẫn dùng một luồng. Các nhóm lặp lồng nhau dùng chung số luồng của máy, tối đa 16.
+- nhóm có `Previous Round` vẫn chạy lần lượt.
+- đo lại: dò 1.000.000 PIN bằng SHA-256 từ khoảng 7 giây còn 1,5 giây trên máy 6 nhân.

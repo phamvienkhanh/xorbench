@@ -82,7 +82,7 @@ public:
     // Tạo một lần chạy từ trạng thái hiện tại của graph. Chỉ dùng được trong một lần evaluate, nên phải gỡ ra sau đó.
     void setSource(std::function<RepeatRun()> source) { source_ = std::move(source); }
     // Đặt giá trị của một port mà không cần dây, kể cả giá trị rỗng.
-    void provide(int port, Bytes value, OutputState state);
+    void provide(int port, SharedBytes value, OutputState state);
     // Mốc tính mới nhất của các node bên trong. Khác lần trước thì tính lại, vì có node chỉ ảnh hưởng tới vòng sau,
     // không nối tới đây. Trả về có phải tính lại không.
     bool contentsChanged(std::uint64_t computed);
@@ -107,7 +107,11 @@ private:
     void jobDone(JobResult result) override;
 
     GroupRole role_;
-    std::array<std::optional<OutputState>, maxGroupPorts> given_;
+    struct Given {
+        SharedBytes value;
+        OutputState state;
+    };
+    std::array<std::optional<Given>, maxGroupPorts> given_;
 
     RepeatPlan plan_;
     std::function<RepeatRun()> source_;

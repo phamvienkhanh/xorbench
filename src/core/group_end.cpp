@@ -101,10 +101,10 @@ void GroupEndNode::setPlan(RepeatPlan plan)
     recompute();
 }
 
-void GroupEndNode::provide(int port, Bytes value, OutputState state)
+void GroupEndNode::provide(int port, SharedBytes value, OutputState state)
 {
-    given_[static_cast<std::size_t>(port)] = state;
-    setLocal(port, std::move(value));
+    given_[static_cast<std::size_t>(port)] = {std::move(value), state};
+    recompute();
 }
 
 std::string GroupEndNode::compute(const std::vector<bool>& connected, std::vector<Bytes>& out)
@@ -112,11 +112,16 @@ std::string GroupEndNode::compute(const std::vector<bool>& connected, std::vecto
     const bool delivered = std::exchange(delivered_, false);
     for (int i = 0; i < maxGroupPorts; ++i) {
         const auto slot = static_cast<std::size_t>(i);
+        if (given_[slot]) {
+            passValue(given_[slot]->value, i);
+            setOutputState(i, given_[slot]->state);
+            continue;
+        }
         if (!plan_.on || (role_ == GroupRole::Inputs && i != plan_.splitPort))
             passInput(i, i);
         // Port chưa có dữ liệu thì node bên kia chờ, thay vì nhận dữ liệu rỗng như thể đã nối dây.
         const bool missing = !connected[slot] && inputValue(i).empty();
-        setOutputState(i, given_[slot] ? *given_[slot] : missing ? OutputState::Waiting : inputState(i));
+        setOutputState(i, missing ? OutputState::Waiting : inputState(i));
     }
     if (stored().empty()) {
         setStatus("Add a port in the panel");

@@ -3315,6 +3315,60 @@ void testRepeatView()
     CHECK(value(twice) == "44" && ends.outputValue(0) == Bytes{0x44} && chain.find(view)->outputValue(0) == Bytes({0x11, 0x22, 0x33, 0x44}));
 }
 
+// Các vòng chạy trên nhiều luồng phải cho kết quả như chạy lần lượt.
+void testRepeatParallel()
+{
+    PinSearch search;
+    Node& out = search.end(GroupRole::Outputs);
+    out.setNumber(Rounds, 40000);
+    search.finish();
+    CHECK(search.found() == "39999");
+    out.setNumber(StopWhen, 1);
+    for (const char* pin : {"0003", "9876", "31234", "39999"}) {
+        search.look(pin);
+        search.finish();
+        CHECK(search.found() == pin && out.status() == "Found in round " + std::to_string(std::stoi(pin) + 1) + " of 40000");
+    }
+
+    // Mỗi dòng một vòng: ghép đúng thứ tự, dừng ở dòng đạt điều kiện đầu tiên, báo lỗi của dòng hỏng đầu tiên.
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId list = bench.add("Text"), decode = bench.add("Decode"), check = bench.add("Check"), view = bench.add("Text");
+    CHECK(graph.connect(list, 0, decode, 0) && graph.connect(decode, 0, check, 0) && graph.connect(decode, 0, view, 0));
+    graph.find(decode)->setChoice(0, 2);
+    graph.find(check)->setChoice(0, 1);
+    graph.find(check)->setLocal(1, toBytes("stop"));
+    const NodeId group = makeGroup(graph, bench.placed, {decode, check}, builtinNodes()).id;
+    Node& end = *graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs));
+    CHECK(addPort(end) && graph.connect(check, 0, endOf(graph, bench.placed, group, GroupRole::Outputs), 1));
+    end.setChoice(0, 3);
+    const auto run = [&](const std::map<int, std::string>& special) {
+        std::string text;
+        std::string expected;
+        for (int i = 0; i < 30000; ++i) {
+            const auto at = special.find(i);
+            const std::string word = at != special.end() ? at->second : "w" + std::to_string(i) + ".";
+            for (const char c : word) {
+                char hex[4];
+                std::snprintf(hex, sizeof hex, "%02x", static_cast<unsigned>(c));
+                text += word == "bad" ? "zz" : hex;
+            }
+            text += "\n";
+            expected += word;
+        }
+        graph.find(list)->setLocal(0, toBytes(text));
+        finishRepeats(graph, bench.placed);
+        return expected;
+    };
+    const std::string whole = run({});
+    CHECK(toString(graph.find(view)->outputValue(0)) == whole && end.status() == "Ran 30000 rounds");
+    end.setNumber(StopWhen, 1);
+    const std::string all = run({{20000, "stop"}, {20001, "stop"}, {29000, "bad"}});
+    CHECK(end.status() == "Found in round 20001 of 30000" && toString(graph.find(view)->outputValue(0)) == all.substr(0, all.find("stop") + 4));
+    run({{25000, "bad"}, {25500, "stop"}, {29000, "bad"}});
+    CHECK(end.error().starts_with("Round 25001: ") && graph.find(view)->waiting());
+}
+
 void testRepeatRounds()
 {
     Bench bench;
@@ -4225,6 +4279,7 @@ int main()
     testRepeatStop();
     testRepeatLines();
     testRepeatView();
+    testRepeatParallel();
     testRepeatRounds();
     testRepeatBlocks();
     testNodeGroups();

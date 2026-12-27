@@ -1,8 +1,12 @@
 #include "project/repeat.h"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <limits>
+#include <map>
 #include <memory>
+#include <mutex>
 #include <thread>
 #include <utility>
 
@@ -35,9 +39,38 @@ NodeId repeatedAround(const Graph& graph, const std::vector<ProjectNode>& placed
 }
 
 struct Given {
-    Bytes value;
+    SharedBytes value;
     OutputState state;
 };
+
+// Kết quả của một đoạn các vòng liên tiếp.
+struct Part {
+    std::vector<Bytes> values = std::vector<Bytes>(maxGroupPorts);
+    std::vector<OutputState> states = std::vector<OutputState>(maxGroupPorts);
+    std::vector<bool> started = std::vector<bool>(maxGroupPorts, false);  // output ghép đã có vòng nào góp vào chưa
+    std::int64_t ran = 0;    // vòng chạy sau cùng, đếm từ 1
+    std::int64_t found = 0;  // vòng đạt điều kiện dừng, đếm từ 1
+    std::string error{};
+
+    bool stopped() const { return found > 0 || !error.empty(); }
+};
+
+// Chỗ bắt đầu của một vòng.
+struct Place {
+    std::int64_t round = 0;
+    std::size_t begin = 0;  // trong dữ liệu được cắt
+};
+
+// Số luồng được dùng thêm, chung cho mọi nhóm đang lặp kể cả nhóm lồng nhau.
+std::atomic<int> spareThreads = static_cast<int>(std::clamp(std::thread::hardware_concurrency(), 1U, 16U)) - 1;
+
+int takeThreads()
+{
+    int spare = spareThreads;
+    while (spare > 0 && !spareThreads.compare_exchange_weak(spare, 0)) {
+    }
+    return std::max(spare, 0);
+}
 
 // Bản sao của nhóm cùng dữ liệu đầu vào, chạy được ở luồng khác.
 struct Copy {
@@ -47,8 +80,26 @@ struct Copy {
     std::vector<Given> given;
     const std::vector<NodeType>& types;
 
+    std::vector<RoundNumberNode*> counters{};
+    std::vector<std::pair<NodeId, PreviousRoundNode*>> kept{};
+    std::vector<std::optional<Bytes>> keptValues{};
+
+    const Bytes& data() const { return *given[static_cast<std::size_t>(plan.splitPort)].value; }
+    Place after(Place place) const
+    {
+        return {place.round + 1, plan.splitPort >= 0 ? pieceAt(data(), plan, place.begin).next : 0};
+    }
+
+    std::unique_ptr<Copy> again() const
+    {
+        auto copy = std::make_unique<Copy>(Copy{{}, 0, plan, given, types});
+        copy->group = *copyNodes(project.graph, project.nodes, {group}, false, copy->project.graph, copy->project.nodes, 0, 0,
+                                 types).begin();
+        return copy;
+    }
+
     // Tính tới khi không còn việc chạy nền nào.
-    void settle(RepeatProgress& progress)
+    void settle(const RepeatProgress& progress)
     {
         for (;;) {
             evaluateGroups(project.graph, project.nodes, types);
@@ -72,24 +123,9 @@ struct Copy {
         return "waiting for input";
     }
 
-    // Xem RepeatRun::run.
-    RepeatResult run(RepeatProgress& progress, std::int64_t view)
+    // Gọi một lần, trước khi chạy vòng nào.
+    void setUp()
     {
-        GroupEndNode& in = endNode(project.graph, project.nodes, group, GroupRole::Inputs);
-        GroupEndNode& out = endNode(project.graph, project.nodes, group, GroupRole::Outputs);
-        RepeatResult result{{}, std::vector<Bytes>(maxGroupPorts), std::vector<OutputState>(maxGroupPorts)};
-        const Bytes data = plan.splitPort >= 0 ? given[static_cast<std::size_t>(plan.splitPort)].value : Bytes{};
-        if (plan.roundsPort >= 0 && (plan.rounds < 1 || plan.rounds > maxRounds)) {
-            result.error = "\"" + in.inputs()[plan.roundsPort].shownName() + "\" must be 1 to " + std::to_string(maxRounds);
-            return result;
-        }
-        if (plan.rounds > maxRounds) {
-            result.error = std::to_string(plan.rounds) + (plan.blockSize > 0 ? " blocks" : " lines") + ", at most "
-                           + std::to_string(maxRounds) + (plan.blockSize > 0 ? ": use a larger block size" : "");
-            return result;
-        }
-        std::vector<RoundNumberNode*> counters;
-        std::vector<std::pair<NodeId, PreviousRoundNode*>> kept;
         for (const auto& [id, node] : project.graph.nodes()) {
             auto* const counter = dynamic_cast<RoundNumberNode*>(node.get());
             auto* const previous = dynamic_cast<PreviousRoundNode*>(node.get());
@@ -101,57 +137,86 @@ struct Copy {
             else
                 kept.emplace_back(id, previous);
         }
-        result.kept.resize(kept.size());
-        if (view > 0 && kept.empty())  // không có gì phụ thuộc vào các vòng trước
-            return result;
+        keptValues.resize(kept.size());
+        GroupEndNode& in = endNode(project.graph, project.nodes, group, GroupRole::Inputs);
         for (int i = 0; i < maxGroupPorts; ++i)
             in.provide(i, given[static_cast<std::size_t>(i)].value, given[static_cast<std::size_t>(i)].state);
-        std::int64_t found = 0;  // vòng dừng, đếm từ 1
-        std::size_t begin = 0;
-        std::vector<bool> started(maxGroupPorts, false);
-        for (std::int64_t round = 0; round < plan.rounds && found == 0 && !progress.cancel; ++round) {
-            if (view > 0 && round == view)
-                return result;
-            progress.round = round + 1;
-            result.ran = round + 1;
+    }
+
+    // Output này được ghép từ mọi vòng, thay vì lấy của vòng cuối.
+    bool joins(int port) const
+    {
+        const OutputPort& output = project.graph.nodes().at(endOf(project.graph, project.nodes, group, GroupRole::Outputs))->outputs()[port];
+        return plan.join && !isShort(output.type);
+    }
+
+    // Ghép thêm giá trị của các vòng ngay sau những vòng đã có trong part.
+    void add(Part& part, int port, const Bytes& value) const
+    {
+        const auto i = static_cast<std::size_t>(port);
+        // Cắt text theo dòng thì kết quả cũng mỗi vòng một dòng.
+        const Node& out = *project.graph.nodes().at(endOf(project.graph, project.nodes, group, GroupRole::Outputs));
+        if (part.started[i] && plan.splitPort >= 0 && plan.blockSize == 0 && out.outputs()[port].type == ValueType::Text)
+            part.values[i].push_back('\n');
+        part.started[i] = true;
+        part.values[i].insert(part.values[i].end(), value.begin(), value.end());
+    }
+
+    void append(Part& part, Part next) const
+    {
+        for (int i = 0; i < maxGroupPorts; ++i) {
+            const auto slot = static_cast<std::size_t>(i);
+            if (!joins(i)) {
+                part.values[slot] = std::move(next.values[slot]);
+                part.states[slot] = next.states[slot];
+            } else if (next.started[slot]) {
+                add(part, i, next.values[slot]);
+            }
+        }
+        part.ran = next.ran;
+        part.found = next.found;
+        part.error = std::move(next.error);
+    }
+
+    // Chạy các vòng từ place tới trước last, dừng sớm khi pause() là true. Trả về vòng chạy tiếp theo.
+    template <class Pause>
+    Place runRounds(RepeatProgress& progress, Place place, std::int64_t last, Part& part, Pause pause)
+    {
+        GroupEndNode& in = endNode(project.graph, project.nodes, group, GroupRole::Inputs);
+        const Node& out = endNode(project.graph, project.nodes, group, GroupRole::Outputs);
+        while (place.round < last && !part.stopped() && !progress.cancel && !pause()) {
+            ++progress.round;
+            part.ran = place.round + 1;
             for (RoundNumberNode* counter : counters)
-                counter->give(toBytes(std::to_string(round)));
+                counter->give(toBytes(std::to_string(place.round)));
             if (plan.splitPort >= 0) {
-                const Piece piece = pieceAt(data, plan, begin);
-                begin = piece.next;
+                const Piece piece = pieceAt(data(), plan, place.begin);
                 in.provide(plan.splitPort,
-                           Bytes(data.begin() + static_cast<std::ptrdiff_t>(piece.begin),
-                                 data.begin() + static_cast<std::ptrdiff_t>(piece.end)),
+                           share(Bytes(data().begin() + static_cast<std::ptrdiff_t>(piece.begin),
+                                       data().begin() + static_cast<std::ptrdiff_t>(piece.end))),
                            given[static_cast<std::size_t>(plan.splitPort)].state);
             }
             settle(progress);
-            const auto fail = [&] {
-                result.error = "Round " + std::to_string(round + 1) + ": " + firstError();
-                return result;
-            };
+            const auto fail = [&] { part.error = "Round " + std::to_string(place.round + 1) + ": " + firstError(); };
             for (int i = 0; i < maxGroupPorts; ++i) {
                 if (!out.outputs()[i].visible)
                     continue;
-                if (out.outputState(i) == OutputState::Waiting)
-                    return fail();
-                const Bytes& value = out.outputValue(i);
-                Bytes& total = result.values[static_cast<std::size_t>(i)];
-                if (!plan.join || isShort(out.outputs()[i].type)) {
-                    total = value;
-                    result.states[static_cast<std::size_t>(i)] = out.outputState(i);
+                if (out.outputState(i) == OutputState::Waiting) {
+                    fail();
+                    return place;
+                }
+                if (!joins(i)) {
+                    part.values[static_cast<std::size_t>(i)] = out.outputValue(i);
+                    part.states[static_cast<std::size_t>(i)] = out.outputState(i);
                 } else if (out.outputState(i) == OutputState::Ready) {  // vòng ở nhánh tắt thì không góp gì
-                    // Cắt text theo dòng thì kết quả cũng mỗi vòng một dòng.
-                    if (started[static_cast<std::size_t>(i)] && plan.splitPort >= 0 && plan.blockSize == 0
-                        && out.outputs()[i].type == ValueType::Text)
-                        total.push_back('\n');
-                    started[static_cast<std::size_t>(i)] = true;
-                    total.insert(total.end(), value.begin(), value.end());
+                    add(part, i, out.outputValue(i));
                 }
             }
             if (plan.stopPort >= 0 && out.outputState(plan.stopPort) == OutputState::Ready
                 && out.outputValue(plan.stopPort) == boolBytes(true))
-                found = round + 1;
-            if (round + 1 == plan.rounds || found > 0)
+                part.found = place.round + 1;
+            place = after(place);
+            if (place.round == plan.rounds || part.found > 0)
                 break;
             // Các node này chỉ đổi output ở lần tính sau, nên node này đọc từ node kia vẫn đúng giá trị của vòng này.
             for (std::size_t k = 0; k < kept.size(); ++k) {
@@ -161,28 +226,112 @@ struct Copy {
                     continue;
                 const Node& source = *project.graph.find(link->from);
                 const OutputState state = source.outputState(link->fromPort);
-                if (state == OutputState::Waiting)
-                    return fail();
+                if (state == OutputState::Waiting) {
+                    fail();
+                    return place;
+                }
                 if (state != OutputState::Ready)  // ở nhánh tắt thì vòng sau dùng lại giá trị cũ
                     continue;
-                result.kept[k] = *convert(source.sharedOutput(link->fromPort), source.outputs()[link->fromPort].type,
-                                          previous->inputs()[PreviousRoundNode::next].type);
-                previous->give(result.kept[k]);
+                keptValues[k] = *convert(source.sharedOutput(link->fromPort), source.outputs()[link->fromPort].type,
+                                         previous->inputs()[PreviousRoundNode::next].type);
+                previous->give(keptValues[k]);
             }
         }
+        return place;
+    }
+
+    // Chạy phần còn lại trên nhiều luồng, mỗi luồng một bản sao và mỗi lần lấy `size` vòng. Kết quả giống hệt chạy lần lượt.
+    void runParallel(RepeatProgress& progress, Place next, std::int64_t size, int extra, Part& total)
+    {
+        std::mutex mutex;
+        std::int64_t taken = 0;   // số đoạn đã giao
+        std::int64_t merged = 0;  // số đoạn đã ghép vào total
+        std::map<std::int64_t, Part> finished;
+        std::atomic<std::int64_t> stopAt = std::numeric_limits<std::int64_t>::max();  // các đoạn sau đoạn này không cần nữa
+        const auto work = [&](Copy& copy) {
+            std::unique_lock lock(mutex);
+            while (next.round < plan.rounds && stopAt == std::numeric_limits<std::int64_t>::max() && !progress.cancel) {
+                const std::int64_t index = taken++;
+                const Place first = next;
+                const std::int64_t last = std::min(plan.rounds, first.round + size);
+                while (next.round < last)
+                    next = after(next);
+                lock.unlock();
+                Part part;
+                copy.runRounds(progress, first, last, part, [&] { return stopAt < index; });
+                lock.lock();
+                if (part.stopped())
+                    stopAt = std::min<std::int64_t>(stopAt, index);
+                finished.emplace(index, std::move(part));
+                for (auto it = finished.find(merged); it != finished.end() && !total.stopped(); it = finished.find(++merged)) {
+                    append(total, std::move(it->second));
+                    finished.erase(it);
+                }
+            }
+        };
+        std::vector<std::unique_ptr<Copy>> copies;
+        for (int i = 0; i < extra; ++i) {
+            copies.push_back(again());
+            copies.back()->setUp();
+        }
+        std::vector<std::jthread> threads;
+        for (const auto& copy : copies)
+            threads.emplace_back([&work, &copy = *copy] { work(copy); });
+        work(*this);
+    }
+
+    // Xem RepeatRun::run.
+    RepeatResult run(RepeatProgress& progress, std::int64_t view)
+    {
+        const Node& in = endNode(project.graph, project.nodes, group, GroupRole::Inputs);
+        RepeatResult result;
+        if (plan.roundsPort >= 0 && (plan.rounds < 1 || plan.rounds > maxRounds)) {
+            result.error = "\"" + in.inputs()[plan.roundsPort].shownName() + "\" must be 1 to " + std::to_string(maxRounds);
+        } else if (plan.rounds > maxRounds) {
+            result.error = std::to_string(plan.rounds) + (plan.blockSize > 0 ? " blocks" : " lines") + ", at most "
+                           + std::to_string(maxRounds) + (plan.blockSize > 0 ? ": use a larger block size" : "");
+        }
+        Part part;
+        if (result.error.empty()) {
+            setUp();
+            // Không có gì phụ thuộc vào các vòng trước thì không cần chạy để xem một vòng.
+            if (view == 0 || !kept.empty())
+                runAll(progress, view > 0 ? view : plan.rounds, part);
+            result.error = std::move(part.error);
+        }
+        result.values = std::move(part.values);
+        result.states = std::move(part.states);
+        result.ran = part.ran;
+        result.kept = std::move(keptValues);
+        if (view > 0 || !result.error.empty())
+            return result;
         result.status = "Ran " + std::to_string(plan.rounds) + (plan.rounds == 1 ? " round" : " rounds");
-        if (found > 0)
-            result.status = "Found in round " + std::to_string(found) + " of " + std::to_string(plan.rounds);
+        if (part.found > 0)
+            result.status = "Found in round " + std::to_string(part.found) + " of " + std::to_string(plan.rounds);
         else if (plan.stopPort >= 0)
-            notFound(out, result);
+            notFound(endNode(project.graph, project.nodes, group, GroupRole::Outputs), result);
         return result;
+    }
+
+    void runAll(RepeatProgress& progress, std::int64_t last, Part& part)
+    {
+        // Chạy ngắn thì xong luôn ở một luồng. Lâu hơn mới tốn công tạo thêm bản sao.
+        const auto start = std::chrono::steady_clock::now();
+        const Place place = runRounds(progress, {}, last, part, [&] {
+            return kept.empty() && std::chrono::steady_clock::now() - start > std::chrono::milliseconds(20);
+        });
+        if (place.round >= last || part.stopped() || progress.cancel)
+            return;
+        const int extra = takeThreads();
+        runParallel(progress, place, std::clamp<std::int64_t>(place.round / 2, 1, 8192), extra, part);
+        spareThreads += extra;
     }
 
     // Không vòng nào đạt điều kiện: giá trị của vòng cuối không phải là kết quả, nên không đưa ra như thể đã tìm thấy.
     void notFound(const Node& out, RepeatResult& result) const
     {
         for (int i = 0; i < maxGroupPorts; ++i)
-            if (!plan.join || isShort(out.outputs()[i].type))
+            if (!joins(i))
                 result.states[static_cast<std::size_t>(i)] = OutputState::Inactive;
         const auto stop = static_cast<std::size_t>(plan.stopPort);
         result.values[stop] = boolBytes(false);
@@ -216,10 +365,10 @@ RepeatRun prepare(const Graph& graph, const std::vector<ProjectNode>& placed, co
     std::string values;
     for (int i = 0; i < maxGroupPorts; ++i) {
         inCopy.setLocal(i, {});
-        copy->given.push_back({in.inputValue(i), in.outputState(i)});
+        copy->given.push_back({in.sharedInput(i), in.outputState(i)});
         const Given& given = copy->given.back();
-        values += "\n" + std::to_string(static_cast<int>(given.state)) + " " + std::to_string(given.value.size()) + " "
-                  + toString(given.value);
+        values += "\n" + std::to_string(static_cast<int>(given.state)) + " " + std::to_string(given.value->size()) + " "
+                  + toString(*given.value);
     }
     // Phần còn lại của plan suy ra được từ nội dung nhóm.
     std::string key = std::to_string(plan.rounds) + " " + std::to_string(plan.splitPort) + " "
