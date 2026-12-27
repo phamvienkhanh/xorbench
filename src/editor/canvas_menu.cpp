@@ -1,0 +1,126 @@
+#include <algorithm>
+
+#include "editor/node_view.h"
+#include "editor/widgets.h"
+#include "misc/cpp/imgui_stdlib.h"
+
+// Các menu mở bằng click phải trên canvas.
+
+// Click phải vào node: chọn node đó (trừ khi nó đã nằm trong nhóm đang chọn) rồi mở menu.
+// Click phải vào nền: mở menu thêm node.
+void Editor::handleContextClick(ImVec2 origin)
+{
+    const ImVec2 mouse = ImGui::GetMousePos();
+    for (auto it = placed_.rbegin(); it != placed_.rend(); ++it) {
+        const ImVec2 min = offset(origin, it->pos.x * worldScale(), it->pos.y * worldScale());
+        if (!shown(*it) || !grabbable(*graph_.find(it->id), layoutNode(viewOf(*it), theme_, min, worldScale()), mouse))
+            continue;
+        if (!selection_.contains(it->id))
+            selection_ = {it->id};
+        ImGui::OpenPopup("node_menu");
+        return;
+    }
+    addPos_ = ImVec2((mouse.x - origin.x) / worldScale(), (mouse.y - origin.y) / worldScale());
+    ImGui::OpenPopup("add_menu");
+}
+
+// Một node trong menu thêm node; chọn thì thêm vào canvas.
+bool Editor::addMenuItem(int type, const char* shortcut)
+{
+    const float size = ImGui::GetTextLineHeight() + 4.0f * scale_;
+    drawBadge(ImGui::GetWindowDrawList(), theme_, offset(ImGui::GetCursorScreenPos(), 0, -2.0f * scale_), size,
+              theme_.accent(type), types_[type].icon);
+    ImGui::Dummy(ImVec2(size, ImGui::GetTextLineHeight()));
+    ImGui::SameLine();
+    const bool chosen = ImGui::MenuItem(types_[type].name.c_str(), shortcut);
+    if (chosen)
+        addNode(type, addPos_);
+    return chosen;
+}
+
+void Editor::drawAddMenu()
+{
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
+    if (ImGui::BeginPopup("add_menu")) {
+        if (ImGui::IsWindowAppearing()) {
+            addSearch_.clear();
+            ImGui::SetKeyboardFocusHere();
+        }
+        ImGui::SetNextItemWidth(220.0f * scale_);
+        ImGui::InputTextWithHint("##add_search", "Search nodes", &addSearch_);
+        const bool enter = ImGui::IsItemDeactivated()
+                           && (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+
+        if (addSearch_.empty()) {
+            for (const std::string group : nodeGroups) {
+                if (!ImGui::BeginMenu(group.c_str()))
+                    continue;
+                for (int i = 0; i < static_cast<int>(types_.size()); ++i)
+                    if (types_[i].group == group)
+                        addMenuItem(i, nullptr);
+                ImGui::EndMenu();
+            }
+            ImGui::Separator();
+            if (ImGui::MenuItem("Undo", "Ctrl+Z", false, history_.canUndo()))
+                undo();
+            if (ImGui::MenuItem("Redo", "Ctrl+Shift+Z", false, history_.canRedo()))
+                redo();
+        } else {
+            // Đang tìm: danh sách phẳng, Enter thêm kết quả đầu tiên.
+            int first = -1;
+            bool chosen = false;
+            for (int i = 0; i < static_cast<int>(types_.size()); ++i) {
+                if (types_[i].group.empty() || !containsIgnoreCase(types_[i].name, addSearch_))
+                    continue;
+                chosen |= addMenuItem(i, first < 0 ? "Enter" : nullptr);
+                if (first < 0)
+                    first = i;
+            }
+            if (first < 0)
+                ImGui::TextDisabled("No matching nodes");
+            else if (enter && !chosen) {
+                addNode(first, addPos_);
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
+}
+
+void Editor::drawContextMenu()
+{
+    // Canvas có padding bằng 0, menu thì không.
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
+    if (ImGui::BeginPopup("node_menu")) {
+        const bool linked = std::any_of(graph_.links().begin(), graph_.links().end(), [this](const Link& l) {
+            return touches(l, selection_);
+        });
+        const bool shell = std::any_of(selection_.begin(), selection_.end(), [this](NodeId id) {
+            return graph_.find(id)->groupRole() == GroupRole::Shell;
+        });
+        const bool removable = canGroup();  // node Inputs và Outputs luôn đi cùng nhóm của nó
+        if (shell && selection_.size() == 1) {
+            if (ImGui::MenuItem("Open group"))
+                openGroup_ = *selection_.begin();
+            if (ImGui::MenuItem("Save to library"))
+                saveSelectedGroup();
+        }
+        if (ImGui::MenuItem("Group", "Ctrl+G", false, removable))
+            groupSelected();
+        if (ImGui::MenuItem("Ungroup", "Ctrl+Shift+G", false, shell))
+            ungroupSelected();
+        ImGui::Separator();
+        if (ImGui::MenuItem("Duplicate", nullptr, false, removable))
+            duplicateSelected();
+        if (ImGui::MenuItem("Disconnect all", nullptr, false, linked))
+            disconnectSelected();
+        ImGui::Separator();
+        if (ImGui::MenuItem("Delete", "Del", false, removable))
+            removeSelected();
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
+}

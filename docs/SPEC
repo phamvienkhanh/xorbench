@@ -724,3 +724,7 @@ Chi tiết đã chốt:
 - `Randomness` (nhóm Analysis) chạy năm phép thử: số bit 1, số lần đổi bit, số bit 1 trong từng đoạn (theo NIST SP 800-22), số lần xuất hiện của từng byte, và quan hệ giữa hai byte cạnh nhau. Hai phép cuối cần ít nhất 1280 byte.
 - output `looks random` (bool) là `true` khi mọi phép thử có p từ 0,001 trở lên, `tests` ghi p của từng phép. Dữ liệu dưới 128 byte thì báo lỗi vì không kết luận được.
 - qua các phép thử không có nghĩa là an toàn về mật mã.
+
+## Bước 57: Tách canvas.cpp
+Chi tiết đã chốt:
+- `canvas.cpp` tách thành `node_view` (sắp xếp và vẽ một node), `canvas_input` (click và kéo chuột), `canvas_menu` (menu click phải), `canvas_overlay` (minimap, thanh zoom, đường dẫn nhóm, thông báo) và phần còn lại. Chỉ chuyển chỗ, không đổi hành vi.
