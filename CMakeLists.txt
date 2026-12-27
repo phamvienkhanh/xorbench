@@ -94,6 +94,7 @@ add_library(xorbench_project STATIC
     src/project/repeat.cpp
     src/project/library.cpp
     src/project/drafts.cpp
+    src/project/samples.cpp
     src/project/settings.cpp
 )
 target_include_directories(xorbench_project SYSTEM PRIVATE ${JSON_DIR})

@@ -355,6 +355,7 @@ private:
     void runCommand(ProjectCommand command);
     std::optional<Project> readProject(const std::filesystem::path& path);
     void openFrom(const std::string& path);
+    void openSample(int index);
     std::string projectText();
     bool saveTo(const std::filesystem::path& path);
     void rememberProject();

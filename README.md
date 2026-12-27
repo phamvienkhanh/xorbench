@@ -53,6 +53,7 @@ ctest --preset debug
 - Click tên nhóm trong panel trái để đóng/mở nhóm.
 - Kéo node từ panel trái vào canvas; kéo node để di chuyển. Node tự hút cho thẳng dây hoặc thẳng mép với node khác; tắt được trong Settings, trang Wires.
 - `Ctrl+P` hoặc `Ctrl+F` mở bảng lệnh: gõ tên để tới một node (kể cả trong nhóm), chạy lệnh, đổi theme hoặc thêm node. Mũi tên để chọn, `Enter` để chạy.
+- Menu project có `Open sample` với bốn project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, phá XOR có khóa lặp.
 - Thả file từ ngoài vào cửa sổ để thêm node Read File; thả một file project thì mở nó.
 - Footbar hiện số node đang lỗi, kể cả trong nhóm; click vào đó để tới từng node.
 - Kéo từ port này sang port kia để nối; kéo đầu dây ra khỏi port input để ngắt. Thả dây ra chỗ trống thì chọn được node mới để nối luôn.

@@ -35,6 +35,7 @@
 #include "project/library.h"
 #include "project/project.h"
 #include "project/repeat.h"
+#include "project/samples.h"
 #include "project/settings.h"
 #include "key_vectors.h"
 
@@ -3224,6 +3225,35 @@ NodeId addInside(Bench& bench, NodeId group, const std::string& name)
     return id;
 }
 
+// Mọi project mẫu mở được, chạy không lỗi và cho đúng kết quả mà ghi chú trong đó nói.
+void testSamples()
+{
+    std::map<std::string, std::vector<std::string>> texts;
+    for (const Sample& sample : samples()) {
+        Project project = importProject(sample.project, builtinNodes());
+        CHECK(!project.wires);  // không đổi setting của người dùng
+        finishRepeats(project.graph, project.nodes);
+        for (int i = 0; i < 1000 && std::any_of(project.graph.nodes().begin(), project.graph.nodes().end(),
+                                                [](const auto& n) { return n.second->busy(); }); ++i) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+            finishRepeats(project.graph, project.nodes);
+        }
+        for (const auto& [id, node] : project.graph.nodes()) {
+            CHECK(node->error().empty());
+            if (node->title() == "Text" || node->title() == "Analyze")
+                texts[sample.name].push_back(toString(node->outputValue(node->title() == "Text" ? 0 : 1)));
+        }
+    }
+    CHECK(samples().size() == 4);
+    const auto count = [&](const char* sample, const std::string& text) {
+        return std::count(texts[sample].begin(), texts[sample].end(), text);
+    };
+    CHECK(count("Find a PIN", texts["Find a PIN"][0]) == 2);
+    CHECK(count("Try a password list", "xorbench") == 2);
+    CHECK(count("See patterns in ECB", "23") == 1 && count("See patterns in ECB", "0") == 1);
+    CHECK(count("Crack repeating XOR", "tiger") == 1);
+}
+
 void testRepeat()
 {
     Bench bench;
@@ -4787,6 +4817,7 @@ int main()
     testBytesToText();
     testWriteFile();
     testPortHelp();
+    testSamples();
     testLooksLikeProject();
     testProject();
     testProjectChoices();

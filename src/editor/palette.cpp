@@ -7,6 +7,7 @@
 #include "editor/node_view.h"
 #include "editor/widgets.h"
 #include "misc/cpp/imgui_stdlib.h"
+#include "project/samples.h"
 
 // Bảng lệnh: gõ để tìm node trên canvas, chạy lệnh hoặc thêm node.
 
@@ -35,6 +36,8 @@ void Editor::openPalette()
     command("Save project as", "Ctrl+Shift+S", [this] { command_ = ProjectCommand::SaveAs; });
     command("Open project", "Ctrl+O", [this] { command_ = ProjectCommand::Open; });
     command("New project", "Ctrl+N", [this] { command_ = ProjectCommand::New; });
+    for (int i = 0; i < static_cast<int>(samples().size()); ++i)
+        command(("Open sample: " + samples()[static_cast<std::size_t>(i)].name).c_str(), "", [this, i] { openSample(i); });
     if (history_.canUndo())
         command("Undo", "Ctrl+Z", [this] { undo(); });
     if (history_.canRedo())

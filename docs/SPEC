@@ -800,3 +800,9 @@ Chi tiết đã chốt:
 - khi kéo, node ở trong khoảng 6 pixel thì hút vào chỗ thẳng hàng, kèm một đường mảnh chỉ chỗ đang thẳng. Ưu tiên làm thẳng dây đang nối với node đó, sau đó tới mép trên, mép trái và mép phải của những node đang nhìn thấy.
 - kéo nhiều node thì cả nhóm đi theo node đang cầm. Ghi chú không hút. Click mà không kéo thì node không xê dịch.
 - Settings, trang Wires có công tắc `Snap to line up with other nodes`, mặc định bật.
+
+## Bước 70: Project mẫu
+Chi tiết đã chốt:
+- menu project có `Open sample` với bốn mẫu: `Find a PIN`, `Try a password list`, `See patterns in ECB`, `Crack repeating XOR`. Bảng lệnh cũng mở được chúng. Mỗi mẫu có ghi chú nói nó làm gì và nên thử đổi gì.
+- mẫu nằm sẵn trong app, không cần file nào đi kèm. Mở mẫu cũng hỏi nếu đang có thay đổi chưa lưu, mở ra là project chưa đặt tên nên `Ctrl+S` không ghi đè lên đâu cả, và không đổi setting của dây.
+- unit test mở và chạy cả bốn mẫu, để chúng không hỏng khi node thay đổi.

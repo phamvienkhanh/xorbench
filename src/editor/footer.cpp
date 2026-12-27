@@ -8,6 +8,7 @@
 
 #include "editor/editor.h"
 #include "editor/widgets.h"
+#include "project/samples.h"
 
 // Footbar, menu project, cửa sổ settings và hộp thoại hỏi trước khi rời project.
 
@@ -234,6 +235,15 @@ void Editor::drawProjectMenu(ImVec2 corner)
                     command_ = ProjectCommand::OpenRecent;
                 }
                 ImGui::PopID();
+            }
+            ImGui::EndMenu();
+        }
+        if (ImGui::BeginMenu("Open sample")) {
+            for (int i = 0; i < static_cast<int>(samples().size()); ++i) {
+                const Sample& sample = samples()[static_cast<std::size_t>(i)];
+                if (ImGui::MenuItem(sample.name.c_str()))
+                    openSample(i);
+                ImGui::SetItemTooltip("%s", sample.description.c_str());
             }
             ImGui::EndMenu();
         }

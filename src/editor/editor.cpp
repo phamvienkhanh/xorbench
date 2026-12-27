@@ -10,6 +10,7 @@
 #include "editor/widgets.h"
 #include "portable-file-dialogs.h"
 #include "project/group.h"
+#include "project/samples.h"
 
 namespace {
 
@@ -880,6 +881,14 @@ std::optional<Project> Editor::readProject(const std::filesystem::path& path)
     }
 }
 
+// Mở như một project chưa lưu lần nào.
+void Editor::openSample(int index)
+{
+    pendingProject_ = importProject(samples()[static_cast<std::size_t>(index)].project, types_);
+    pendingFile_.clear();
+    leaveProject(ProjectCommand::Open);
+}
+
 void Editor::openFrom(const std::string& path)
 {
     std::optional<Project> project = readProject(path);
@@ -1028,6 +1037,10 @@ void Editor::finishPending()
     } else {
         projectFile_ = pendingFile_;
         applyProject(std::move(*project));
+        if (projectFile_.empty()) {  // project mẫu
+            fitView();
+            return;
+        }
         rememberProject();
         notify("Opened " + projectFile_.string(), false);
     }

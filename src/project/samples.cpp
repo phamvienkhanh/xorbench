@@ -1,0 +1,1158 @@
+#include "project/samples.h"
+
+// Tạo bởi local/sims/make_samples.cpp: mỗi mẫu là một file project.
+const std::vector<Sample>& samples()
+{
+    static const std::vector<Sample> all = {
+        {"Find a PIN", "Try every 4-digit PIN until the hash matches", R"json({
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 3,
+      "input": "data",
+      "output": "text",
+      "to": 4
+    },
+    {
+      "from": 5,
+      "input": "number",
+      "output": "round",
+      "to": 6
+    },
+    {
+      "from": 6,
+      "input": "data",
+      "output": "text",
+      "to": 7
+    },
+    {
+      "from": 7,
+      "input": "a",
+      "output": "hash",
+      "to": 8
+    },
+    {
+      "from": 11,
+      "input": "b",
+      "output": "port 1",
+      "to": 8
+    },
+    {
+      "from": 4,
+      "input": "port 1",
+      "output": "hash",
+      "to": 11
+    },
+    {
+      "from": 6,
+      "input": "port 1",
+      "output": "text",
+      "to": 12
+    },
+    {
+      "from": 12,
+      "input": "text",
+      "output": "port 1",
+      "to": 9
+    },
+    {
+      "from": 8,
+      "input": "port 2",
+      "output": "result",
+      "to": 12
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "group": 10,
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Each round tries one PIN: 0000, 0001, 0002...\nWhen its hash equals \"hash\" from outside, \"found\" is true and the group stops.",
+      "numbers": {
+        "height": 170,
+        "width": 1300
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": 480.0
+    },
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Find a 4-digit PIN from its SHA-256.\nChange the PIN in the Text node on the left and the group searches again. The group only sees the hash, not the PIN.\nDouble-click the group to look inside.",
+      "numbers": {
+        "height": 480,
+        "width": 1330
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -140.0
+    },
+    {
+      "choices": {},
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {
+        "text": "0427"
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Algorithm": "SHA-256"
+      },
+      "id": 4,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hash",
+      "x": 320.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "group": 10,
+      "id": 5,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Round Number",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Base": "Decimal"
+      },
+      "group": 10,
+      "id": 6,
+      "inputLabels": {},
+      "inputs": {
+        "digits": "4",
+        "number": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Number to Text",
+      "x": 320.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Algorithm": "SHA-256"
+      },
+      "group": 10,
+      "id": 7,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hash",
+      "x": 640.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Compare as": "Bytes",
+        "Condition": "a = b"
+      },
+      "group": 10,
+      "id": 8,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Compare",
+      "x": 960.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 9,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 1000.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 10,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Find the PIN",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Group",
+      "x": 640.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "group": 10,
+      "id": 11,
+      "inputLabels": {
+        "port 1": "hash"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "hash"
+      },
+      "numbers": {},
+      "stored": "00",
+      "toggles": {},
+      "type": "Group Inputs",
+      "x": 640.0,
+      "y": 260.0
+    },
+    {
+      "choices": {
+        "Repeat": "N times"
+      },
+      "group": 10,
+      "id": 12,
+      "inputLabels": {
+        "port 1": "pin",
+        "port 2": "found"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "pin",
+        "port 2": "found"
+      },
+      "numbers": {
+        "block size": 16,
+        "rounds": 10000,
+        "stop when": 1
+      },
+      "stored": "0001",
+      "toggles": {
+        "Join all blocks": true,
+        "Join all lines": true,
+        "Join all rounds": false,
+        "Keep a table of rounds": false,
+        "Skip failed rounds": false
+      },
+      "type": "Group Outputs",
+      "x": 1280.0,
+      "y": 0.0
+    }
+  ],
+  "pan": {
+    "x": 0.0,
+    "y": 0.0
+  },
+  "version": 1,
+  "zoom": 1.0
+}
+)json"},
+        {"Try a password list", "Hash each word of a list until one matches", R"json({
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 6,
+      "input": "data",
+      "output": "text",
+      "to": 7
+    },
+    {
+      "from": 7,
+      "input": "a",
+      "output": "hash",
+      "to": 8
+    },
+    {
+      "from": 4,
+      "input": "data",
+      "output": "text",
+      "to": 5
+    },
+    {
+      "from": 11,
+      "input": "text",
+      "output": "port 1",
+      "to": 6
+    },
+    {
+      "from": 3,
+      "input": "port 1",
+      "output": "text",
+      "to": 11
+    },
+    {
+      "from": 11,
+      "input": "b",
+      "output": "port 2",
+      "to": 8
+    },
+    {
+      "from": 5,
+      "input": "port 2",
+      "output": "hash",
+      "to": 11
+    },
+    {
+      "from": 6,
+      "input": "port 1",
+      "output": "text",
+      "to": 12
+    },
+    {
+      "from": 12,
+      "input": "text",
+      "output": "port 1",
+      "to": 9
+    },
+    {
+      "from": 8,
+      "input": "port 2",
+      "output": "result",
+      "to": 12
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "group": 10,
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Each round gets one line of \"passwords\".\nWhen its hash equals \"hash\", \"found\" is true and the group stops.",
+      "numbers": {
+        "height": 170,
+        "width": 1300
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": 330.0
+    },
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Find a password with a word list.\nThe list is in the upper Text node, one word per line. Change the password in the lower one; the group only sees its hash.\nDouble-click the group to look inside.",
+      "numbers": {
+        "height": 680,
+        "width": 1330
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -140.0
+    },
+    {
+      "choices": {},
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {
+        "text": "123456\npassword\nqwerty\nletmein\ndragon\nmonkey\nxorbench\nsunshine"
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 4,
+      "inputLabels": {},
+      "inputs": {
+        "text": "xorbench"
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 260.0
+    },
+    {
+      "choices": {
+        "Algorithm": "SHA-256"
+      },
+      "id": 5,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hash",
+      "x": 320.0,
+      "y": 260.0
+    },
+    {
+      "choices": {},
+      "group": 10,
+      "id": 6,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 320.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Algorithm": "SHA-256"
+      },
+      "group": 10,
+      "id": 7,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hash",
+      "x": 640.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Compare as": "Bytes",
+        "Condition": "a = b"
+      },
+      "group": 10,
+      "id": 8,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Compare",
+      "x": 960.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 9,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 1000.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 10,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Try each password",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Group",
+      "x": 660.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "group": 10,
+      "id": 11,
+      "inputLabels": {
+        "port 1": "passwords",
+        "port 2": "hash"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "passwords",
+        "port 2": "hash"
+      },
+      "numbers": {},
+      "stored": "0001",
+      "toggles": {},
+      "type": "Group Inputs",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Repeat": "Each line"
+      },
+      "group": 10,
+      "id": 12,
+      "inputLabels": {
+        "port 1": "password",
+        "port 2": "found"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "password",
+        "port 2": "found"
+      },
+      "numbers": {
+        "block size": 16,
+        "rounds": 10,
+        "stop when": 1
+      },
+      "stored": "0001",
+      "toggles": {
+        "Join all blocks": true,
+        "Join all lines": false,
+        "Join all rounds": false,
+        "Keep a table of rounds": false,
+        "Skip failed rounds": false
+      },
+      "type": "Group Outputs",
+      "x": 1280.0,
+      "y": 0.0
+    }
+  ],
+  "pan": {
+    "x": 0.0,
+    "y": 0.0
+  },
+  "version": 1,
+  "zoom": 1.0
+}
+)json"},
+        {"See patterns in ECB", "The same message with AES-ECB and AES-CBC", R"json({
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 1,
+      "input": "plaintext",
+      "output": "text",
+      "to": 4
+    },
+    {
+      "from": 1,
+      "input": "plaintext",
+      "output": "text",
+      "to": 5
+    },
+    {
+      "from": 2,
+      "input": "key",
+      "output": "data",
+      "to": 4
+    },
+    {
+      "from": 2,
+      "input": "key",
+      "output": "data",
+      "to": 5
+    },
+    {
+      "from": 3,
+      "input": "iv",
+      "output": "data",
+      "to": 5
+    },
+    {
+      "from": 4,
+      "input": "data",
+      "output": "ciphertext",
+      "to": 6
+    },
+    {
+      "from": 5,
+      "input": "data",
+      "output": "ciphertext",
+      "to": 7
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 8,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Why ECB is not safe.\nThe same message is encrypted twice. ECB turns equal blocks into equal blocks, so the pattern stays; CBC hides it.\nSelect \"ECB ciphertext\", click Inspect in its panel and open Blocks: equal blocks have the same color.",
+      "numbers": {
+        "height": 686,
+        "width": 860
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -70.0
+    },
+    {
+      "choices": {},
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {
+        "text": "ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! ATTACK AT DAWN! "
+      },
+      "labels": {},
+      "name": "Repeated message",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 60.0
+    },
+    {
+      "choices": {},
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {
+        "data": "00112233445566778899aabbccddeeff"
+      },
+      "labels": {},
+      "name": "Key",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 234.0
+    },
+    {
+      "choices": {},
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {
+        "data": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf"
+      },
+      "labels": {},
+      "name": "IV",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 423.0
+    },
+    {
+      "choices": {
+        "Mode": "ECB"
+      },
+      "id": 4,
+      "inputLabels": {},
+      "inputs": {
+        "aad": "",
+        "iv": "",
+        "key": "",
+        "plaintext": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "PKCS#7 padding": true
+      },
+      "type": "AES Encrypt",
+      "x": 290.0,
+      "y": 92.0
+    },
+    {
+      "choices": {
+        "Mode": "CBC"
+      },
+      "id": 5,
+      "inputLabels": {},
+      "inputs": {
+        "aad": "",
+        "iv": "",
+        "key": "",
+        "plaintext": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "PKCS#7 padding": true
+      },
+      "type": "AES Encrypt",
+      "x": 290.0,
+      "y": 302.0
+    },
+    {
+      "choices": {
+        "Block size": "16 bytes"
+      },
+      "id": 6,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "name": "ECB ciphertext",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Analyze",
+      "x": 580.0,
+      "y": 62.0
+    },
+    {
+      "choices": {
+        "Block size": "16 bytes"
+      },
+      "id": 7,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "name": "CBC ciphertext",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Analyze",
+      "x": 580.0,
+      "y": 306.0
+    }
+  ],
+  "pan": {
+    "x": 0.0,
+    "y": 0.0
+  },
+  "version": 1,
+  "zoom": 1.0
+}
+)json"},
+        {"Crack repeating XOR", "Recover the key and message from the ciphertext", R"json({
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 1,
+      "input": "a",
+      "output": "text",
+      "to": 3
+    },
+    {
+      "from": 2,
+      "input": "b",
+      "output": "text",
+      "to": 3
+    },
+    {
+      "from": 3,
+      "input": "data",
+      "output": "result",
+      "to": 4
+    },
+    {
+      "from": 4,
+      "input": "text",
+      "output": "result",
+      "to": 5
+    },
+    {
+      "from": 4,
+      "input": "text",
+      "output": "key",
+      "to": 6
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 7,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Break a repeating XOR key.\nThe message is hidden with a short key that repeats. XOR Crack finds the key from the ciphertext alone, by looking for text that reads like English.\nTry another key, repeated to be as long as the message, or a shorter message, and see when it stops working.",
+      "numbers": {
+        "height": 481,
+        "width": 1150
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -70.0
+    },
+    {
+      "choices": {},
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {
+        "text": "The old lighthouse stood at the end of the narrow road. Every evening the keeper climbed the stairs, lit the lamp and wrote a few lines in a thick notebook. He noted the wind, the ships that passed and the birds that rested on the rail. When the storm came in October the light never went out, and in the morning three small boats were safe in the harbour."
+      },
+      "labels": {},
+      "name": "Secret message",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 60.0
+    },
+    {
+      "choices": {},
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {
+        "text": "tigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertigertiger"
+      },
+      "labels": {},
+      "name": "Key, repeated",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 234.0
+    },
+    {
+      "choices": {
+        "Type": "Text"
+      },
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "Allow different lengths": true
+      },
+      "type": "XOR",
+      "x": 290.0,
+      "y": 150.0
+    },
+    {
+      "choices": {
+        "Key": "Repeating",
+        "Use candidate": "1"
+      },
+      "id": 4,
+      "inputLabels": {},
+      "inputs": {
+        "data": "",
+        "max key length": "32"
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "XOR Crack",
+      "x": 580.0,
+      "y": 150.0
+    },
+    {
+      "choices": {},
+      "id": 5,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "name": "Recovered message",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 870.0,
+      "y": 60.0
+    },
+    {
+      "choices": {},
+      "id": 6,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "name": "Recovered key",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 870.0,
+      "y": 234.0
+    }
+  ],
+  "pan": {
+    "x": 0.0,
+    "y": 0.0
+  },
+  "version": 1,
+  "zoom": 1.0
+}
+)json"},
+    };
+    return all;
+}
