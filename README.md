@@ -62,6 +62,7 @@ ctest --preset debug
 - Click phải vào port để xem dữ liệu, chép (hex, Base64, text...), ghim, nối thêm node mới hoặc ngắt dây. Để so hai output, chọn `Compare with another output...` ở output thứ nhất rồi click phải vào output thứ hai: app thêm sẵn node Compare và mở hai dữ liệu cạnh nhau.
 - Click phải vào node, chọn `Watch` để ghim một output: giá trị của nó luôn hiện ở góc dưới bên trái, kể cả khi đang ở nhóm khác. Click vào dòng đó để tới node, dấu × để bỏ ghim. Danh sách ghim được lưu trong file project.
 - Kéo trên nền canvas để khoanh vùng chọn nhiều node; kéo một node trong nhóm để di chuyển cả nhóm.
+- Kéo mép trong của panel trái hoặc phải để đổi bề rộng, double-click vào mép để trở về mặc định.
 - Giữ `Space` và kéo chuột để di chuyển canvas; click hoặc kéo trên minimap để nhảy tới vùng khác. Tắt minimap trong `Settings`, trang `Display`.
 - Lăn chuột trên canvas để zoom quanh con trỏ; thanh `- 100% +` phía trên minimap cũng zoom được, click vào số phần trăm để về 100%.
 - Click phải vào node: nhân bản, ngắt mọi dây, xóa. Click phải vào nền canvas: thêm node, có ô tìm kiếm (gõ tên rồi `Enter` để thêm kết quả đầu tiên).

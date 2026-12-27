@@ -40,6 +40,8 @@ Settings loadSettings(const std::filesystem::path& path)
         settings.insertOnWire = root.value("insertOnWire", true);
         settings.snapNodes = root.value("snapNodes", true);
         settings.showMinimap = root.value("showMinimap", true);
+        settings.libraryWidth = std::clamp(root.value("libraryWidth", settings.libraryWidth), minLibraryWidth, maxLibraryWidth);
+        settings.propertiesWidth = std::clamp(root.value("propertiesWidth", settings.propertiesWidth), minPropertiesWidth, maxPropertiesWidth);
         settings.size = std::clamp(root.value("size", 100), std::begin(interfaceSizes)[0], std::end(interfaceSizes)[-1]);
         return settings;
     } catch (const json::exception&) {
@@ -60,6 +62,8 @@ bool saveSettings(const std::filesystem::path& path, const Settings& settings)
                 {"insertOnWire", settings.insertOnWire},
                 {"snapNodes", settings.snapNodes},
                 {"showMinimap", settings.showMinimap},
+                {"libraryWidth", settings.libraryWidth},
+                {"propertiesWidth", settings.propertiesWidth},
                 {"size", settings.size}}
                .dump(2)
         << '\n';

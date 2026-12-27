@@ -847,13 +847,18 @@ void Editor::drawHexGrid(NodeId id, bool input, int port, const Bytes& data, boo
     const float offsetWidth = 44.0f * scale_;
     const ImVec2 avail = ImGui::GetContentRegionAvail();
     const float rowWidth = avail.x;
-    const float cellWidth = (rowWidth - offsetWidth) / hexColumns;
+    // Panel đủ rộng cho các ô cỡ thường thì gấp đôi số cột.
+    int columns = hexColumns;
+    while (columns < 32 && rowWidth - offsetWidth >= static_cast<float>(columns * 2) * theme_.hexCellWidth * scale_)
+        columns *= 2;
+    const auto perRow = static_cast<std::size_t>(columns);
+    const float cellWidth = (rowWidth - offsetWidth) / static_cast<float>(columns);
     // Dữ liệu ngắn thì thêm hàng trống cho lưới lấp đầy panel.
-    const int rows = std::max(static_cast<int>(data.size() / hexColumns) + 1, static_cast<int>(avail.y / cellHeight));
+    const int rows = std::max(static_cast<int>(data.size() / perRow) + 1, static_cast<int>(avail.y / cellHeight));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
 
     if (focused && hex_.follow) {
-        const float top = static_cast<float>(hex_.cursor.index / hexColumns) * cellHeight;
+        const float top = static_cast<float>(hex_.cursor.index / perRow) * cellHeight;
         const float visible = ImGui::GetWindowHeight() - 16.0f * scale_;
         if (top < ImGui::GetScrollY())
             ImGui::SetScrollY(top);
@@ -867,8 +872,8 @@ void Editor::drawHexGrid(NodeId id, bool input, int port, const Bytes& data, boo
         const ImVec2 start = ImGui::GetCursorScreenPos();
         const ImVec2 mouse = ImGui::GetMousePos();
         const int row = std::clamp(static_cast<int>(std::floor((mouse.y - start.y) / cellHeight)), 0, rows - 1);
-        const int column = std::clamp(static_cast<int>((mouse.x - start.x - offsetWidth) / cellWidth), 0, hexColumns - 1);
-        const std::size_t cell = std::min(static_cast<std::size_t>(row) * hexColumns + static_cast<std::size_t>(column), data.size());
+        const int column = std::clamp(static_cast<int>((mouse.x - start.x - offsetWidth) / cellWidth), 0, columns - 1);
+        const std::size_t cell = std::min(static_cast<std::size_t>(row) * perRow + static_cast<std::size_t>(column), data.size());
         if (cell != hex_.cursor.index) {
             moveHex(data.size(), hex_.cursor, cell, true);
             hex_.follow = true;
@@ -882,13 +887,13 @@ void Editor::drawHexGrid(NodeId id, bool input, int port, const Bytes& data, boo
         for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
             const ImVec2 pos = ImGui::GetCursorScreenPos();
             const ImVec2 grid(pos.x + offsetWidth, pos.y);
-            const auto first = static_cast<std::size_t>(row) * hexColumns;
+            const auto first = static_cast<std::size_t>(row) * perRow;
 
             ImGui::PushID(row);
             ImGui::InvisibleButton("row", ImVec2(rowWidth, cellHeight));
             if (editable && ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-                if (const auto cell = hexCellAt(theme_, ImGui::GetMousePos(), grid, cellWidth, scale_, first, 1)) {
-                    clickHex(id, port, *cell, false);
+                if (const auto cell = hexCellAt(theme_, ImGui::GetMousePos(), grid, cellWidth, scale_, first, 1, columns)) {
+                    clickHex(id, port, *cell, false, columns);
                     hex_.selecting = true;
                 }
             }
@@ -900,7 +905,7 @@ void Editor::drawHexGrid(NodeId id, bool input, int port, const Bytes& data, boo
             draw->AddText(ImGui::GetFont(), theme_.textSize * scale_, ImVec2(pos.x, pos.y + 2.0f * scale_),
                           theme_.previewText, offset);
             drawHexRows(draw, theme_, grid, cellWidth, scale_, data, first, 1, focused ? &hex_.cursor : nullptr,
-                        editable);
+                        editable, columns);
         }
     }
 

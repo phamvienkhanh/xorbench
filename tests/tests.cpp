@@ -5011,6 +5011,10 @@ void testSettings()
     CHECK(loadSettings(path).showMinimap);
     recent.showMinimap = false;
     CHECK(saveSettings(path, recent) && !loadSettings(path).showMinimap && loadSettings(path).showFps);
+    CHECK(loadSettings(path).libraryWidth == Settings{}.libraryWidth && loadSettings(path).propertiesWidth == Settings{}.propertiesWidth);
+    recent.libraryWidth = 300;
+    recent.propertiesWidth = 1000000;
+    CHECK(saveSettings(path, recent) && loadSettings(path).libraryWidth == 300 && loadSettings(path).propertiesWidth == maxPropertiesWidth);
     recent.size = 150;
     CHECK(saveSettings(path, recent) && loadSettings(path).size == 150);
     recent.size = 100000;

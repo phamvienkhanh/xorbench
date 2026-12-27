@@ -11,17 +11,17 @@
 #include "editor/theme.h"
 #include "imgui.h"
 
-// Số byte trên một hàng của lưới hex.
+// Số byte trên một hàng của lưới hex; lưới trong panel rộng có nhiều hơn.
 inline constexpr int hexColumns = 8;
 
 // Vẽ `rows` hàng lưới hex bắt đầu từ byte `first`. Ô không có dữ liệu để trống.
 // cellWidth tính bằng pixel màn hình. cursor = nullptr nếu không ô nào đang được nhập.
 void drawHexRows(ImDrawList* draw, const Theme& theme, ImVec2 origin, float cellWidth, float scale, const Bytes& data,
-                 std::size_t first, int rows, const HexCursor* cursor, bool enabled);
+                 std::size_t first, int rows, const HexCursor* cursor, bool enabled, int columns = hexColumns);
 
 // Chỉ số byte của ô nằm dưới chuột, nếu có.
 std::optional<std::size_t> hexCellAt(const Theme& theme, ImVec2 mouse, ImVec2 origin, float cellWidth,
-                                     float scale, std::size_t first, int rows);
+                                     float scale, std::size_t first, int rows, int columns = hexColumns);
 
 // Cắt bớt đầu chuỗi (thêm "...") cho vừa chiều rộng; dùng cho đường dẫn.
 std::string ellipsizeStart(const std::string& text, float fontSize, float width);

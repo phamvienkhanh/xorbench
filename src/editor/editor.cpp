@@ -91,8 +91,13 @@ void Editor::frame(float scale)
     const ImVec2 pos = viewport->WorkPos;
     const float footer = theme_.footerHeight * scale;
     const ImVec2 size(viewport->WorkSize.x, std::max(viewport->WorkSize.y - footer, 1.0f));
-    const float left = libraryCollapsed_ ? 0.0f : theme_.libraryWidth * scale;
-    const float fullRight = theme_.propertiesWidth * scale;
+    // Cửa sổ hẹp thì panel hẹp lại, để canvas luôn còn chỗ.
+    const float library = std::min(static_cast<float>(settings_.libraryWidth) * scale, std::max(size.x * 0.35f, minLibraryWidth * scale));
+    if (resizingLibrary_)  // mép trái canvas thay đổi: bù lại để các node đứng yên trên màn hình
+        pan_.x -= (library - libraryPixels_) / worldScale();
+    libraryPixels_ = library;
+    const float left = libraryCollapsed_ ? 0.0f : library;
+    const float fullRight = std::min(static_cast<float>(settings_.propertiesWidth) * scale, std::max(size.x * 0.6f, minPropertiesWidth * scale));
     constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove
                                        | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus;
     constexpr ImGuiWindowFlags panelFlags = flags & ~ImGuiWindowFlags_NoScrollbar;  // nội dung dài thì cuộn
@@ -125,6 +130,11 @@ void Editor::frame(float scale)
     ImGui::PopStyleVar(2);
     drawCanvas();
     ImGui::End();
+
+    if (!libraryCollapsed_)
+        drawPanelEdge("Left edge", ImVec2(pos.x + left, pos.y), size.y, true);
+    if (propertiesShown_)
+        drawPanelEdge("Right edge", ImVec2(pos.x + size.x - right, pos.y), size.y, false);
 
     ImGui::SetNextWindowPos(ImVec2(pos.x, pos.y + size.y));
     ImGui::SetNextWindowSize(ImVec2(size.x, footer));
@@ -163,11 +173,46 @@ void Editor::updatePropertiesVisibility(float canvasWidth)
     }
 }
 
+// Dải mảnh ở mép panel, phía canvas, để kéo đổi bề rộng. Double-click trở về mặc định.
+void Editor::drawPanelEdge(const char* name, ImVec2 corner, float height, bool leftSide)
+{
+    const float thick = 5.0f * scale_;
+    int& width = leftSide ? settings_.libraryWidth : settings_.propertiesWidth;
+    ImGui::SetNextWindowPos(ImVec2(leftSide ? corner.x : corner.x - thick, corner.y));
+    ImGui::SetNextWindowSize(ImVec2(thick, height));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1, 1));
+    ImGui::Begin(name, nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings
+                                    | ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoNav);
+    ImGui::PopStyleVar(3);
+    ImGui::InvisibleButton("edge", ImVec2(thick, height));
+    if (ImGui::IsItemActivated())
+        edgeFrom_ = width;
+    const bool active = ImGui::IsItemActive();
+    if (leftSide)
+        resizingLibrary_ = active;
+    if (active || ImGui::IsItemHovered()) {
+        ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), withAlpha(theme_.borderSelected, active ? 200 : 110));
+    }
+    if (active && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+        const float moved = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left).x / scale_;
+        width = std::clamp(edgeFrom_ + static_cast<int>(leftSide ? moved : -moved), leftSide ? minLibraryWidth : minPropertiesWidth,
+                           leftSide ? maxLibraryWidth : maxPropertiesWidth);
+    }
+    if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+        width = leftSide ? Settings{}.libraryWidth : Settings{}.propertiesWidth;
+    if (ImGui::IsItemDeactivated() && !saveSettings(settingsFile_, settings_))
+        notify("Cannot save settings to " + settingsFile_.string(), true);
+    ImGui::End();
+}
+
 void Editor::toggleLibrary()
 {
     libraryCollapsed_ = !libraryCollapsed_;
     // Mép trái canvas thay đổi: bù lại để các node đứng yên trên màn hình.
-    const float width = theme_.libraryWidth / zoom_;
+    const float width = libraryPixels_ / worldScale();
     pan_.x += libraryCollapsed_ ? width : -width;
 }
 
@@ -697,10 +742,10 @@ void Editor::handleKeys()
         handleHexKeys(*node);
 }
 
-void Editor::clickHex(NodeId id, int input, std::size_t index, bool follow)
+void Editor::clickHex(NodeId id, int input, std::size_t index, bool follow, int columns)
 {
     const bool extend = ImGui::GetIO().KeyShift && hex_.left == id && hex_.input == input;
-    hex_ = {id, input, hex_.cursor, follow};
+    hex_ = {id, input, hex_.cursor, follow, columns};
     moveHex(graph_.find(id)->inputs()[input].local.size(), hex_.cursor, index, extend);
 }
 
@@ -711,6 +756,7 @@ void Editor::handleHexKeys(Node& node)
     HexCursor& cursor = hex_.cursor;
     const Bytes& local = node.inputs()[hex_.input].local;
     const std::size_t size = local.size();
+    const auto columns = static_cast<std::size_t>(hex_.columns);
 
     std::optional<std::size_t> target;
     if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
@@ -718,9 +764,9 @@ void Editor::handleHexKeys(Node& node)
     else if (ImGui::IsKeyPressed(ImGuiKey_RightArrow))
         target = cursor.index + 1;
     else if (ImGui::IsKeyPressed(ImGuiKey_UpArrow))
-        target = cursor.index >= hexColumns ? cursor.index - hexColumns : cursor.index;
+        target = cursor.index >= columns ? cursor.index - columns : cursor.index;
     else if (ImGui::IsKeyPressed(ImGuiKey_DownArrow))
-        target = cursor.index + hexColumns;
+        target = cursor.index + columns;
     else if (ImGui::IsKeyPressed(ImGuiKey_Home))
         target = 0;
     else if (ImGui::IsKeyPressed(ImGuiKey_End))

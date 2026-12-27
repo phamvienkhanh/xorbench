@@ -923,3 +923,9 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - cửa sổ `Inspect` có thêm trang `Text`: có số dòng, dòng dài tự xuống hàng, byte không phải text hiện thành dấu thay thế. Click vào một dòng để tới các byte của nó. Xem được 4 MB đầu, còn ô text trong panel chỉ hiện 64 KB đầu.
 - output kiểu text trong panel có chữ `Inspect` cạnh tên. Mở từ menu của dây hoặc port kiểu text thì vào thẳng trang này.
+
+## Bước 92: Đổi bề rộng hai panel
+Chi tiết đã chốt:
+- kéo mép panel trái (180 tới 500) hoặc panel phải (280 tới 1200) để đổi bề rộng, double-click vào mép để trở về mặc định. Bề rộng được lưu cùng các setting khác.
+- panel phải rộng ra thì lưới hex có 16 cột (từ khoảng 470) hoặc 32 cột (từ khoảng 840) thay vì 8. Khi kéo panel trái, các node trên canvas đứng yên.
+- cửa sổ hẹp thì panel tự hẹp lại, panel trái không quá 35% và panel phải không quá 60% bề rộng cửa sổ.

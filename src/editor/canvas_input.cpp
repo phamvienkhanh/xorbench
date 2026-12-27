@@ -212,7 +212,7 @@ void Editor::handleCanvasClick(ImVec2 origin)
                                          ? hexCellAt(theme_, mouse, layout.body.min,
                                                      theme_.hexCellWidth * worldScale(), worldScale(), 0, nodeHexRows)
                                          : std::nullopt) {
-            clickHex(id, 0, *cell, true);
+            clickHex(id, 0, *cell, true, hexColumns);
         } else if (node.body() != BodyKind::Group && renamable(id) && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)
                    && mouse.y < layout.frame.min.y + theme_.headerHeight * worldScale()) {
             startRename(id);

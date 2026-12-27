@@ -96,6 +96,7 @@ private:
         int input = 0;
         HexCursor cursor;
         bool follow = false;  // cuộn panel tới con trỏ
+        int columns = 8;      // số ô mỗi hàng của lưới đang nhập, cho phím lên và xuống
         bool selecting = false;  // đang kéo chuột để chọn
         NodeId left = 0;         // node vừa rời vì click, để Shift+click chọn tiếp được
     };
@@ -329,6 +330,7 @@ private:
     void offerNodes(ImVec2 origin);
     void offerNodes(const WireDrag& wire, ImVec2 pos);
     void updatePropertiesVisibility(float canvasWidth);
+    void drawPanelEdge(const char* name, ImVec2 corner, float height, bool leftSide);
 
     bool shown(const Placed& p) const { return p.group == view_; }
     const Placed& placedOf(NodeId id) const;
@@ -391,7 +393,7 @@ private:
     void restorePlaced(const std::vector<ProjectNode>& nodes);
     void handleKeys();
     void handleHexKeys(Node& node);
-    void clickHex(NodeId id, int input, std::size_t index, bool follow);
+    void clickHex(NodeId id, int input, std::size_t index, bool follow, int columns);
     void openDialog(NodeId id, int input);
     void pollDialog();
     void setPath(const std::string& path);
@@ -458,6 +460,9 @@ private:
     bool libraryCollapsed_ = false;
     bool propertiesCollapsed_ = false;  // người dùng đã đóng panel bằng nút
     bool propertiesShown_ = false;
+    float libraryPixels_ = 0;           // bề rộng panel trái ở frame này, kể cả khi đang đóng
+    int edgeFrom_ = 0;                  // bề rộng panel lúc bắt đầu kéo mép của nó
+    bool resizingLibrary_ = false;
 
     NodeId resizeNode_ = 0;             // đang kéo mép phải của node này
     NodeId dropped_ = 0;                // node vừa được thả xuống, có thể trúng một dây

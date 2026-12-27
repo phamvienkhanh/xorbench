@@ -33,17 +33,17 @@ void popChar(std::string& text)
 }  // namespace
 
 void drawHexRows(ImDrawList* draw, const Theme& theme, ImVec2 origin, float cellWidth, float scale, const Bytes& data,
-                 std::size_t first, int rows, const HexCursor* cursor, bool enabled)
+                 std::size_t first, int rows, const HexCursor* cursor, bool enabled, int columns)
 {
     const float cellHeight = theme.hexCellHeight * scale;
     const float fontSize = theme.textSize * scale;
     ImFont* font = ImGui::GetFont();
     const auto chosen = cursor != nullptr ? hexRange(data.size(), *cursor) : std::pair<std::size_t, std::size_t>{};
 
-    for (int i = 0; i < rows * hexColumns; ++i) {
+    for (int i = 0; i < rows * columns; ++i) {
         const std::size_t index = first + static_cast<std::size_t>(i);
-        const ImVec2 min(origin.x + static_cast<float>(i % hexColumns) * cellWidth,
-                         origin.y + static_cast<float>(i / hexColumns) * cellHeight);
+        const ImVec2 min(origin.x + static_cast<float>(i % columns) * cellWidth,
+                         origin.y + static_cast<float>(i / columns) * cellHeight);
         const ImVec2 max(min.x + cellWidth - scale, min.y + cellHeight - scale);
         draw->AddRectFilled(min, max, theme.previewBg, 3.0f * scale);
 
@@ -68,13 +68,13 @@ void drawHexRows(ImDrawList* draw, const Theme& theme, ImVec2 origin, float cell
 }
 
 std::optional<std::size_t> hexCellAt(const Theme& theme, ImVec2 mouse, ImVec2 origin, float cellWidth,
-                                     float scale, std::size_t first, int rows)
+                                     float scale, std::size_t first, int rows, int columns)
 {
     const float x = (mouse.x - origin.x) / cellWidth;
     const float y = (mouse.y - origin.y) / (theme.hexCellHeight * scale);
-    if (x < 0 || y < 0 || x >= hexColumns || y >= static_cast<float>(rows))
+    if (x < 0 || y < 0 || x >= static_cast<float>(columns) || y >= static_cast<float>(rows))
         return std::nullopt;
-    return first + static_cast<std::size_t>(static_cast<int>(y) * hexColumns + static_cast<int>(x));
+    return first + static_cast<std::size_t>(static_cast<int>(y) * columns + static_cast<int>(x));
 }
 
 std::string ellipsizeStart(const std::string& text, float fontSize, float width)

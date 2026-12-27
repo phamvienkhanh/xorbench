@@ -57,8 +57,6 @@ struct Theme {
     float buttonHeight;
     float hexCellWidth;
     float hexCellHeight;
-    float libraryWidth;
-    float propertiesWidth;
     float snapRadius;  // dây đang kéo tự hút vào port trong khoảng này
     float glowRadius;  // port nhận được dây bắt đầu phát sáng
     float minimapWidth;
@@ -192,8 +190,6 @@ inline Theme darkTheme()
         .buttonHeight = 24.0f,
         .hexCellWidth = 23.0f,
         .hexCellHeight = 18.0f,
-        .libraryWidth = 230.0f,
-        .propertiesWidth = 330.0f,
         .snapRadius = 18.0f,
         .glowRadius = 80.0f,
         .minimapWidth = 180.0f,
