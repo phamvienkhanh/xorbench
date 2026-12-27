@@ -279,6 +279,68 @@ void Editor::drawFooter()
     drawRestorePrompt();
 }
 
+// Project gần đây và project mẫu, hiện giữa canvas khi project còn trống.
+void Editor::drawWelcome(ImVec2 canvasMin, ImVec2 size)
+{
+    constexpr std::size_t mostRecent = 7;
+    const ImVec2 pad(20.0f * scale_, 16.0f * scale_);
+    const float column = 300.0f * scale_;
+    const float line = ImGui::GetTextLineHeight();
+    const float row = line * 2 + 12.0f * scale_;
+    const float spacing = ImGui::GetStyle().ItemSpacing.y;
+    const std::size_t recent = std::min(settings_.recent.size(), mostRecent);
+    const std::size_t rows = std::max(recent, samples().size());
+    const ImVec2 box(column * (recent > 0 ? 2.0f : 1.0f) + pad.x * (recent > 0 ? 3.0f : 2.0f),
+                     line + spacing + (row + spacing) * static_cast<float>(rows) + pad.y * 2);
+    if (box.x > size.x || box.y > size.y - 120.0f * scale_)
+        return;
+
+    // Trả về true nếu được click.
+    const auto entry = [&](int id, const std::string& name, const std::string& detail) {
+        ImGui::PushID(id);
+        const ImVec2 min = ImGui::GetCursorScreenPos();
+        const bool clicked = ImGui::Selectable("##entry", false, 0, ImVec2(column, row));
+        ImGui::PopID();
+        ImDrawList* draw = ImGui::GetWindowDrawList();
+        const float inset = 6.0f * scale_;
+        draw->AddText(offset(min, inset, inset), theme_.titleText, ellipsizeEnd(name, ImGui::GetFontSize(), column - inset * 2).c_str());
+        draw->AddText(offset(min, inset, inset + line), theme_.previewText, detail.c_str());
+        return clicked;
+    };
+    const float room = column - 12.0f * scale_;
+    ImGui::SetCursorScreenPos(ImVec2(std::floor(canvasMin.x + (size.x - box.x) * 0.5f), std::floor(canvasMin.y + (size.y - box.y) * 0.5f)));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, pad);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 10.0f * scale_);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, theme_.nodeBg);
+    ImGui::BeginChild("welcome", box, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(2);
+    if (recent > 0) {
+        ImGui::BeginGroup();
+        ImGui::TextDisabled("RECENT PROJECTS");
+        for (std::size_t i = 0; i < recent; ++i) {
+            const std::filesystem::path file(settings_.recent[i]);
+            if (entry(static_cast<int>(i), file.stem().string(), ellipsizeStart(file.parent_path().string(), ImGui::GetFontSize(), room))) {
+                recentPath_ = file;
+                command_ = ProjectCommand::OpenRecent;
+            }
+        }
+        ImGui::EndGroup();
+        ImGui::SameLine(0, pad.x);
+    }
+    ImGui::BeginGroup();
+    ImGui::TextDisabled("SAMPLES");
+    for (int i = 0; i < static_cast<int>(samples().size()); ++i) {
+        const Sample& sample = samples()[static_cast<std::size_t>(i)];
+        if (entry(1000 + i, sample.name, ellipsizeEnd(sample.description, ImGui::GetFontSize(), room)))
+            openSample(i);
+        if (ImGui::CalcTextSize(sample.description.c_str()).x > room)
+            ImGui::SetItemTooltip("%s", sample.description.c_str());
+    }
+    ImGui::EndGroup();
+    ImGui::EndChild();
+}
+
 // corner: góc dưới bên trái của menu.
 void Editor::drawProjectMenu(ImVec2 corner)
 {

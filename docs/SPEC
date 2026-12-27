@@ -1047,3 +1047,10 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - áp dụng cho ô tìm trong Inspect, `Find in data...` và phép `Contains` của Check. Node Find vốn không chậm nên giữ nguyên.
 - đo lại hiệu năng chung: 2.000 node mất 5 đến 8 ms mỗi khung hình, dữ liệu 100 MB dưới 1 ms.
+
+## Bước 108: Màn hình bắt đầu
+- project còn trống thì giữa canvas có danh sách project gần đây và project mẫu, click để mở.
+
+Chi tiết đã chốt:
+- tối đa 7 project gần đây, kèm thư mục chứa nó. Chưa mở project nào thì chỉ có cột mẫu.
+- tự biến mất khi có node đầu tiên hoặc khi đang kéo một node từ thư viện vào. Cửa sổ quá nhỏ thì không hiện.

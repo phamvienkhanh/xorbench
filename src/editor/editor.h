@@ -296,6 +296,7 @@ private:
     void restoreStep(std::size_t step);
     void showShortcuts();
     void openPalette();
+    void drawWelcome(ImVec2 canvasMin, ImVec2 size);
     void drawPalette();
     void drawFindData();
     std::vector<int> matchingItems() const;

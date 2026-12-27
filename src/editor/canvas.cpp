@@ -145,6 +145,8 @@ void Editor::drawCanvas()
     if (empty)
         draw->AddText(offset(canvasMin, 36.0f * scale_, 28.0f * scale_), theme_.previewText,
                       "Drag a node from the left panel, or right-click here");
+    if (placed_.empty() && ImGui::GetDragDropPayload() == nullptr)
+        drawWelcome(canvasMin, size);
 
     std::map<NodeId, NodeView> views;
     std::map<NodeId, NodeLayout> layouts;
