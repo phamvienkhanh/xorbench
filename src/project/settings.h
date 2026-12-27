@@ -36,6 +36,7 @@ struct Settings {
     WireStyle wire = WireStyle::Curved;
     ThemeId theme = ThemeId::Dark;
     std::vector<std::string> recent{};  // project mở gần đây, mới nhất trước
+    bool insertOnWire = true;  // thả node lên dây thì chèn nó vào giữa
 };
 
 // Đưa path lên đầu danh sách gần đây.

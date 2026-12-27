@@ -214,7 +214,9 @@ void Editor::drawCanvas()
     // Dây sẽ nhận node đang kéo, hoặc dây nằm dưới chuột.
     std::optional<Link> lit;
     const ImVec2 dragged = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
-    const bool moving = dragNode_ != 0 && selection_.size() == 1 && (dragged.x != 0 || dragged.y != 0);
+    const bool moving = settings_.insertOnWire && dragNode_ != 0 && selection_.size() == 1 && (dragged.x != 0 || dragged.y != 0);
+    if (!settings_.insertOnWire || !layouts.contains(dropped_) || isNote(dropped_))
+        dropped_ = 0;
     if (const NodeId id = moving ? dragNode_ : dropped_; layouts.contains(id) && !isNote(id)) {
         const Box& frame = layouts.at(id).frame;
         const ImVec2 center((frame.min.x + frame.max.x) * 0.5f, (frame.min.y + frame.max.y) * 0.5f);

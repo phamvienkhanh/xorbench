@@ -764,3 +764,9 @@ Chi tiết đã chốt:
 - Random, Text, Hex và Read File chưa có tên thì tiêu đề kèm tên port mà nó nối tới, ví dụ `Random → key`, tự đổi theo dây. Dây đi vào nhóm thì lấy tên port của nhóm nếu đã đặt, không thì lấy tên port bên trong.
 - không kèm gì khi các dây tới những port khác tên nhau, hoặc tên port quá chung (`data`, `a`, `b`...). Port do người dùng đặt tên thì luôn dùng.
 - bảng lệnh, cửa sổ `Inspect` và các nút hành động của nhóm cũng dùng tiêu đề này.
+
+## Bước 64: Tắt chèn node vào dây
+Chi tiết đã chốt:
+- Settings, trang Wires có công tắc `Insert a node dropped on a wire`, mặc định bật, được lưu cùng các setting khác.
+- khi tắt, kéo hoặc thả node lên dây (cả node kéo từ thư viện) không làm dây sáng lên và không đổi kết nối nào. Rê chuột vào dây vẫn xem được dữ liệu.
+- sửa lỗi: app tắt đột ngột khi thả một ghi chú mà con trỏ nằm đúng trên dây.

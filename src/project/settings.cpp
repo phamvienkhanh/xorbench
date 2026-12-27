@@ -37,6 +37,7 @@ Settings loadSettings(const std::filesystem::path& path)
         if (theme >= 0 && theme <= static_cast<int>(ThemeId::Light))
             settings.theme = static_cast<ThemeId>(theme);
         settings.recent = root.value("recent", std::vector<std::string>{});
+        settings.insertOnWire = root.value("insertOnWire", true);
         return settings;
     } catch (const json::exception&) {
         return {};
@@ -52,7 +53,8 @@ bool saveSettings(const std::filesystem::path& path, const Settings& settings)
                 {"showFps", settings.showFps},
                 {"wire", static_cast<int>(settings.wire)},
                 {"theme", static_cast<int>(settings.theme)},
-                {"recent", settings.recent}}
+                {"recent", settings.recent},
+                {"insertOnWire", settings.insertOnWire}}
                .dump(2)
         << '\n';
     out.close();

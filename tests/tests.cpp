@@ -4613,6 +4613,11 @@ void testSettings()
     addRecent(recent, "/p/\xff.json");  // không phải UTF-8: không lưu được vào JSON
     CHECK(recent.recent.size() == 8 && recent.recent[0] == "/p/5.json" && recent.recent[1] == "/p/9.json");
     CHECK(saveSettings(path, recent) && loadSettings(path).recent == recent.recent);
+    CHECK(loadSettings(path).insertOnWire);
+    recent.insertOnWire = false;
+    CHECK(saveSettings(path, recent) && !loadSettings(path).insertOnWire);
+    writeFile(path, "{\"flow\": 2, \"showFps\": false}");  // file của bản cũ
+    CHECK(loadSettings(path).insertOnWire);
     writeFile(path, "broken");
     CHECK(loadSettings(path).showFps);
 }

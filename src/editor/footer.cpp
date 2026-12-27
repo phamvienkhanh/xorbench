@@ -288,6 +288,9 @@ void Editor::drawSettings()
             for (int i = 0; i < 3; ++i)
                 changed |= ImGui::RadioButton(flowNames[i], &flow, i);
             settings_.flow = static_cast<FlowMode>(flow);
+            ImGui::Spacing();
+            ImGui::TextDisabled("DRAGGING NODES");
+            changed |= toggleSwitch("Insert a node dropped on a wire", &settings_.insertOnWire);
         } else {
             ImGui::TextDisabled("FOOTER");
             changed |= toggleSwitch("Show FPS", &settings_.showFps);
