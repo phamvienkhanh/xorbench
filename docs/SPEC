@@ -1079,3 +1079,8 @@ Chi tiết đã chốt:
 - canvas hẹp (cửa sổ nhỏ, hoặc giao diện cỡ 200%) thì minimap tự ẩn để không che node.
 - lưới byte trong `Inspect` luôn đủ 16 cột: chỗ hẹp thì chữ nhỏ lại, trước đây các cột cuối bị cắt mất.
 - ô `Go to` không còn đè lên nút tìm chỗ khớp tiếp theo.
+
+## Bước 112: Sửa nhiều node cùng lúc
+- chọn nhiều node thì panel phải hiện các lựa chọn mà mọi node đang chọn đều có (ví dụ thuật toán của ba node Hash). Đổi một lần là đổi cho tất cả, và một lần `Ctrl+Z` là về như cũ.
+- các node đang khác nhau thì ô đó ghi `Mixed`.
+- click một dòng trong danh sách để chỉ chọn node đó.

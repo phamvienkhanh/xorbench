@@ -67,6 +67,7 @@ ctest --preset debug
 - `Ctrl+P` hoặc `Ctrl+F` mở bảng lệnh: gõ tên để tới một node (kể cả trong nhóm), chạy lệnh, đổi theme hoặc thêm node. Mũi tên để chọn, `Enter` để chạy.
 - Menu project có `Open sample` với bảy project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, phá XOR có khóa lặp, hiệu ứng lan truyền của mã băm, dùng lại nonce, sửa tin nhắn CBC.
 - Thả file từ ngoài vào cửa sổ để thêm node Read File; thả một file project thì mở nó.
+- Chọn nhiều node để đổi chung các lựa chọn giống nhau trong panel phải.
 - Footbar hiện số node đang lỗi, kể cả trong nhóm; click vào đó để tới từng node.
 - Kéo từ port này sang port kia để nối; kéo đầu dây ra khỏi port input để ngắt. Thả dây ra chỗ trống thì chọn được node mới để nối luôn.
 - Rê chuột vào port để xem kiểu, công dụng và giá trị hiện tại; rê vào dây để xem dữ liệu đang đi qua, click phải vào dây để chèn node, xem dữ liệu, tới node ở hai đầu hoặc ngắt. Thả một node chưa nối gì lên dây để chèn nó vào giữa; tắt được trong Settings, trang Wires.

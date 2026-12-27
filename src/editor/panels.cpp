@@ -312,17 +312,66 @@ void Editor::drawSelectionSummary()
     ImGui::Text("%zu nodes selected", selection_.size());
     ImGui::Separator();
     const float size = 20.0f * scale_;
+    std::optional<NodeId> only;
     for (const NodeId id : selection_) {
         const int type = typeOf(id);
         const ImVec2 pos = ImGui::GetCursorScreenPos();
+        ImGui::PushID(id);
+        if (ImGui::Selectable("##only", false, ImGuiSelectableFlags_None, ImVec2(0, size)))
+            only = id;
+        ImGui::PopID();
         drawBadge(ImGui::GetWindowDrawList(), theme_, pos, size, theme_.accent(type), types_[type].icon);
         ImGui::GetWindowDrawList()->AddText(
             ImVec2(pos.x + size + 8.0f * scale_, pos.y + (size - ImGui::GetFontSize()) * 0.5f), theme_.titleText,
             (isNote(id) ? graph_.find(id)->label() : titleOf(id)).c_str());
-        ImGui::Dummy(ImVec2(0, size));
     }
     ImGui::Separator();
+    drawCommonChoices();
     ImGui::TextDisabled("Delete removes them all");
+    if (only)
+        selection_ = {*only};
+}
+
+// Các lựa chọn mà mọi node đang chọn đều có, đổi một lần cho tất cả.
+void Editor::drawCommonChoices()
+{
+    if (selection_.empty())
+        return;
+    const auto find = [](const Node& node, const Choice& wanted) {
+        const auto& all = node.choices();
+        const auto found = std::find_if(all.begin(), all.end(), [&](const Choice& choice) {
+            return choice.visible && choice.label == wanted.label && choice.options == wanted.options;
+        });
+        return found == all.end() ? -1 : static_cast<int>(found - all.begin());
+    };
+    const std::vector<Choice> choices = graph_.find(*selection_.begin())->choices();
+    for (const Choice& choice : choices) {
+        if (!choice.visible || std::any_of(selection_.begin(), selection_.end(), [&](NodeId id) {
+                return find(*graph_.find(id), choice) < 0;
+            }))
+            continue;
+        const bool same = std::all_of(selection_.begin(), selection_.end(), [&](NodeId id) {
+            const Node& node = *graph_.find(id);
+            return node.choices()[static_cast<std::size_t>(find(node, choice))].selected == choice.selected;
+        });
+        ImGui::TextUnformatted(choice.label.c_str());
+        ImGui::PushID(choice.label.c_str());
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (ImGui::BeginCombo("##common", same ? choice.value().c_str() : "Mixed", ImGuiComboFlags_HeightLarge)) {
+            for (int option = 0; option < static_cast<int>(choice.options.size()); ++option) {
+                if (!ImGui::Selectable(choice.options[static_cast<std::size_t>(option)].c_str(), same && option == choice.selected))
+                    continue;
+                for (const NodeId id : selection_) {
+                    Node& node = *graph_.find(id);
+                    if (const int index = find(node, choice); index >= 0)
+                        node.setChoice(index, option);
+                }
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::PopID();
+        ImGui::Spacing();
+    }
 }
 
 // Biểu đồ byte rộng hết panel, trục 00 tới FF ở dưới, chỉ chuột vào cột để xem số đếm.

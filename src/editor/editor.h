@@ -256,6 +256,7 @@ private:
     void drawLibrary();
     void drawProperties();
     void drawSelectionSummary();
+    void drawCommonChoices();
     void drawPanelHeader(NodeId id, Node& node);
     std::string titleOf(NodeId id) const;
     bool renamable(NodeId id) const;
