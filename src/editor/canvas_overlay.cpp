@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "core/inspect.h"
 #include "editor/widgets.h"
 #include "project/group.h"
 
@@ -310,21 +309,9 @@ void Editor::drawWatched(ImVec2 canvasMin, ImVec2 size)
         if (over)
             draw->AddRectFilled(line.min, line.max, theme_.headerBg);
 
-        std::string value;
-        ImU32 color = theme_.titleText;
-        if (state != OutputState::Ready) {
-            value = state == OutputState::Inactive ? "not used" : "no data yet";
-            color = theme_.previewText;
-        } else if (isShort(output.type)) {
-            value = shortText(output.type, data);
-            color = shortColor(theme_, output.type, data);
-        } else {
-            const Bytes start(data.begin(), data.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(data.size(), 48)));
-            value = output.type == ValueType::Text ? toUtf8(start) : hexText(start, " ");
-            std::replace_if(value.begin(), value.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
-            if (data.empty())
-                value = "0 bytes";
-        }
+        const bool ready = state == OutputState::Ready;
+        const std::string value = ready ? lineText(data, output.type) : state == OutputState::Inactive ? "not used" : "no data yet";
+        const ImU32 color = !ready ? theme_.previewText : isShort(output.type) ? shortColor(theme_, output.type, data) : theme_.titleText;
         const float y = line.min.y + (row - font) * 0.5f;
         const std::string name = titleOf(now[i].node) + ", " + output.shownName();
         draw->AddText(ImVec2(line.min.x + pad, y), theme_.labelText, ellipsizeEnd(name, font, nameWidth - pad).c_str());

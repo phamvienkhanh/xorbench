@@ -505,6 +505,15 @@ void Editor::drawLinks(const LinkEnds& ends, const std::optional<Link>& lit)
     std::map<std::pair<NodeId, int>, Flow> flows;
     const Box screen{ImGui::GetWindowPos(), offset(ImGui::GetWindowPos(), canvasSize_.x, canvasSize_.y)};
     animating_ = false;
+    // Giá trị vẽ sau mọi dây, để không dây nào cắt ngang chữ.
+    struct Label {
+        ImVec2 middle;
+        std::string text;
+        ImU32 color;
+        int alpha;
+    };
+    std::vector<Label> labels;
+    const float font = 11.0f * worldScale();
 
     // Đang chọn node thì dây của node sáng lên và nằm trên, các dây khác mờ đi.
     const auto focused = [&](const Link& l) { return l == lit || (!selection_.empty() && touches(l, selection_)); };
@@ -544,6 +553,16 @@ void Editor::drawLinks(const LinkEnds& ends, const std::optional<Link>& lit)
 
         if (blocked || source.outputValue(link.fromPort).empty())
             continue;
+        if (settings_.wireValues && font >= 6.0f) {
+            // Dây ngắn thì chữ ngắn theo, ngắn quá thì thôi.
+            const float room = std::min(wireLength(path) * 0.7f, 110.0f * worldScale());
+            const ValueType type = source.outputs()[link.fromPort].type;
+            const Bytes& data = source.outputValue(link.fromPort);
+            const WirePoint middle = wirePointAt(path, 0.5f);
+            if (room >= 24.0f * worldScale())
+                labels.push_back({ImVec2(middle.x, middle.y), ellipsizeEnd(lineText(data, type), font, room),
+                                  isShort(type) ? shortColor(theme_, type, data) : theme_.titleText, faded ? 90 : 255});
+        }
         animating_ = animating_ || settings_.flow == FlowMode::Always
                      || (settings_.flow == FlowMode::OnChange && now - flow.start < pulseTime * 1.3);
         if (settings_.flow == FlowMode::OnChange) {
@@ -559,6 +578,16 @@ void Editor::drawLinks(const LinkEnds& ends, const std::optional<Link>& lit)
                 drawFlowDot(draw, theme_, path, (static_cast<float>(i) + phase) / static_cast<float>(count), color,
                             worldScale(), faded);
         }
+    }
+    for (const Label& label : labels) {
+        const ImVec2 size = ImGui::GetFont()->CalcTextSizeA(font, FLT_MAX, 0.0f, label.text.c_str());
+        const ImVec2 min = offset(label.middle, -size.x * 0.5f, -size.y * 0.5f);
+        const ImVec2 pad(5.0f * worldScale(), 2.0f * worldScale());
+        const ImVec2 corner = offset(min, -pad.x, -pad.y);
+        const ImVec2 opposite = offset(min, size.x + pad.x, size.y + pad.y);
+        draw->AddRectFilled(corner, opposite, withAlpha(theme_.panelBg, label.alpha), 4.0f * worldScale());
+        draw->AddRect(corner, opposite, withAlpha(theme_.border, label.alpha), 4.0f * worldScale());
+        draw->AddText(ImGui::GetFont(), font, min, withAlpha(label.color, label.alpha), label.text.c_str());
     }
     flows_ = std::move(flows);
 }

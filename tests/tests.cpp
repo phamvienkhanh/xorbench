@@ -5162,7 +5162,9 @@ void testSettings()
     CHECK(saveSettings(path, recent) && !loadSettings(path).insertOnWire && loadSettings(path).snapNodes);
     recent.snapNodes = false;
     CHECK(saveSettings(path, recent) && !loadSettings(path).snapNodes && loadSettings(path).size == 100);
-    CHECK(loadSettings(path).showMinimap);
+    CHECK(loadSettings(path).showMinimap && !loadSettings(path).wireValues);
+    recent.wireValues = true;
+    CHECK(saveSettings(path, recent) && loadSettings(path).wireValues);
     recent.showMinimap = false;
     CHECK(saveSettings(path, recent) && !loadSettings(path).showMinimap && loadSettings(path).showFps);
     CHECK(loadSettings(path).libraryWidth == Settings{}.libraryWidth && loadSettings(path).propertiesWidth == Settings{}.propertiesWidth);

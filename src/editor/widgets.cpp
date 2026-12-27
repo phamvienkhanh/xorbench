@@ -4,6 +4,7 @@
 #include <cfloat>
 #include <cstdio>
 
+#include "core/inspect.h"
 #include "imgui_internal.h"
 #include "misc/cpp/imgui_stdlib.h"
 
@@ -141,6 +142,18 @@ ImU32 shortColor(const Theme& theme, ValueType type, const Bytes& value)
     if (type != ValueType::Bool)
         return theme.titleText;
     return value[0] != 0 ? theme.valueTrue : theme.valueFalse;
+}
+
+std::string lineText(const Bytes& data, ValueType type)
+{
+    if (isShort(type))
+        return shortText(type, data);
+    if (data.empty())
+        return "0 bytes";
+    const Bytes start(data.begin(), data.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(data.size(), 48)));
+    std::string text = type == ValueType::Text ? toUtf8(start) : hexText(start, " ");
+    std::replace_if(text.begin(), text.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
+    return text;
 }
 
 void drawByteChart(ImDrawList* draw, const Theme& theme, ImVec2 min, ImVec2 max, const std::vector<std::size_t>& counts,

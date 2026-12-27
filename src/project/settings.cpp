@@ -40,6 +40,7 @@ Settings loadSettings(const std::filesystem::path& path)
         settings.insertOnWire = root.value("insertOnWire", true);
         settings.snapNodes = root.value("snapNodes", true);
         settings.showMinimap = root.value("showMinimap", true);
+        settings.wireValues = root.value("wireValues", false);
         settings.libraryWidth = std::clamp(root.value("libraryWidth", settings.libraryWidth), minLibraryWidth, maxLibraryWidth);
         settings.propertiesWidth = std::clamp(root.value("propertiesWidth", settings.propertiesWidth), minPropertiesWidth, maxPropertiesWidth);
         settings.size = std::clamp(root.value("size", 100), std::begin(interfaceSizes)[0], std::end(interfaceSizes)[-1]);
@@ -62,6 +63,7 @@ bool saveSettings(const std::filesystem::path& path, const Settings& settings)
                 {"insertOnWire", settings.insertOnWire},
                 {"snapNodes", settings.snapNodes},
                 {"showMinimap", settings.showMinimap},
+                {"wireValues", settings.wireValues},
                 {"libraryWidth", settings.libraryWidth},
                 {"propertiesWidth", settings.propertiesWidth},
                 {"size", settings.size}}

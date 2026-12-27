@@ -416,6 +416,7 @@ void Editor::drawSettings()
             for (int i = 0; i < 3; ++i)
                 changed |= ImGui::RadioButton(flowNames[i], &flow, i);
             settings_.flow = static_cast<FlowMode>(flow);
+            changed |= toggleSwitch("Show values on wires", &settings_.wireValues);
             ImGui::Spacing();
             ImGui::TextDisabled("DRAGGING NODES");
             changed |= toggleSwitch("Insert a node dropped on a wire", &settings_.insertOnWire);

@@ -957,3 +957,9 @@ Chi tiết đã chốt:
 - icon ở `data/xorbench.svg`: hai dây đi vào một cổng XOR.
 - không đăng ký mở file `.json`, vì đây là loại file dùng chung với nhiều app khác.
 - GLFW dưới 3.4 trên Wayland không đặt được tên cửa sổ nên thanh ứng dụng không hiện icon.
+
+## Bước 97: Giá trị trên dây
+Chi tiết đã chốt:
+- công tắc `Show values on wires` trong Settings, trang Wires, mặc định tắt. Bảng lệnh có `Show values on wires` để bật tắt nhanh.
+- mỗi dây ghi phần đầu của dữ liệu ở giữa dây: bytes hiện dạng hex, text hiện trên một dòng, bool và number hiện giá trị. Dây không có dữ liệu thì không ghi gì.
+- chữ ngắn lại theo độ dài của dây, dây quá ngắn hoặc zoom quá nhỏ thì ẩn. Dây đang mờ thì chữ cũng mờ.

@@ -59,6 +59,11 @@ void Editor::openPalette()
         command(allCollapsed() ? "Expand selected nodes" : "Collapse selected nodes", "", [this] { collapseSelected(); });
     command("Show or hide the node library", "", [this] { toggleLibrary(); });
     command("Show or hide the properties panel", "", [this] { propertiesCollapsed_ = !propertiesCollapsed_; });
+    command(settings_.wireValues ? "Hide values on wires" : "Show values on wires", "", [this] {
+        settings_.wireValues = !settings_.wireValues;
+        if (!saveSettings(settingsFile_, settings_))
+            notify("Cannot save settings to " + settingsFile_.string(), true);
+    });
     command("Slowest nodes", "", [this] { openSlowNodes_ = true; });
     command("Settings", "", [this] { openSettings_ = true; });
     command("Keyboard shortcuts", "F1", [this] { showShortcuts(); });

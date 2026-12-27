@@ -39,6 +39,7 @@ struct Settings {
     bool insertOnWire = true;  // thả node lên dây thì chèn nó vào giữa
     bool snapNodes = true;     // kéo node thì tự hút cho thẳng với node khác
     bool showMinimap = true;
+    bool wireValues = false;   // ghi vài byte đầu của dữ liệu ngay trên dây
     int libraryWidth = 230;     // bề rộng hai panel, pixel ở cỡ 100%
     int propertiesWidth = 330;
     int size = 100;            // cỡ giao diện, phần trăm so với cỡ của màn hình
