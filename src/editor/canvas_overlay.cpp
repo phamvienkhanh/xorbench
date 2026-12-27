@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "core/inspect.h"
 #include "editor/widgets.h"
 #include "project/group.h"
 
@@ -230,4 +231,123 @@ void Editor::drawGroupPath(ImVec2 canvasMin)
     ImGui::PopItemFlag();
     ImGui::PopStyleVar();
     draw->AddText(ImVec2(x, min.y + pad.y), theme_.labelText, count.c_str());
+}
+
+bool Editor::watchable(const NodeView& view, int port) const
+{
+    return port < portCount(view, false) && view.out.outputs()[static_cast<std::size_t>(port)].visible;
+}
+
+// Mục ghim output trong menu của node; nhiều output thì là menu con.
+void Editor::drawWatchMenu(NodeId id)
+{
+    const NodeView view = viewOf(placedOf(id));
+    std::vector<int> ports;
+    for (int i = 0; i < portCount(view, false); ++i)
+        if (watchable(view, i))
+            ports.push_back(i);
+    if (ports.empty() || (ports.size() > 1 && !ImGui::BeginMenu("Watch")))
+        return;
+    for (const int port : ports) {
+        const auto same = [&](const PortRef& p) { return p.node == id && p.port == port; };
+        const bool on = std::any_of(watched_.begin(), watched_.end(), same);
+        const std::string& name = view.out.outputs()[static_cast<std::size_t>(port)].shownName();
+        ImGui::PushID(port);
+        if (ImGui::MenuItem(ports.size() == 1 ? "Watch" : name.c_str(), nullptr, on)) {
+            if (on)
+                std::erase_if(watched_, same);
+            else
+                watched_.push_back({id, port});
+        }
+        ImGui::PopID();
+    }
+    if (ports.size() > 1)
+        ImGui::EndMenu();
+}
+
+std::vector<Editor::PortRef> Editor::watchedNow() const
+{
+    std::vector<PortRef> now;
+    for (const PortRef& p : watched_)
+        if (graph_.nodes().contains(p.node) && watchable(viewOf(placedOf(p.node)), p.port))
+            now.push_back(p);
+    return now;
+}
+
+// Khung ở góc dưới bên trái: giá trị hiện tại của các output được ghim, kể cả ở nhóm khác.
+void Editor::drawWatched(ImVec2 canvasMin, ImVec2 size)
+{
+    const std::vector<PortRef> now = watchedNow();
+    watchedSize_ = ImVec2(0, 0);
+    if (now.empty())
+        return;
+    const float margin = 14.0f * scale_;
+    const float pad = 10.0f * scale_;
+    const float row = ImGui::GetTextLineHeight() + 8.0f * scale_;
+    const float width = std::min(360.0f * scale_, size.x - margin * 2);
+    watchedSize_ = ImVec2(width, row * static_cast<float>(now.size()) + pad);
+    const ImVec2 min(canvasMin.x + margin, canvasMin.y + size.y - margin - watchedSize_.y);
+    const ImVec2 mouse = ImGui::GetMousePos();
+    const bool hovered = ImGui::IsWindowHovered();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(min, offset(min, watchedSize_.x, watchedSize_.y), withAlpha(theme_.panelBg, 235), 6.0f * scale_);
+    draw->AddRect(min, offset(min, watchedSize_.x, watchedSize_.y), theme_.border, 6.0f * scale_, scale_);
+
+    const float font = ImGui::GetFontSize();
+    const float cross = 22.0f * scale_;
+    const float nameWidth = (width - pad * 2 - cross) * 0.5f;
+    std::optional<PortRef> clicked;
+    bool remove = false;
+    for (std::size_t i = 0; i < now.size(); ++i) {
+        const NodeView view = viewOf(placedOf(now[i].node));
+        const OutputPort& output = view.out.outputs()[static_cast<std::size_t>(now[i].port)];
+        const Bytes& data = view.out.outputValue(now[i].port);
+        const OutputState state = view.out.outputState(now[i].port);
+        const Box line{offset(min, 0, pad * 0.5f + row * static_cast<float>(i)), offset(min, width, pad * 0.5f + row * static_cast<float>(i + 1))};
+        const bool over = hovered && line.contains(mouse);
+        const bool overCross = over && mouse.x >= line.max.x - cross;
+        if (over)
+            draw->AddRectFilled(line.min, line.max, theme_.headerBg);
+
+        std::string value;
+        ImU32 color = theme_.titleText;
+        if (state != OutputState::Ready) {
+            value = state == OutputState::Inactive ? "not used" : "no data yet";
+            color = theme_.previewText;
+        } else if (isShort(output.type)) {
+            value = shortText(output.type, data);
+            color = shortColor(theme_, output.type, data);
+        } else {
+            const Bytes start(data.begin(), data.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(data.size(), 48)));
+            value = output.type == ValueType::Text ? toUtf8(start) : hexText(start, " ");
+            std::replace_if(value.begin(), value.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
+            if (data.empty())
+                value = "0 bytes";
+        }
+        const float y = line.min.y + (row - font) * 0.5f;
+        const std::string name = titleOf(now[i].node) + ", " + output.shownName();
+        draw->AddText(ImVec2(line.min.x + pad, y), theme_.labelText, ellipsizeEnd(name, font, nameWidth - pad).c_str());
+        draw->AddText(ImVec2(line.min.x + pad + nameWidth, y), color, ellipsizeEnd(value, font, nameWidth).c_str());
+        const ImVec2 c(line.max.x - cross * 0.5f, (line.min.y + line.max.y) * 0.5f);
+        const float arm = 3.5f * scale_;
+        const ImU32 mark = overCross ? theme_.titleText : theme_.previewText;
+        draw->AddLine(offset(c, -arm, -arm), offset(c, arm, arm), mark, 1.5f * scale_);
+        draw->AddLine(offset(c, -arm, arm), offset(c, arm, -arm), mark, 1.5f * scale_);
+
+        if (!over || ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+            if (over && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+                clicked = now[i];
+                remove = overCross;
+            }
+        } else if (ImGui::BeginTooltip()) {
+            ImGui::TextUnformatted(overCross ? "Stop watching" : (name + "\nClick to go to this node").c_str());
+            if (!overCross)
+                drawValue(output.type, data, state);
+            ImGui::EndTooltip();
+        }
+    }
+    if (clicked && remove)
+        std::erase_if(watched_, [&](const PortRef& p) { return p.node == clicked->node && p.port == clicked->port; });
+    else if (clicked)
+        goTo(clicked->node);
 }

@@ -156,6 +156,8 @@ void Editor::drawContextMenu()
             collapseSelected();
         if (selection_.size() == 1 && renamable(*selection_.begin()) && ImGui::MenuItem("Rename", "F2"))
             startRename(*selection_.begin());
+        if (selection_.size() == 1)
+            drawWatchMenu(*selection_.begin());
         if (selection_.size() > 1) {
             ImGui::Separator();
             if (ImGui::MenuItem("Arrange", "Ctrl+L"))

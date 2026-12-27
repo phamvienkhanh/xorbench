@@ -309,6 +309,10 @@ private:
     void fitView();
     std::vector<NodeId> groupPath() const;
     void drawGroupPath(ImVec2 canvasMin);
+    bool watchable(const NodeView& view, int port) const;
+    void drawWatchMenu(NodeId id);
+    std::vector<PortRef> watchedNow() const;
+    void drawWatched(ImVec2 canvasMin, ImVec2 size);
     bool overGroupPath(ImVec2 canvasMin, ImVec2 mouse) const;
     enum class Align {
         Left,
@@ -418,6 +422,8 @@ private:
     NodeId dropped_ = 0;                // node vừa được thả xuống, có thể trúng một dây
     std::optional<WireDrag> wireDrag_;
     std::optional<PortHover> portHover_;
+    std::vector<PortRef> watched_;  // output được ghim, theo node hiện trên canvas; node bị xóa thì chỉ ẩn, vì có thể hoàn tác
+    ImVec2 watchedSize_;            // khung ghim ở frame trước
     NodeId dragNode_ = 0;
     std::optional<ImVec2> marquee_;  // góc bắt đầu của vùng khoanh chọn, tọa độ world
     std::set<NodeId> carried_;  // những node nằm gọn trong ghi chú đang kéo, đi theo nó

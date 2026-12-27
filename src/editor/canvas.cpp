@@ -107,7 +107,10 @@ void Editor::drawCanvas()
     const bool overPanelButton = !selection_.empty() && panelButton.contains(mousePos);
     const bool overZoomBar = zoomBar.contains(mousePos);
     const bool overLibraryButton = libraryButton.contains(mousePos);
-    const bool overPath = overGroupPath(canvasMin, mousePos);
+    // Khung ghim cũng tự xử lý click của nó như đường dẫn nhóm.
+    const ImVec2 watchedCorner(canvasMin.x + 14.0f * scale_, canvasMin.y + size.y - 14.0f * scale_);
+    const bool overPath = overGroupPath(canvasMin, mousePos)
+                          || Box{offset(watchedCorner, 0, -watchedSize_.y), offset(watchedCorner, watchedSize_.x, 0)}.contains(mousePos);
     const bool panReady = hovered && !ImGui::GetIO().WantTextInput && ImGui::IsKeyDown(ImGuiKey_Space);
 
     if (panReady || wasPanning)
@@ -379,6 +382,7 @@ void Editor::drawCanvas()
 
     drawGroupPath(canvasMin);
     drawNotice(canvasMin, size);
+    drawWatched(canvasMin, size);
 
     // Các menu ở sau cùng, vì có thể thêm, xóa hoặc thay toàn bộ node.
     drawContextMenu();

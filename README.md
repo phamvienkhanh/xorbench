@@ -58,6 +58,7 @@ ctest --preset debug
 - Footbar hiện số node đang lỗi, kể cả trong nhóm; click vào đó để tới từng node.
 - Kéo từ port này sang port kia để nối; kéo đầu dây ra khỏi port input để ngắt. Thả dây ra chỗ trống thì chọn được node mới để nối luôn.
 - Rê chuột vào port để xem kiểu, công dụng và giá trị hiện tại; rê vào dây để xem dữ liệu đang đi qua. Thả một node chưa nối gì lên dây để chèn nó vào giữa; tắt được trong Settings, trang Wires.
+- Click phải vào node, chọn `Watch` để ghim một output: giá trị của nó luôn hiện ở góc dưới bên trái, kể cả khi đang ở nhóm khác. Click vào dòng đó để tới node, dấu × để bỏ ghim.
 - Kéo trên nền canvas để khoanh vùng chọn nhiều node; kéo một node trong nhóm để di chuyển cả nhóm.
 - Giữ `Space` và kéo chuột để di chuyển canvas; click hoặc kéo trên minimap để nhảy tới vùng khác.
 - Lăn chuột trên canvas để zoom quanh con trỏ; thanh `- 100% +` phía trên minimap cũng zoom được, click vào số phần trăm để về 100%.

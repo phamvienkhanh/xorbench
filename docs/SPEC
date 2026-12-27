@@ -820,3 +820,9 @@ Chi tiết đã chốt:
 - biểu đồ vẽ một cột theo số thứ tự vòng, chọn cột ở trên. Number vẽ theo giá trị, bool là 0 và 1, text mà ô nào cũng là số (như entropy) thì vẽ số đó. Bytes và text khác thì vẽ độ dài, tiêu đề có ghi.
 - trục đứng đi từ giá trị thấp nhất tới cao nhất, không luôn bắt đầu từ 0. Kèm thấp nhất, cao nhất và trung bình.
 - vòng không có giá trị hoặc bị lọc thì đường đứt ở đó. Rê chuột để xem giá trị, click để mở nhóm ở vòng đó như khi click vào bảng.
+
+## Bước 73: Ghim output để theo dõi
+Chi tiết đã chốt:
+- menu click phải của node có `Watch`; node nhiều output thì chọn output trong menu con. Các output đã ghim hiện ở góc dưới bên trái canvas, mỗi cái một dòng gồm tên node, tên port và phần đầu của giá trị.
+- giá trị cập nhật theo thời gian thực, kể cả khi node ở ngoài màn hình hoặc trong nhóm khác. Rê chuột để xem nhiều hơn, click để tới node, dấu × để bỏ ghim.
+- xóa node thì dòng đó ẩn đi, hoàn tác thì hiện lại. Danh sách ghim không lưu vào file project, mở project khác thì bắt đầu lại từ trống.

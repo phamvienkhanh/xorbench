@@ -1070,6 +1070,7 @@ void Editor::applyProject(Project project)
     marquee_.reset();
     minimapDrag_.reset();
     flows_.clear();
+    watched_.clear();
     dialogNode_ = 0;
     dialogMessage_.clear();
     evaluateAll();
