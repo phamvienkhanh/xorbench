@@ -2623,6 +2623,18 @@ void testBlockMap()
     CHECK(large.cut && large.groups.size() == 1'000'000 && large.repeated[0].count == 1'000'000);
 }
 
+void testColumns()
+{
+    CHECK(studyColumns({}, 4).empty() && studyColumns(toBytes("abc"), 4).size() == 3);
+    // Bản ghi 3 byte: cột đầu đứng yên, cột hai có hai giá trị đều nhau, bản ghi cuối thiếu cột ba.
+    const std::vector<ColumnStats> columns = studyColumns(toBytes("A1xA2yA1zA2"), 3);
+    CHECK(columns.size() == 3 && columns[0].rows == 4 && columns[2].rows == 3);
+    CHECK(columns[0].distinct == 1 && columns[0].common == 'A' && columns[0].count == 4 && columns[0].entropy == 0);
+    CHECK(columns[1].distinct == 2 && columns[1].common == '1' && columns[1].count == 2 && columns[1].entropy == 1);
+    CHECK(columns[2].distinct == 3 && columns[2].count == 1);
+    CHECK(studyColumns(Bytes(maxColumnBytes + 100), 1)[0].rows == maxColumnBytes);
+}
+
 void testInspect()
 {
     const auto copied = [](const std::string& text, CopyFormat format) { return copyText(toBytes(text), format); };
@@ -5177,6 +5189,7 @@ int main()
     testRandomness();
     testStatistics();
     testBlockMap();
+    testColumns();
     testInspect();
     testFindAndStrings();
     testGateTypes();

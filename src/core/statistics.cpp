@@ -61,6 +61,27 @@ BlockMap mapBlocks(const Bytes& data, std::size_t blockSize)
     return map;
 }
 
+std::vector<ColumnStats> studyColumns(const Bytes& data, std::size_t width)
+{
+    const std::size_t size = std::min(data.size(), maxColumnBytes);
+    std::vector<ColumnStats> columns(std::min(width, size));
+    std::vector<std::size_t> counts(256);
+    for (std::size_t i = 0; i < columns.size(); ++i) {
+        ColumnStats& column = columns[i];
+        std::fill(counts.begin(), counts.end(), 0);
+        for (std::size_t at = i; at < size; at += width) {
+            ++counts[data[at]];
+            ++column.rows;
+        }
+        const auto most = std::max_element(counts.begin(), counts.end());
+        column.common = static_cast<std::uint8_t>(most - counts.begin());
+        column.count = *most;
+        column.distinct = 256 - static_cast<std::size_t>(std::count(counts.begin(), counts.end(), std::size_t{0}));
+        column.entropy = entropyOf(counts, column.rows);
+    }
+    return columns;
+}
+
 Statistics study(const Bytes& data)
 {
     Statistics result;

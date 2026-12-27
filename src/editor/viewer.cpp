@@ -235,6 +235,7 @@ void Editor::drawByteViewer()
     page("Statistics", BytesPage::Statistics, &Editor::drawStatisticsPage);
     page("Blocks", BytesPage::Blocks, &Editor::drawBlocksPage);
     page("Picture", BytesPage::Picture, &Editor::drawPicturePage);
+    page("Columns", BytesPage::Columns, &Editor::drawColumnsPage);
     ImGui::EndTabBar();
 }
 
@@ -461,9 +462,14 @@ void Editor::drawStatisticsPage(const Bytes& data)
         draw->AddRectFilled(ImVec2(x, bars.Max.y - height), ImVec2(x + thick, bars.Max.y),
                             static_cast<int>(i) == over ? theme_.titleText : color);
     }
-    if (over >= 0)
-        ImGui::SetTooltip("Distance %d\n%.2f%% of bytes are equal\nRandom data gives about 0.39%%", over + 1,
+    if (over >= 0) {
+        ImGui::SetTooltip("Distance %d\n%.2f%% of bytes are equal\nRandom data gives about 0.39%%\nClick to see columns of this length", over + 1,
                           static_cast<double>(shown.same[static_cast<std::size_t>(over)]) * 100);
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            bytes_.columnWidth = over + 1;
+            bytes_.page = BytesPage::Columns;
+        }
+    }
     ImGui::TextDisabled("Peaks at multiples of a number suggest a repeating XOR key or records of that length");
 }
 
@@ -609,6 +615,82 @@ void Editor::drawPicturePage(const Bytes& data)
     ImGui::TextWrapped("%s", "Each dot is one byte. Records, tables and raw images show as columns when the row length is right; "
                              "encrypted and compressed data looks like noise.");
     ImGui::PopStyleColor();
+    ImGui::EndChild();
+}
+
+// Mỗi cột của các bản ghi dài bằng nhau: cột nào đứng yên, cột nào đổi.
+void Editor::drawColumnsPage(const Bytes& data)
+{
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Record length");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(110.0f * scale_);
+    if (ImGui::InputInt("##length", &bytes_.columnWidth, 1, 16))
+        bytes_.columnWidth = std::clamp(bytes_.columnWidth, 1, 4096);
+    ImGui::SetItemTooltip("Peaks in Statistics suggest a length; click one to open it here");
+
+    const std::pair<const std::uint8_t*, int> wanted(data.data(), bytes_.columnWidth);
+    if (bytes_.columned != wanted) {
+        bytes_.columned = wanted;
+        bytes_.columns = studyColumns(data, static_cast<std::size_t>(bytes_.columnWidth));
+    }
+    const std::vector<ColumnStats>& columns = bytes_.columns;
+    const std::size_t rows = columns.front().rows;
+    ImGui::SameLine();
+    ImGui::TextDisabled("%zu records%s", rows, data.size() > maxColumnBytes ? " in the first 4 MB" : "");
+    if (rows < 2) {
+        ImGui::TextDisabled("Too short for two records of this length");
+        return;
+    }
+
+    // Ít bản ghi thì entropy không thể tới 8, nên mức cao nhất là mức có thể đạt được.
+    const double limit = std::log2(static_cast<double>(std::min<std::size_t>(rows, 256)));
+    char top[16];
+    std::snprintf(top, sizeof top, "%.1f", limit);
+    const float height = (ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 2) * 0.6f;
+    const auto [bars, hovered] = drawPlotFrame(theme_, "columns", "How much each byte of a record changes, in bits of entropy", top, "byte 0",
+                                               std::to_string(columns.size() - 1).c_str(), height);
+    const float width = bars.GetWidth() / static_cast<float>(columns.size());
+    const auto over = static_cast<std::size_t>(
+        std::clamp((ImGui::GetMousePos().x - bars.Min.x) / width, 0.0f, static_cast<float>(columns.size() - 1)));
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    for (std::size_t i = 0; i < columns.size(); ++i) {
+        const float x = bars.Min.x + width * static_cast<float>(i);
+        const float tall = std::max(static_cast<float>(columns[i].entropy / limit) * (bars.GetHeight() - 4.0f * scale_), 2.0f * scale_);
+        draw->AddRectFilled(ImVec2(x, bars.Max.y - tall), ImVec2(x + std::clamp(width - 2.0f * scale_, 1.0f, 24.0f * scale_), bars.Max.y),
+                            hovered && i == over ? theme_.titleText : theme_.borderSelected);
+    }
+    if (hovered) {
+        const ColumnStats& column = columns[over];
+        ImGui::SetTooltip("Byte %zu of each record\n%.2f bits of entropy, %zu different values\nMost common: %02X, %.1f%% of records\nClick to see the first one",
+                          over, column.entropy, column.distinct, column.common,
+                          static_cast<double>(column.count) * 100 / static_cast<double>(column.rows));
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            jumpTo(over, 1);
+            bytes_.page = BytesPage::Bytes;
+        }
+    }
+
+    // Các cột đứng yên cạnh nhau gộp thành một dòng.
+    ImGui::TextUnformatted("Bytes that never change");
+    ImGui::BeginChild("still", ImVec2(0, 0));
+    bool any = false;
+    for (std::size_t i = 0; i < columns.size();) {
+        std::size_t end = i;
+        Bytes same;
+        for (; end < columns.size() && columns[end].distinct == 1; ++end)
+            same.push_back(columns[end].common);
+        if (same.empty()) {
+            ++i;
+            continue;
+        }
+        any = true;
+        const std::string place = std::to_string(i) + (same.size() > 1 ? " to " + std::to_string(end - 1) : "");
+        ImGui::TextWrapped("%s:  %s", place.c_str(), hexText(same, " ").c_str());
+        i = end;
+    }
+    if (!any)
+        ImGui::TextDisabled("None");
     ImGui::EndChild();
 }
 

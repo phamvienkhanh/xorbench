@@ -154,6 +154,7 @@ private:
         Statistics,
         Blocks,
         Picture,
+        Columns,
     };
 
     // Trạng thái khi xem dữ liệu của một port. Vùng chọn gồm cả hai đầu.
@@ -185,6 +186,9 @@ private:
         int pictureWidth = 256;     // số byte mỗi hàng của trang Picture
         int pictureDot = 4;         // số pixel của mỗi byte
         int pictureByKind = 0;      // tô màu theo giá trị hay theo loại byte
+        int columnWidth = 16;       // độ dài bản ghi của trang Columns
+        std::vector<ColumnStats> columns;
+        std::pair<const std::uint8_t*, int> columned;  // dữ liệu và độ dài bản ghi của columns
         std::uint32_t lit = 0;      // nhóm khối đang được làm nổi
         std::vector<std::pair<const std::uint8_t*, std::size_t>> seen;  // dữ liệu đã tìm hoặc so, chỉ để biết đã đổi chưa
     };
@@ -286,6 +290,7 @@ private:
     void drawStatisticsPage(const Bytes& data);
     void drawBlocksPage(const Bytes& data);
     void drawPicturePage(const Bytes& data);
+    void drawColumnsPage(const Bytes& data);
     SharedBytes keepViewed(const Bytes& data) const;
     void drawDiffViewer();
     void moveByteCaret(std::size_t length);

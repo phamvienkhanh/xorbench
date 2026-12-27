@@ -905,3 +905,11 @@ Chi tiết đã chốt:
 ## Bước 88: Ẩn minimap
 Chi tiết đã chốt:
 - `Settings`, trang `Display` có công tắc `Show minimap`, mặc định bật. Khi tắt, thanh zoom nằm ở góc dưới bên phải và vùng của minimap bấm được như phần canvas còn lại.
+
+## Bước 89: Xem dữ liệu theo cột
+Chi tiết đã chốt:
+- cửa sổ `Inspect` có thêm trang `Columns`: chọn độ dài bản ghi (1 tới 4096 byte), mỗi byte của bản ghi là một thanh, cao là thay đổi nhiều, thấp là gần như đứng yên. Dùng để đoán định dạng của file hoặc gói tin chưa biết.
+- bên dưới liệt kê các byte không bao giờ đổi và giá trị của chúng.
+- rê chuột vào một thanh để xem số giá trị khác nhau và giá trị hay gặp nhất, click để tới byte đó.
+- click vào một thanh của biểu đồ khoảng cách trong trang `Statistics` thì mở `Columns` với độ dài đó.
+- chỉ xem 4 MB đầu.

@@ -35,5 +35,18 @@ struct BlockMap {
 
 BlockMap mapBlocks(const Bytes& data, std::size_t blockSize);
 
+// Dữ liệu xếp thành các hàng dài bằng nhau: một cột có những byte nào.
+struct ColumnStats {
+    std::size_t rows = 0;      // số hàng có cột này
+    std::size_t distinct = 0;  // số giá trị khác nhau
+    std::uint8_t common = 0;   // giá trị gặp nhiều nhất, và số lần gặp
+    std::size_t count = 0;
+    double entropy = 0;
+};
+
+// Chỉ xem 4 MB đầu. Dữ liệu ngắn hơn một hàng thì chỉ có bấy nhiêu cột.
+inline constexpr std::size_t maxColumnBytes = std::size_t{4} << 20;
+std::vector<ColumnStats> studyColumns(const Bytes& data, std::size_t width);
+
 // Trung bình mỗi byte mang bao nhiêu bit thông tin, từ 0 tới 8.
 double entropyOf(const std::vector<std::size_t>& counts, std::size_t total);
