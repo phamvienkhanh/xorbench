@@ -1178,3 +1178,11 @@ Chi tiết đã chốt:
 
 Chi tiết đã chốt:
 - panel mở sau khi thao tác chuột đã xong hẳn, chậm hơn trước một khung hình.
+
+## Bước 125: Đi giữa các node bằng bàn phím
+- đang chọn một node thì `Ctrl`+trái sang node đưa dữ liệu vào nó, `Ctrl`+phải sang node nhận dữ liệu của nó. Có nhiều dây thì theo port trên cùng.
+- `Ctrl`+lên hoặc xuống sang node gần nhất phía trên hoặc phía dưới, để tới các nhánh còn lại.
+- canvas chỉ dời khi node vừa chọn nằm ngoài chỗ nhìn thấy, và chỉ dời vừa đủ.
+
+Chi tiết đã chốt:
+- đi qua một nhóm thì chọn cả nhóm, không vào bên trong.

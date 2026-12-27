@@ -118,7 +118,7 @@ ctest --preset debug
 - Click vào FPS ở footbar để xem 10 node tính lâu nhất; click vào một dòng để tới node đó.
 - `Delete`: xóa các node đang chọn; `Shift+Delete` xóa rồi nối thẳng dây vào với dây ra.
 - Menu click phải của node có `Select` để chọn thêm mọi node phía trước, phía sau hoặc cùng loại; menu của output có `Keep this value in a new node` để giữ lại giá trị hiện tại.
-- `Ctrl+D` nhân bản. Phím mũi tên dịch các node đang chọn 10 đơn vị, thêm `Shift` thì dịch 1.
+- `Ctrl+D` nhân bản. Phím mũi tên dịch các node đang chọn 10 đơn vị, thêm `Shift` thì dịch 1. `Ctrl`+trái/phải đi theo dây sang node trước/sau, `Ctrl`+lên/xuống sang node gần nhất phía trên/dưới.
 - `F1` hiện danh sách phím tắt.
 - `Ctrl+Z` hoàn tác, `Ctrl+Shift+Z` hoặc `Ctrl+Y` làm lại; cũng có trong menu click phải vào nền canvas. `Ctrl+H` hiện danh sách các bước đã làm, click một bước để về thẳng đó.
 - Ô hex: click rồi gõ 2 ký tự; `Backspace` xóa và lùi; `Esc` thoát ô. Chọn nhiều ô bằng cách kéo chuột trong panel, `Shift`+click hoặc `Shift`+mũi tên; `Ctrl+A`, `Ctrl+C`, `Ctrl+X`, `Ctrl+V` và `Delete` dùng như ô text. Dán được hex có dấu cách, dấu phẩy, xuống dòng hoặc `0x`.

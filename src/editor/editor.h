@@ -430,6 +430,7 @@ private:
     void removeSelected(bool reconnect = false);
     void duplicateSelected();
     void nudgeSelected();
+    void walk(ImGuiDir direction);
     bool nudging() const;
     void copySelected();
     void paste();

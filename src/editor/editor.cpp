@@ -459,6 +459,14 @@ void Editor::handleKeys()
                 fitView();
             if (ImGui::IsKeyPressed(ImGuiKey_F2, false) && selection_.size() == 1 && renamable(*selection_.begin()))
                 startRename(*selection_.begin());
+        } else if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow)) {
+            walk(ImGuiDir_Left);
+        } else if (ImGui::IsKeyPressed(ImGuiKey_RightArrow)) {
+            walk(ImGuiDir_Right);
+        } else if (ImGui::IsKeyPressed(ImGuiKey_UpArrow)) {
+            walk(ImGuiDir_Up);
+        } else if (ImGui::IsKeyPressed(ImGuiKey_DownArrow)) {
+            walk(ImGuiDir_Down);
         } else if (ImGui::IsKeyPressed(ImGuiKey_A, false)) {
             selectAll();
         } else if (ImGui::IsKeyPressed(ImGuiKey_L, false)) {

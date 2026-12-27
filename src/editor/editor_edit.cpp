@@ -67,7 +67,7 @@ void Editor::removeSelected(bool reconnect)
 // Giữ phím mũi tên để dịch các node đang chọn; cả lần giữ là một bước hoàn tác.
 bool Editor::nudging() const
 {
-    if (selection_.empty() || hex_.node != 0 || ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
+    if (selection_.empty() || hex_.node != 0 || ImGui::GetIO().KeyCtrl || ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
         return false;
     return ImGui::IsKeyDown(ImGuiKey_LeftArrow) || ImGui::IsKeyDown(ImGuiKey_RightArrow) || ImGui::IsKeyDown(ImGuiKey_UpArrow)
            || ImGui::IsKeyDown(ImGuiKey_DownArrow);
@@ -85,6 +85,51 @@ void Editor::nudgeSelected()
     for (Placed& p : placed_)
         if (selection_.contains(p.id) || carried_.contains(p.id))
             p.pos = offset(p.pos, by.x, by.y);
+}
+
+// Từ node đang chọn sang node khác: trái và phải đi theo dây, ưu tiên port trên cùng; lên và xuống tới node gần nhất.
+void Editor::walk(ImGuiDir direction)
+{
+    if (selection_.size() != 1)
+        return;
+    const Placed from = placedOf(*selection_.begin());
+    const NodeView here = viewOf(from);
+    const Placed* next = nullptr;
+    std::pair<float, float> best(FLT_MAX, FLT_MAX);
+    const auto offer = [&](const Placed& p, float first, float second) {
+        if (const std::pair<float, float> score(first, second); score < best) {
+            best = score;
+            next = &p;
+        }
+    };
+    for (const Placed& p : placed_) {
+        if (!shown(p) || p.id == from.id)
+            continue;
+        const float down = direction == ImGuiDir_Down ? p.pos.y - from.pos.y : from.pos.y - p.pos.y;
+        if (direction == ImGuiDir_Up || direction == ImGuiDir_Down) {
+            if (down > 0)
+                offer(p, down + std::abs(p.pos.x - from.pos.x) * 2, 0);
+            continue;
+        }
+        const NodeView there = viewOf(p);
+        const bool back = direction == ImGuiDir_Left;
+        const NodeId taker = back ? here.inputId : there.inputId;
+        const NodeId giver = back ? there.outputId : here.outputId;
+        for (int i = 0; i < static_cast<int>(graph_.nodes().at(taker)->inputs().size()); ++i)
+            if (const Link* link = graph_.linkTo(taker, i); link != nullptr && link->from == giver)
+                offer(p, static_cast<float>(back ? i : link->fromPort), p.pos.y);
+    }
+    if (next == nullptr)
+        return;
+    selection_ = {next->id};
+    // Chỉ dời canvas khi node nằm ngoài chỗ nhìn thấy.
+    constexpr float margin = 24.0f;
+    const Box frame = layoutNode(viewOf(*next), theme_, offset(pan_, next->pos.x, next->pos.y), 1.0f).frame;
+    const ImVec2 room(canvasSize_.x / worldScale(), canvasSize_.y / worldScale());
+    const auto shift = [](float min, float max, float size) {
+        return min < margin ? margin - min : std::max(std::min(size - margin - max, 0.0f), margin - min);
+    };
+    pan_ = offset(pan_, shift(frame.min.x, frame.max.x, room.x), shift(frame.min.y, frame.max.y, room.y));
 }
 
 void Editor::duplicateSelected()

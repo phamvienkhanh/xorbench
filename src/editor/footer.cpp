@@ -139,6 +139,8 @@ constexpr Shortcut shortcuts[] = {
     {"Ctrl+P, Ctrl+F", "Find a node or a command"},
     {"Ctrl+Shift+F", "Find in the data of every node"},
     {"F", "Show all nodes"},
+    {"Ctrl+left, right", "Follow a wire to the next node"},
+    {"Ctrl+up, down", "Nearest node above or below"},
     {"Mouse wheel", "Zoom"},
     {"Space+drag", "Move the canvas"},
     {"F1", "This list"},
