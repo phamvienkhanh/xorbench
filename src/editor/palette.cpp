@@ -42,6 +42,7 @@ void Editor::openPalette()
         command("Undo", "Ctrl+Z", [this] { undo(); });
     if (history_.canRedo())
         command("Redo", "Ctrl+Shift+Z", [this] { redo(); });
+    command("History of changes", "Ctrl+H", [this] { openHistory_ = true; });
     if (!failingNodes().empty())
         command("Go to the next error", "", [this] { goToNextError(); });
     command("Show all nodes", "F", [this] { fitView(); });

@@ -38,6 +38,14 @@ public:
     void undo(Graph& graph, std::vector<ProjectNode>& placed, const std::vector<NodeType>& types);
     void redo(Graph& graph, std::vector<ProjectNode>& placed, const std::vector<NodeType>& types);
 
+    // Danh sách các bước, từ cũ tới mới, và bước đang ở. Bước 0 là lúc bắt đầu hoặc bước cũ nhất còn nhớ.
+    std::size_t size() const { return steps_.size(); }
+    std::size_t current() const { return current_; }
+    // Bước này đã làm gì so với bước trước nó, ví dụ "Add Hash".
+    std::string describe(std::size_t step, const std::vector<NodeType>& types) const;
+    // Về thẳng một bước bất kỳ. Các bước sau nó vẫn còn, cho tới khi có thay đổi mới.
+    void goTo(std::size_t step, Graph& graph, std::vector<ProjectNode>& placed, const std::vector<NodeType>& types);
+
 private:
     struct NodeState {
         int type;
@@ -63,6 +71,7 @@ private:
 
     static bool same(const Step& step, const Graph& graph, const std::vector<ProjectNode>& placed);
     static bool matches(const NodeState& state, const Node& node, const ProjectNode& placed);
+    static std::string describeChange(const NodeState& before, const NodeState& after, const std::vector<NodeType>& types);
     static void apply(const Step& step, Graph& graph, std::vector<ProjectNode>& placed,
                       const std::vector<NodeType>& types);
 

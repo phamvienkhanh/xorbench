@@ -4829,6 +4829,90 @@ void testInputLabels()
     CHECK(loaded.graph.linkTo(loaded.nodes[0].id, 1) != nullptr);
 }
 
+std::string exportNodes(const Bench& bench)
+{
+    std::string text;
+    for (const auto& [id, node] : bench.graph.nodes()) {
+        const auto p = std::find_if(bench.placed.begin(), bench.placed.end(), [id = id](const ProjectNode& n) { return n.id == id; });
+        text += std::to_string(id) + " " + node->title() + " " + node->name() + " " + std::to_string(p->x) + " " + std::to_string(p->group);
+        for (const InputPort& input : node->inputs())
+            text += " " + toString(input.local);
+        for (const Choice& choice : node->choices())
+            text += " " + std::to_string(choice.selected);
+        text += "\n";
+    }
+    std::set<Link> links(bench.graph.links().begin(), bench.graph.links().end());
+    for (const Link& l : links)
+        text += std::to_string(l.from) + "." + std::to_string(l.fromPort) + ">" + std::to_string(l.to) + "." + std::to_string(l.toPort) + "\n";
+    return text;
+}
+
+void testHistoryList()
+{
+    Bench bench;
+    const auto& types = builtinNodes();
+    const auto last = [&] {
+        bench.record();
+        return bench.history.describe(bench.history.current(), types);
+    };
+    CHECK(last() == "Start");
+    const NodeId text = bench.add("Text");
+    CHECK(last() == "Add Text");
+    const NodeId aes = bench.add("AES Encrypt");
+    const NodeId note = bench.add("Note");
+    CHECK(last() == "Add 2 nodes");
+    CHECK(bench.graph.connect(text, 0, aes, 0));
+    CHECK(last() == "Connect Text to AES Encrypt");
+    bench.graph.disconnect(aes, 0);
+    CHECK(last() == "Disconnect AES Encrypt from Text" || last() == "Disconnect Text from AES Encrypt");
+    const Choice& mode = bench.graph.find(aes)->choices()[0];
+    bench.graph.find(aes)->setChoice(0, 1);
+    CHECK(last() == "AES Encrypt: " + mode.label + " " + mode.options[1]);
+    bench.graph.find(text)->setLocal(0, toBytes("abc"));
+    CHECK(last().starts_with("Edit ") && last().ends_with(" of Text"));
+    bench.graph.find(text)->setName("Message");
+    CHECK(last() == "Rename Text to Message");
+    bench.graph.find(note)->setName("hello");
+    CHECK(last() == "Edit a note");
+    bench.placed[0].x = 70;
+    CHECK(last() == "Move Message");
+    bench.placed[0].x = 90;
+    bench.placed[1].x = 90;
+    CHECK(last() == "Move 2 nodes");
+    const NodeId group = makeGroup(bench.graph, bench.placed, {text, aes}, types).id;
+    CHECK(group != 0 && last() == "Group nodes");
+    bench.graph.find(group)->setName("Box");
+    CHECK(last() == "Rename Group to Box");
+    const std::size_t grouped = bench.history.current();
+    ungroup(bench.graph, bench.placed, group);
+    CHECK(last() == "Ungroup Box");
+    bench.remove(note);
+    CHECK(last() == "Delete Note");
+    const std::size_t end = bench.history.current();
+    CHECK(end + 1 == bench.history.size());
+
+    // Tới bước bất kỳ thì giống hệt hoàn tác từng bước, và các bước sau vẫn còn.
+    const auto state = [&] { return exportNodes(bench); };
+    std::vector<std::string> states(bench.history.size());
+    for (std::size_t i = end;; --i) {
+        states[i] = state();
+        if (i == 0)
+            break;
+        bench.undo();
+    }
+    for (const std::size_t i : {end, std::size_t{0}, grouped, std::size_t{3}, end, std::size_t{1}, grouped}) {
+        bench.history.goTo(i, bench.graph, bench.placed, types);
+        evaluate(bench.graph);
+        CHECK(bench.history.current() == i && bench.history.size() == end + 1 && state() == states[i]);
+        bench.record();  // về một bước không phải là thay đổi mới
+        CHECK(bench.history.current() == i && bench.history.size() == end + 1);
+    }
+    bench.history.goTo(end + 5, bench.graph, bench.placed, types);
+    CHECK(bench.history.current() == grouped);
+    bench.add("Hex");
+    CHECK(last() == "Add Hex" && bench.history.size() == grouped + 2);
+}
+
 void testHistory()
 {
     Bench bench;
@@ -5425,6 +5509,7 @@ int main()
     testNote();
     testPackAes();
     testHistory();
+    testHistoryList();
     testHistoryDelete();
     testHistorySaved();
     testReplaceFile();

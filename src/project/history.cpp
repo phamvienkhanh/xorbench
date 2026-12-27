@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <utility>
 
 #include "core/evaluator.h"
@@ -118,6 +119,117 @@ void History::redo(Graph& graph, std::vector<ProjectNode>& placed, const std::ve
         return;
     ++version_;
     apply(steps_[++current_], graph, placed, types);
+}
+
+void History::goTo(std::size_t step, Graph& graph, std::vector<ProjectNode>& placed, const std::vector<NodeType>& types)
+{
+    if (step >= steps_.size() || step == current_)
+        return;
+    ++version_;
+    current_ = step;
+    apply(steps_[step], graph, placed, types);
+}
+
+// Một node có ở cả hai bước nhưng khác nhau.
+std::string History::describeChange(const NodeState& before, const NodeState& after, const std::vector<NodeType>& types)
+{
+    const auto title = [&](const NodeState& state) {
+        return state.name.empty() || types[state.type].icon == NodeIcon::Note ? types[state.type].name : state.name;
+    };
+    if (before.type != after.type)
+        return "Change " + title(before) + " to " + types[after.type].name;
+    if (before.name != after.name)
+        return types[after.type].icon == NodeIcon::Note ? "Edit a note"
+               : after.name.empty()                     ? "Remove the name of " + types[after.type].name
+                                                        : "Rename " + title(before) + " to " + after.name;
+
+    // Tên của thuộc tính lấy từ một node mới; port thêm sau này thì node mới không có.
+    const std::unique_ptr<Node> node = types[after.type].make();
+    const std::string name = title(after);
+    const auto changed = [](const auto& a, const auto& b) {
+        std::size_t i = 0;
+        while (i < a.size() && i < b.size() && a[i] == b[i])
+            ++i;
+        return i;
+    };
+    if (const std::size_t i = changed(before.choices, after.choices); i < after.choices.size() && i < node->choices().size()) {
+        const Choice& choice = node->choices()[i];
+        const auto option = static_cast<std::size_t>(after.choices[i]);
+        return name + ": " + choice.label + (option < choice.options.size() ? " " + choice.options[option] : "");
+    }
+    if (const std::size_t i = changed(before.toggles, after.toggles); i < after.toggles.size() && i < node->toggles().size())
+        return name + ": " + node->toggles()[i].label + (after.toggles[i] ? " on" : " off");
+    if (const std::size_t i = changed(before.locals, after.locals); i < after.locals.size())
+        return "Edit " + (i < node->inputs().size() ? node->inputs()[i].name + " of " : "") + name;
+    if (before.stored != after.stored)
+        return (types[after.type].group.empty() ? "Edit " : "New value in ") + name;
+    if (before.inputLabels != after.inputLabels || before.outputLabels != after.outputLabels)
+        return "Rename a port of " + name;
+    if (before.numbers != after.numbers)
+        return types[after.type].icon == NodeIcon::Note ? "Resize a note" : "Edit " + name;
+    if (before.group != after.group)
+        return "Move " + name + " to another group";
+    return (before.shape != after.shape ? "Resize " : "Move ") + name;
+}
+
+std::string History::describe(std::size_t step, const std::vector<NodeType>& types) const
+{
+    if (step == 0)
+        return "Start";
+    const Step& before = steps_[step - 1];
+    const Step& after = steps_[step];
+
+    // Nhóm được thêm hay xóa cùng những gì bên trong thì chỉ kể nhóm.
+    const auto missing = [](const Step& from, const Step& in) {
+        std::vector<const NodeState*> found;
+        for (const auto& [id, state] : from.nodes)
+            if (!in.nodes.contains(id) && (!from.nodes.contains(state->group) || in.nodes.contains(state->group)))
+                found.push_back(state.get());
+        return found;
+    };
+    const auto name = [&](const NodeState& state) {
+        return state.name.empty() || types[state.type].icon == NodeIcon::Note ? types[state.type].name : state.name;
+    };
+    const auto names = [&](const std::vector<const NodeState*>& states) {
+        return states.size() == 1 ? name(*states[0]) : std::to_string(states.size()) + " nodes";
+    };
+    std::vector<std::pair<const NodeState*, const NodeState*>> changed;
+    bool regrouped = false;
+    bool moved = true;
+    for (const auto& [id, state] : after.nodes) {
+        const auto old = before.nodes.find(id);
+        if (old == before.nodes.end() || old->second == state)
+            continue;
+        changed.emplace_back(old->second.get(), state.get());
+        regrouped = regrouped || old->second->group != state->group;
+        moved = moved && describeChange(*old->second, *state, types).starts_with("Move ");
+    }
+    const std::vector<const NodeState*> added = missing(after, before);
+    const std::vector<const NodeState*> removed = missing(before, after);
+    if (regrouped && !added.empty())
+        return "Group nodes" + (added[0]->name.empty() ? "" : " as " + added[0]->name);
+    if (regrouped && !removed.empty())
+        return "Ungroup " + names(removed);
+    if (!added.empty())
+        return "Add " + names(added);
+    if (!removed.empty())
+        return "Delete " + names(removed);
+    if (changed.size() == 1)
+        return describeChange(*changed[0].first, *changed[0].second, types);
+    if (!changed.empty())
+        return (moved ? "Move " : "Change ") + std::to_string(changed.size()) + " nodes";
+
+    const auto wires = [&](const Step& from, const Step& in, const char* one, const char* between, const char* many) -> std::string {
+        std::vector<Link> found;
+        std::set_difference(from.links.begin(), from.links.end(), in.links.begin(), in.links.end(), std::back_inserter(found));
+        if (found.empty())
+            return {};
+        if (found.size() > 1)
+            return many + std::to_string(found.size()) + " wires";
+        return one + name(*from.nodes.at(found[0].from)) + between + name(*from.nodes.at(found[0].to));
+    };
+    const std::string connected = wires(after, before, "Connect ", " to ", "Connect ");
+    return !connected.empty() ? connected : wires(before, after, "Disconnect ", " from ", "Disconnect ");
 }
 
 void History::apply(const Step& step, Graph& graph, std::vector<ProjectNode>& placed,

@@ -280,6 +280,8 @@ private:
     void drawProjectMenu(ImVec2 corner);
     void drawSettings();
     void drawSlowNodes(ImVec2 corner);
+    void drawHistory(ImVec2 corner);
+    void goToStep(std::size_t step);
     void showShortcuts();
     void openPalette();
     void drawPalette();
@@ -522,6 +524,9 @@ private:
     std::function<void()> paletteRun_;  // mục vừa chọn, chạy ở đầu frame sau
     bool openSettings_ = false;
     bool openSlowNodes_ = false;
+    bool openHistory_ = false;
+    std::vector<std::string> historyTexts_;  // của history_ ở lần đổi historyVersion_
+    unsigned historyVersion_ = 0;
     RoundsShown rounds_;
     BytesShown bytes_;
     std::string exported_;  // bảng hoặc dữ liệu chờ người dùng chọn chỗ lưu

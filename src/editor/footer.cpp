@@ -121,6 +121,7 @@ constexpr Shortcut shortcuts[] = {
     {"Ctrl+Shift+S", "Save as"},
     {"Ctrl+Z", "Undo"},
     {"Ctrl+Shift+Z, Ctrl+Y", "Redo"},
+    {"Ctrl+H", "History of changes"},
     {nullptr, "NODES"},
     {"Ctrl+A", "Select all"},
     {"Ctrl+C, X, V", "Copy, cut, paste"},
@@ -266,6 +267,7 @@ void Editor::drawFooter()
 
     drawProjectMenu(ImVec2(menuX, min.y));
     drawSlowNodes(ImVec2(min.x + size.x, min.y));
+    drawHistory(ImVec2(min.x + size.x, min.y));
     drawSettings();
     drawViewer();
     drawPalette();
@@ -317,6 +319,49 @@ void Editor::drawProjectMenu(ImVec2 corner)
 }
 
 // Những node tốn nhiều thời gian nhất trong lần tính gần nhất của chúng, kể cả node trong nhóm.
+// Mọi bước hoàn tác được, cũ ở trên. Click một bước để về đó; cửa sổ vẫn mở để thử bước khác.
+void Editor::drawHistory(ImVec2 corner)
+{
+    const bool opened = std::exchange(openHistory_, false);
+    if (opened)
+        ImGui::OpenPopup("history");
+    ImGui::SetNextWindowPos(corner, ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f * scale_, 10.0f * scale_));
+    if (ImGui::BeginPopup("history")) {
+        if (opened || historyVersion_ != history_.version() || historyTexts_.size() != history_.size()) {
+            historyTexts_.clear();
+            for (std::size_t i = 0; i < history_.size(); ++i)
+                historyTexts_.push_back(history_.describe(i, types_));
+            historyVersion_ = history_.version();
+        }
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape))
+            ImGui::CloseCurrentPopup();
+        ImGui::TextDisabled("HISTORY");
+        const float row = ImGui::GetTextLineHeightWithSpacing();
+        const float width = 320.0f * scale_;
+        const float height = std::min(row * static_cast<float>(historyTexts_.size()) + 4.0f * scale_, 16.0f * row);
+        ImGui::BeginChild("steps", ImVec2(width, height));
+        std::optional<std::size_t> chosen;
+        for (std::size_t i = 0; i < historyTexts_.size(); ++i) {
+            const bool current = i == history_.current();
+            ImGui::PushID(static_cast<int>(i));
+            ImGui::PushStyleColor(ImGuiCol_Text, i > history_.current() ? theme_.previewText : theme_.titleText);
+            const std::string text = ellipsizeEnd(historyTexts_[i], ImGui::GetFontSize(), width - 24.0f * scale_);
+            if (ImGui::Selectable(text.c_str(), current, ImGuiSelectableFlags_NoAutoClosePopups))
+                chosen = i;
+            ImGui::PopStyleColor();
+            ImGui::PopID();
+            if (opened && current)
+                ImGui::SetScrollHereY();
+        }
+        ImGui::EndChild();
+        if (chosen)
+            goToStep(*chosen);
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
+}
+
 void Editor::drawSlowNodes(ImVec2 corner)
 {
     if (std::exchange(openSlowNodes_, false))

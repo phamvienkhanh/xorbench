@@ -299,6 +299,8 @@ void Editor::drawAddMenu()
                     undo();
                 if (ImGui::MenuItem("Redo", "Ctrl+Shift+Z", false, history_.canRedo()))
                     redo();
+                if (ImGui::MenuItem("History...", "Ctrl+H"))
+                    openHistory_ = true;
             }
         } else {
             // Đang tìm: danh sách phẳng, Enter thêm kết quả đầu tiên.

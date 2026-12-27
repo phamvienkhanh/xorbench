@@ -963,3 +963,11 @@ Chi tiết đã chốt:
 - công tắc `Show values on wires` trong Settings, trang Wires, mặc định tắt. Bảng lệnh có `Show values on wires` để bật tắt nhanh.
 - mỗi dây ghi phần đầu của dữ liệu ở giữa dây: bytes hiện dạng hex, text hiện trên một dòng, bool và number hiện giá trị. Dây không có dữ liệu thì không ghi gì.
 - chữ ngắn lại theo độ dài của dây, dây quá ngắn hoặc zoom quá nhỏ thì ẩn. Dây đang mờ thì chữ cũng mờ.
+
+## Bước 98: Lịch sử thay đổi
+Chi tiết đã chốt:
+- `Ctrl+H`, menu click phải vào nền canvas hoặc bảng lệnh mở danh sách các bước hoàn tác, cũ ở trên. Bước đang ở được tô sáng, các bước đã hoàn tác thì mờ.
+- mỗi bước có mô tả, ví dụ `Add Hash`, `Connect Text to Hash`, `AES Encrypt: Mode CBC`, `Move 3 nodes`, `Group nodes`.
+- click một bước để về thẳng đó, danh sách vẫn mở. Các bước sau nó còn nguyên cho tới khi có thay đổi mới, như hoàn tác thường.
+- vẫn giữ tối đa 100 bước và không lưu vào file project.
+- Write File đang bật Auto write thì về một bước cũ không tự ghi file, như hoàn tác thường.
