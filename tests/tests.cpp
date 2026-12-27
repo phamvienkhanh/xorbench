@@ -5599,6 +5599,15 @@ void testSettings()
     CHECK(loadSettings(path).insertOnWire);
     writeFile(path, "broken");
     CHECK(loadSettings(path).showFps);
+
+    // Không ghi được thì cài đặt cũ còn nguyên.
+    CHECK(saveSettings(path, recent));
+    const Settings before = loadSettings(path);
+    fs::path blocked = path;
+    blocked += ".xorbench-tmp";
+    fs::create_directories(blocked / "in");
+    CHECK(!saveSettings(path, {}) && loadSettings(path).libraryWidth == before.libraryWidth && before.libraryWidth == 300);
+    fs::remove_all(blocked);
 }
 
 void testWireBounds()

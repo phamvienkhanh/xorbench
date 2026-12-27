@@ -6,6 +6,7 @@
 
 #include "core/value.h"
 #include "nlohmann/json.hpp"
+#include "project/project.h"
 
 using nlohmann::json;
 
@@ -58,27 +59,23 @@ bool saveSettings(const std::filesystem::path& path, const Settings& settings)
 {
     std::error_code ec;
     std::filesystem::create_directories(path.parent_path(), ec);
-    std::ofstream out(path);
-    out << json{{"flow", static_cast<int>(settings.flow)},
-                {"showFps", settings.showFps},
-                {"wire", static_cast<int>(settings.wire)},
-                {"theme", static_cast<int>(settings.theme)},
-                {"recent", settings.recent},
-                {"insertOnWire", settings.insertOnWire},
-                {"snapNodes", settings.snapNodes},
-                {"showMinimap", settings.showMinimap},
-                {"wireValues", settings.wireValues},
-                {"libraryWidth", settings.libraryWidth},
-                {"propertiesWidth", settings.propertiesWidth},
-                {"size", settings.size},
-                {"libraryCollapsed", settings.libraryCollapsed},
-                {"windowWidth", settings.windowWidth},
-                {"windowHeight", settings.windowHeight},
-                {"maximized", settings.maximized}}
-               .dump(2)
-        << '\n';
-    out.close();
-    return !out.fail();
+    const json root{{"flow", static_cast<int>(settings.flow)},
+                    {"showFps", settings.showFps},
+                    {"wire", static_cast<int>(settings.wire)},
+                    {"theme", static_cast<int>(settings.theme)},
+                    {"recent", settings.recent},
+                    {"insertOnWire", settings.insertOnWire},
+                    {"snapNodes", settings.snapNodes},
+                    {"showMinimap", settings.showMinimap},
+                    {"wireValues", settings.wireValues},
+                    {"libraryWidth", settings.libraryWidth},
+                    {"propertiesWidth", settings.propertiesWidth},
+                    {"size", settings.size},
+                    {"libraryCollapsed", settings.libraryCollapsed},
+                    {"windowWidth", settings.windowWidth},
+                    {"windowHeight", settings.windowHeight},
+                    {"maximized", settings.maximized}};
+    return replaceFile(path, root.dump(2) + '\n');
 }
 
 void addRecent(Settings& settings, const std::filesystem::path& path)
