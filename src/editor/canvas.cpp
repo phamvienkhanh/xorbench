@@ -271,17 +271,19 @@ void Editor::drawCanvas()
         draw->AddRect(marquee.min, marquee.max, theme_.borderSelected, 0.0f, scale_);
     }
 
-    // Dây đang kéo, vẽ trên cùng.
-    if (wireDrag_) {
-        const Node& node = *graph_.find(wireDrag_->node);
-        const bool fromInput = wireDrag_->fromInput;
-        const NodeLayout& holder = layouts.at(boxOf(graph_, placed_, wireDrag_->node, fromInput));
+    // Dây đang kéo hoặc đang chờ chọn node, vẽ trên cùng.
+    if (addWire_ && (graph_.find(addWire_->node) == nullptr || !layouts.contains(boxOf(graph_, placed_, addWire_->node, addWire_->fromInput))))
+        addWire_.reset();  // node đã bị xóa khi menu còn mở
+    if (const std::optional<WireDrag>& wire = wireDrag_ ? wireDrag_ : addWire_) {
+        const Node& node = *graph_.find(wire->node);
+        const bool fromInput = wire->fromInput;
+        const NodeLayout& holder = layouts.at(boxOf(graph_, placed_, wire->node, fromInput));
         const NodeLayout* taker = target ? &layouts.at(boxOf(graph_, placed_, target->node, !fromInput)) : nullptr;
-        const ImVec2 anchor = portPos(holder, fromInput, wireDrag_->port);
+        const ImVec2 anchor = portPos(holder, fromInput, wire->port);
         const ImVec2 end =
-            taker != nullptr ? portPos(*taker, !fromInput, target->port) : mousePos;
+            taker != nullptr ? portPos(*taker, !fromInput, target->port) : wireDrag_ ? mousePos : toScreen(addPos_);
         const ValueType type =
-            fromInput ? node.inputs()[wireDrag_->port].type : node.outputs()[wireDrag_->port].type;
+            fromInput ? node.inputs()[wire->port].type : node.outputs()[wire->port].type;
         // Đầu chưa gắn vào node nào thì coi như một node cao bằng 0.
         const Box held = holder.frame;
         const Box other = taker != nullptr ? taker->frame : Box{end, end};
@@ -289,8 +291,8 @@ void Editor::drawCanvas()
         const Box& dest = fromInput ? held : other;
         const ImVec2 from = fromInput ? end : anchor;
         const ImVec2 to = fromInput ? anchor : end;
-        const WireEnds wire{{from.x, from.y}, {to.x, to.y}, source.min.y, source.max.y, dest.min.y, dest.max.y};
-        drawWire(draw, theme_, wirePath(settings_.wire, wire, worldScale()), theme_.portColor(type), worldScale());
+        const WireEnds ends{{from.x, from.y}, {to.x, to.y}, source.min.y, source.max.y, dest.min.y, dest.max.y};
+        drawWire(draw, theme_, wirePath(settings_.wire, ends, worldScale()), theme_.portColor(type), worldScale());
     }
 
     if (!empty)

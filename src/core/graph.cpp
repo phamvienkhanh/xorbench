@@ -73,6 +73,28 @@ void Graph::disconnect(NodeId to, int toPort)
     updateGroupTypes();
 }
 
+int Graph::fittingPort(NodeId id, int port, bool fromInput, std::unique_ptr<Node> candidate)
+{
+    // Tạm đặt node vào sơ đồ để dùng đúng luật nối dây.
+    const NodeId probe = nextId_;
+    const Node& node = *nodes_.emplace(probe, std::move(candidate)).first->second;
+    const Node& end = *nodes_.at(id);
+    const ValueType type = fromInput ? end.inputs()[port].type : end.outputs()[port].type;
+    int best = -1;
+    for (int i = 0; i < static_cast<int>(fromInput ? node.outputs().size() : node.inputs().size()); ++i) {
+        if (fromInput ? !canConnect(probe, i, id, port) : !canConnect(id, port, probe, i))
+            continue;
+        if ((fromInput ? node.outputs()[i].type : node.inputs()[i].type) == type) {
+            best = i;
+            break;
+        }
+        if (best < 0)
+            best = i;
+    }
+    nodes_.erase(probe);
+    return best;
+}
+
 // Đi ngược qua các node chuyển tiếp tới output thật, hoặc tới port đầu tiên chưa nối vào đâu.
 Graph::Origin Graph::origin(NodeId id, int port) const
 {

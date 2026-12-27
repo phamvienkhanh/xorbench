@@ -79,7 +79,7 @@ void Editor::handleCanvasClick(ImVec2 origin)
         if (input >= 0) {
             // Kéo từ input đã nối = rút dây ra, đầu còn lại vẫn dính ở output.
             if (const Link* link = graph_.linkTo(view.inputId, input)) {
-                wireDrag_ = WireDrag{link->from, link->fromPort, false};
+                wireDrag_ = WireDrag{link->from, link->fromPort, false, true};
                 graph_.disconnect(view.inputId, input);
             } else {
                 wireDrag_ = WireDrag{view.inputId, input, true};
@@ -159,6 +159,26 @@ std::optional<Editor::PortRef> Editor::wireTarget(ImVec2 origin) const
     return target;
 }
 
+// Thả dây ra chỗ trống: mở menu những node nối được với dây.
+void Editor::offerNodes(ImVec2 origin)
+{
+    const ImVec2 mouse = ImGui::GetMousePos();
+    if (!ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)
+        || distance(mouse, ImGui::GetIO().MouseClickedPos[ImGuiMouseButton_Left]) < 30.0f * scale_)
+        return;
+    for (const Placed& p : placed_) {
+        const ImVec2 min = offset(origin, p.pos.x * worldScale(), p.pos.y * worldScale());
+        if (shown(p) && grabbable(*graph_.find(p.id), layoutNode(viewOf(p), theme_, min, worldScale()), mouse))
+            return;
+    }
+    addWire_ = wireDrag_;
+    addPorts_.clear();
+    for (const NodeType& type : types_)
+        addPorts_.push_back(type.group.empty() ? -1 : graph_.fittingPort(addWire_->node, addWire_->port, addWire_->fromInput, type.make()));
+    addPos_ = ImVec2((mouse.x - origin.x) / worldScale(), (mouse.y - origin.y) / worldScale());
+    ImGui::OpenPopup("add_menu");
+}
+
 void Editor::finishWireDrag(ImVec2 origin)
 {
     if (const auto target = wireTarget(origin)) {
@@ -166,6 +186,8 @@ void Editor::finishWireDrag(ImVec2 origin)
             graph_.connect(target->node, target->port, wireDrag_->node, wireDrag_->port);
         else
             graph_.connect(wireDrag_->node, wireDrag_->port, target->node, target->port);
+    } else if (!wireDrag_->pulled) {
+        offerNodes(origin);
     }
     wireDrag_.reset();
 }

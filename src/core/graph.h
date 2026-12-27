@@ -38,6 +38,10 @@ public:
     // Input đã có dây thì dây cũ bị thay.
     bool connect(NodeId from, int fromPort, NodeId to, int toPort);
     void disconnect(NodeId to, int toPort);
+
+    // Port của một node chưa thêm vào mà nối được với port này: input nếu port này là output, và ngược lại.
+    // Ưu tiên port cùng kiểu. -1 nếu không có. fromInput: port này là input.
+    int fittingPort(NodeId id, int port, bool fromInput, std::unique_ptr<Node> candidate);
     void dropHiddenLinks();  // ngắt dây ở những port đang ẩn hoặc không còn hợp kiểu
     void moveOutputs(NodeId id, const std::vector<int>& moves);  // dây ở output i sang moves[i], -1 = ngắt
     void moveInputs(NodeId id, const std::vector<int>& moves);

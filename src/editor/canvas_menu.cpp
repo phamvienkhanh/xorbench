@@ -21,6 +21,7 @@ void Editor::handleContextClick(ImVec2 origin)
         return;
     }
     addPos_ = ImVec2((mouse.x - origin.x) / worldScale(), (mouse.y - origin.y) / worldScale());
+    addWire_.reset();
     ImGui::OpenPopup("add_menu");
 }
 
@@ -34,8 +35,24 @@ bool Editor::addMenuItem(int type, const char* shortcut)
     ImGui::SameLine();
     const bool chosen = ImGui::MenuItem(types_[type].name.c_str(), shortcut);
     if (chosen)
-        addNode(type, addPos_);
+        addFromMenu(type);
     return chosen;
+}
+
+// Thêm node. Có dây đang chờ thì nối luôn, và đặt node sao cho port nằm đúng đầu dây.
+void Editor::addFromMenu(int type)
+{
+    addNode(type, addPos_);
+    if (!addWire_)
+        return;
+    Placed& added = placed_.back();
+    const int port = addPorts_[static_cast<std::size_t>(type)];
+    const ImVec2 at = portPos(layoutNode(viewOf(added), theme_, ImVec2(0, 0), 1.0f), !addWire_->fromInput, port);
+    added.pos = offset(added.pos, -at.x, -at.y);
+    if (addWire_->fromInput)
+        graph_.connect(added.id, port, addWire_->node, addWire_->port);
+    else
+        graph_.connect(addWire_->node, addWire_->port, added.id, port);
 }
 
 void Editor::drawAddMenu()
@@ -53,26 +70,36 @@ void Editor::drawAddMenu()
         if (ImGui::IsKeyPressed(ImGuiKey_Escape))
             ImGui::CloseCurrentPopup();
 
+        const auto offered = [this](int type) {
+            return !types_[type].group.empty() && (!addWire_ || addPorts_[static_cast<std::size_t>(type)] >= 0);
+        };
         if (addSearch_.empty()) {
+            if (addWire_)
+                ImGui::TextDisabled("Add a node to this wire");
             for (const std::string group : nodeGroups) {
-                if (!ImGui::BeginMenu(group.c_str()))
+                bool any = false;
+                for (int i = 0; i < static_cast<int>(types_.size()); ++i)
+                    any = any || (types_[i].group == group && offered(i));
+                if (!any || !ImGui::BeginMenu(group.c_str()))
                     continue;
                 for (int i = 0; i < static_cast<int>(types_.size()); ++i)
-                    if (types_[i].group == group)
+                    if (types_[i].group == group && offered(i))
                         addMenuItem(i, nullptr);
                 ImGui::EndMenu();
             }
-            ImGui::Separator();
-            if (ImGui::MenuItem("Undo", "Ctrl+Z", false, history_.canUndo()))
-                undo();
-            if (ImGui::MenuItem("Redo", "Ctrl+Shift+Z", false, history_.canRedo()))
-                redo();
+            if (!addWire_) {
+                ImGui::Separator();
+                if (ImGui::MenuItem("Undo", "Ctrl+Z", false, history_.canUndo()))
+                    undo();
+                if (ImGui::MenuItem("Redo", "Ctrl+Shift+Z", false, history_.canRedo()))
+                    redo();
+            }
         } else {
             // Đang tìm: danh sách phẳng, Enter thêm kết quả đầu tiên.
             int first = -1;
             bool chosen = false;
             for (int i = 0; i < static_cast<int>(types_.size()); ++i) {
-                if (types_[i].group.empty() || !containsIgnoreCase(types_[i].name, addSearch_))
+                if (!offered(i) || !containsIgnoreCase(types_[i].name, addSearch_))
                     continue;
                 chosen |= addMenuItem(i, first < 0 ? "Enter" : nullptr);
                 if (first < 0)
@@ -81,11 +108,13 @@ void Editor::drawAddMenu()
             if (first < 0)
                 ImGui::TextDisabled("No matching nodes");
             else if (enter && !chosen) {
-                addNode(first, addPos_);
+                addFromMenu(first);
                 ImGui::CloseCurrentPopup();
             }
         }
         ImGui::EndPopup();
+    } else {
+        addWire_.reset();
     }
     ImGui::PopStyleVar();
 }

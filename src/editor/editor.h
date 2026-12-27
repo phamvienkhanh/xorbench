@@ -89,6 +89,7 @@ private:
         NodeId node;
         int port;
         bool fromInput;
+        bool pulled = false;  // rút từ input đã nối; thả ra chỗ trống là ngắt dây
     };
 
     struct PortRef {
@@ -205,6 +206,7 @@ private:
     void drawContextMenu();
     void drawAddMenu();
     bool addMenuItem(int type, const char* shortcut);
+    void addFromMenu(int type);
     void drawFooter();
     void drawProjectMenu(ImVec2 corner);
     void drawSettings();
@@ -236,6 +238,7 @@ private:
     std::optional<PortRef> wireTarget(ImVec2 origin) const;
     bool acceptsWire(NodeId node, int port) const;
     void finishWireDrag(ImVec2 origin);
+    void offerNodes(ImVec2 origin);
     void updatePropertiesVisibility(float canvasWidth);
 
     bool shown(const Placed& p) const { return p.group == view_; }
@@ -326,6 +329,8 @@ private:
     std::optional<ImVec4> minimapDrag_;  // vùng world minimap đang thể hiện, giữ cố định trong lúc kéo
     bool contextClick_ = false;          // click phải của frame trước, chờ xử lý
     ImVec2 pointer_;                     // con trỏ chuột, hoặc giữa canvas nếu chuột ở ngoài, tọa độ world
+    std::optional<WireDrag> addWire_;  // dây chờ nối vào node sắp thêm từ menu
+    std::vector<int> addPorts_;        // với addWire_: port nối được của từng loại node, -1 = không có
     ImVec2 addPos_;                      // chỗ đặt node chọn từ menu trên nền canvas, tọa độ world
 
     bool libraryCollapsed_ = false;

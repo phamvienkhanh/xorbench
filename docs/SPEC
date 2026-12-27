@@ -728,3 +728,9 @@ Chi tiết đã chốt:
 ## Bước 57: Tách canvas.cpp
 Chi tiết đã chốt:
 - `canvas.cpp` tách thành `node_view` (sắp xếp và vẽ một node), `canvas_input` (click và kéo chuột), `canvas_menu` (menu click phải), `canvas_overlay` (minimap, thanh zoom, đường dẫn nhóm, thông báo) và phần còn lại. Chỉ chuyển chỗ, không đổi hành vi.
+
+## Bước 58: Thả dây ra chỗ trống
+Chi tiết đã chốt:
+- kéo dây từ một port rồi thả ra chỗ trống thì menu thêm node mở ra, chỉ gồm những node nối được với dây đó, vẫn có ô tìm kiếm. Chọn node thì node được thêm với port nằm đúng đầu dây và đã nối sẵn; `Ctrl+Z` một lần bỏ cả hai.
+- node có nhiều port nối được thì ưu tiên port cùng kiểu, rồi tới port đầu tiên.
+- rút dây khỏi input rồi thả ra chỗ trống vẫn là ngắt dây, không mở menu.

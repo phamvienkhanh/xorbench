@@ -2255,6 +2255,29 @@ void testLongData()
     settle(graph);
 }
 
+void testFittingPort()
+{
+    Graph graph;
+    const NodeId text = add<TextNode>(graph);
+    const NodeId hash = add<HashNode>(graph);
+    const auto fit = [&](NodeId id, int port, bool fromInput, const char* name) {
+        return graph.fittingPort(id, port, fromInput, builtinNodes()[static_cast<std::size_t>(typeNamed(name))].make());
+    };
+    const std::size_t nodes = graph.nodes().size();
+    CHECK(fit(text, 0, false, "Hash") == 0 && fit(text, 0, false, "Note") == -1 && fit(text, 0, false, "Branch") >= 0);
+    // Text không vào được port number. Bool ưu tiên port bool: của Branch là condition, không phải data.
+    const NodeId compare = add<CompareNode>(graph);
+    const int condition = fit(compare, 0, false, "Branch");
+    CHECK(condition >= 0 && BranchNode().inputs()[condition].type == ValueType::Bool && fit(text, 0, false, "Math") == -1);
+    CHECK(fit(compare, 0, false, "AND") == 0);
+    // Đi từ input: input của Math là number nên chỉ nhận node có output number.
+    CHECK(fit(hash, 0, true, "Hex") == 0 && fit(hash, 0, true, "Note") == -1);
+    const NodeId math = add<MathNode>(graph);
+    CHECK(fit(math, 0, true, "Hex") == -1 && fit(math, 0, true, "Find") == 1);
+    CHECK(graph.nodes().size() == nodes + 2 && graph.links().empty());
+    CHECK(graph.connect(text, 0, hash, 0) && add<TextNode>(graph) == math + 1);
+}
+
 void testDetect()
 {
     Graph graph;
@@ -4574,6 +4597,7 @@ int main()
     testGates();
     testSharedValues();
     testLongData();
+    testFittingPort();
     testDetect();
     testRandomness();
     testStatistics();
