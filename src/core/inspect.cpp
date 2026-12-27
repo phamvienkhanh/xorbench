@@ -1,6 +1,7 @@
 #include "core/inspect.h"
 
 #include <algorithm>
+#include <bit>
 #include <charconv>
 #include <cstdint>
 #include <cstdio>
@@ -202,6 +203,17 @@ std::string rowText(const Bytes& data, const TextRow& row)
         i += std::max<std::size_t>(size, 1);
     }
     return text;
+}
+
+std::string differentBits(const Bytes& a, const Bytes& b)
+{
+    std::size_t different = 0;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        different += static_cast<std::size_t>(std::popcount(static_cast<unsigned>(a[i] ^ b[i])));
+    const std::size_t total = a.size() * 8;
+    char percent[16];
+    std::snprintf(percent, sizeof percent, "%.1f", static_cast<double>(different) * 100 / static_cast<double>(total));
+    return std::to_string(different) + " of " + std::to_string(total) + " bits differ (" + percent + "%)";
 }
 
 std::string hexText(const Bytes& bytes, const char* separator)

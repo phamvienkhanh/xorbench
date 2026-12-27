@@ -43,6 +43,9 @@ std::vector<TextRow> textRows(const Bytes& data, std::size_t columns);
 // Nội dung một hàng để hiện lên: byte không phải text thành dấu thay thế, tab thành khoảng trắng.
 std::string rowText(const Bytes& data, const TextRow& row);
 
+// Hai dữ liệu dài bằng nhau: "62 of 128 bits differ (48.4%)".
+std::string differentBits(const Bytes& a, const Bytes& b);
+
 std::string hexText(const Bytes& bytes, const char* separator = "");
 
 // Các dạng để chép dữ liệu ra ngoài. Dạng cuối chỉ có nghĩa khi dữ liệu là text.

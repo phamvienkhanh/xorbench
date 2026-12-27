@@ -929,3 +929,9 @@ Chi tiết đã chốt:
 - kéo mép panel trái (180 tới 500) hoặc panel phải (280 tới 1200) để đổi bề rộng, double-click vào mép để trở về mặc định. Bề rộng được lưu cùng các setting khác.
 - panel phải rộng ra thì lưới hex có 16 cột (từ khoảng 470) hoặc 32 cột (từ khoảng 840) thay vì 8. Khi kéo panel trái, các node trên canvas đứng yên.
 - cửa sổ hẹp thì panel tự hẹp lại, panel trái không quá 35% và panel phải không quá 60% bề rộng cửa sổ.
+
+## Bước 93: Xem output đã đổi những gì
+Chi tiết đã chốt:
+- menu của output có `Remember this value`. Sau khi sửa input, chọn `Show what changed` để mở giá trị trước và bây giờ cạnh nhau, byte khác nhau tô đỏ. Không cần dựng hai sơ đồ để so.
+- mỗi output nhớ một giá trị. Giá trị đã nhớ không lưu trong project và mất khi mở project khác.
+- cửa sổ xem cạnh nhau, kể cả của node Compare, có thêm số bit khác nhau khi hai dữ liệu dài bằng nhau.

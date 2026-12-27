@@ -141,6 +141,7 @@ private:
         Rounds,  // bảng kết quả từng vòng của nhóm
         Bytes,   // dữ liệu của một port
         Diff,    // hai input đầu của node, cạnh nhau
+        Changes,  // giá trị đã nhớ của một output và giá trị bây giờ, cạnh nhau
     };
     struct Viewer {
         ViewerKind kind;
@@ -170,6 +171,7 @@ private:
         bool lineUp = true;     // chừa chỗ cho byte bị chèn hoặc mất
         bool linedUp = false;   // lines đang chừa chỗ, thay vì so theo vị trí
         std::size_t at = 0;     // đoạn khác nhau đang xem
+        std::string bits;       // số bit khác nhau, khi hai dữ liệu dài bằng nhau
         int searchKind = 0;   // 0 = text, 1 = hex
         std::string search;
         std::string go;
@@ -450,6 +452,7 @@ private:
     std::optional<Link> wireUnder_;    // dây dưới con trỏ ở frame trước
     std::optional<Link> menuWire_;     // dây đang mở menu
     std::optional<PortHover> menuPort_;   // port đang mở menu
+    std::map<std::pair<NodeId, int>, SharedBytes> remembered_;  // giá trị đã nhớ của output, để xem sau đó nó đổi gì
     std::optional<PortRef> compareWith_;  // output đã chọn để so với một output khác
     NodeId changing_ = 0;              // node sẽ đổi sang loại chọn từ menu
     std::optional<Link> addInto_;      // dây sẽ nhận node sắp thêm từ menu vào giữa

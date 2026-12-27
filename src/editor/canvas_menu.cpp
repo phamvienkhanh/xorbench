@@ -177,6 +177,10 @@ void Editor::drawPortMenu()
                 compareWith_ = self;
                 notify("Now right-click the other output and choose Compare", false);
             }
+            if (ImGui::MenuItem("Remember this value", nullptr, false, !value.empty()))
+                remembered_[{id, port}] = node.sharedOutput(port);
+            if (remembered_.contains({id, port}) && ImGui::MenuItem("Show what changed"))
+                openViewer({ViewerKind::Changes, id, false, port});
         }
         ImGui::Separator();
         if (link == nullptr && ImGui::MenuItem("Connect a new node..."))

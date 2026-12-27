@@ -2635,6 +2635,11 @@ void testColumns()
     CHECK(studyColumns(Bytes(maxColumnBytes + 100), 1)[0].rows == maxColumnBytes);
 }
 
+void testDifferentBits()
+{
+    CHECK(differentBits({0x00, 0xFF}, {0x01, 0x0F}) == "5 of 16 bits differ (31.2%)" && differentBits({7}, {7}) == "0 of 8 bits differ (0.0%)");
+}
+
 void testTextRows()
 {
     const auto shown = [](const std::string& text, std::size_t columns) {
@@ -5213,6 +5218,7 @@ int main()
     testBlockMap();
     testColumns();
     testTextRows();
+    testDifferentBits();
     testInspect();
     testFindAndStrings();
     testGateTypes();

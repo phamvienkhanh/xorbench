@@ -44,7 +44,7 @@ void Editor::drawViewer()
         const bool escaped = ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsAnyItemActive();
         if (alive && viewer_->kind == ViewerKind::Rounds)
             drawRounds();
-        else if (alive && viewer_->kind == ViewerKind::Diff)
+        else if (alive && (viewer_->kind == ViewerKind::Diff || viewer_->kind == ViewerKind::Changes))
             drawDiffViewer();
         else if (alive)
             drawByteViewer();
@@ -67,6 +67,8 @@ std::string Editor::viewerTitle() const
         return "Rounds of " + name;
     if (viewer_->kind == ViewerKind::Diff)
         return name;
+    if (viewer_->kind == ViewerKind::Changes)
+        return name + ", " + node.outputs()[viewer_->port].shownName() + ": before and now";
     return name + ", " + (viewer_->input ? node.inputs()[viewer_->port].shownName() : node.outputs()[viewer_->port].shownName())
            + ": " + std::to_string(portData(viewer_->node, viewer_->input, viewer_->port).size()) + " bytes";
 }
@@ -1106,9 +1108,12 @@ void Editor::drawByteGrid(const char* name, const Bytes& data, const Bytes* othe
 
 void Editor::drawDiffViewer()
 {
-    const Bytes& a = portData(viewer_->node, true, 0);
-    const Bytes& b = portData(viewer_->node, true, 1);
-    if (std::max(a.size(), b.size()) == 0 || !graph_.find(viewer_->node)->comparesInputs()) {
+    const bool changes = viewer_->kind == ViewerKind::Changes;
+    const Bytes& a = changes ? *remembered_.at({viewer_->node, viewer_->port}) : portData(viewer_->node, true, 0);
+    const Bytes& b = changes ? portData(viewer_->node, false, viewer_->port) : portData(viewer_->node, true, 1);
+    const char* const nameA = changes ? "before" : "a";
+    const char* const nameB = changes ? "now" : "b";
+    if (std::max(a.size(), b.size()) == 0 || (!changes && !graph_.find(viewer_->node)->comparesInputs())) {
         ImGui::TextDisabled("No data");
         return;
     }
@@ -1123,6 +1128,7 @@ void Editor::drawDiffViewer()
         bytes_.seen = seen;
         bytes_.lines = byPosition(a, b, maxMatches);
         bytes_.linedUp = false;
+        bytes_.bits = a.size() == b.size() ? ", " + differentBits(a, b) : "";
         // Chỉ chừa chỗ khi nhờ vậy mà khớp hơn hẳn, nếu không thì so theo vị trí dễ hiểu hơn.
         if (bytes_.lineUp && bytes_.lines.different.bytes > 0) {
             std::optional<Alignment> lined = lineUp(a, b, maxMatches);
@@ -1149,7 +1155,7 @@ void Editor::drawDiffViewer()
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (count == 0)
-        ImGui::TextDisabled("a and b are the same");
+        ImGui::TextDisabled("%s and %s are the same", nameA, nameB);
     else
         ImGui::TextDisabled("Difference %zu of %zu%s, %zu of %zu bytes differ%s", bytes_.at + 1, count,
                             count == maxMatches ? "+" : "", bytes_.lines.different.bytes, length,
@@ -1163,9 +1169,9 @@ void Editor::drawDiffViewer()
     const float line = ImGui::GetTextLineHeightWithSpacing();
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const ImVec2 half((room.x - ImGui::GetStyle().ItemSpacing.x) * 0.5f, room.y - line * 2);
-    ImGui::TextDisabled("a, %zu bytes", a.size());
+    ImGui::TextDisabled("%s, %zu bytes", nameA, a.size());
     ImGui::SameLine(half.x + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().WindowPadding.x);
-    ImGui::TextDisabled("b, %zu bytes", b.size());
+    ImGui::TextDisabled("%s, %zu bytes%s", nameB, b.size(), bytes_.bits.c_str());
     drawByteGrid("a", a, &b, false, half);
     ImGui::SameLine();
     drawByteGrid("b", b, &a, true, half);
@@ -1182,5 +1188,5 @@ void Editor::drawDiffViewer()
     char tail[32] = "";
     if (inA && inB)
         std::snprintf(tail, sizeof tail, "   xor = 0x%02X", static_cast<unsigned>(a[*inA] ^ b[*inB]));
-    ImGui::TextDisabled("a = %s   b = %s%s", at(a, inA).c_str(), at(b, inB).c_str(), tail);
+    ImGui::TextDisabled("%s = %s   %s = %s%s", nameA, at(a, inA).c_str(), nameB, at(b, inB).c_str(), tail);
 }

@@ -1165,6 +1165,7 @@ void Editor::applyProject(Project project)
     menuWire_.reset();
     menuPort_.reset();
     compareWith_.reset();
+    remembered_.clear();
     wireUnder_.reset();
     palette_ = {};
     paletteRun_ = nullptr;
