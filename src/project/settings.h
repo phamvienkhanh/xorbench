@@ -47,6 +47,8 @@ struct Settings {
     int windowWidth = 1280;    // cửa sổ khi không phóng to, pixel ở cỡ 100%
     int windowHeight = 800;
     bool maximized = false;
+    std::string pythonPath{};     // rỗng = python3
+    std::string editorCommand{};  // mở code của node Function; rỗng = app mặc định của máy
 };
 
 // Bề rộng nhỏ nhất và lớn nhất của hai panel.

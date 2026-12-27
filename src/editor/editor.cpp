@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "core/code_trust.h"
+#include "core/python.h"
 
 #include "editor/node_view.h"
 #include "editor/widgets.h"
@@ -22,6 +23,7 @@ Editor::Editor(const std::vector<NodeType>& types, std::filesystem::path setting
     leftDrafts_ = leftDrafts(drafts);
     draftFile_ = newDraftFile(drafts);
     keepTrusted(settingsFile_.parent_path() / "known_code");
+    setPythonPath(settings_.pythonPath);
     applyTheme();
 }
 
@@ -36,6 +38,8 @@ Editor::~Editor()
     std::error_code ec;
     if (drafted_)
         std::filesystem::remove(draftFile_, ec);
+    while (!outside_.empty())
+        stopOutside(outside_.begin()->first);
 }
 
 void Editor::applyTheme()
@@ -46,7 +50,7 @@ void Editor::applyTheme()
 
 double Editor::waitTime() const
 {
-    if (animating_ || redraw_ || !droppedFiles_.empty() || !queue_.empty() || command_ || openGroup_ || paletteRun_ || palette_.open || openSettings_ || openSlowNodes_ || openHistory_ || openFind_ || wantPicture_ || ImGui::IsAnyMouseDown())
+    if (animating_ || redraw_ || pythonTest_.valid() || !droppedFiles_.empty() || !queue_.empty() || command_ || openGroup_ || paletteRun_ || palette_.open || openSettings_ || openSlowNodes_ || openHistory_ || openFind_ || wantPicture_ || ImGui::IsAnyMouseDown())
         return 0;
     const bool busy = std::any_of(graph_.nodes().begin(), graph_.nodes().end(), [](const auto& n) { return n.second->busy(); });
     if (busy || bytes_.studying.valid() || bytes_.mapping.valid() || openFile_ || saveFile_)
@@ -74,6 +78,7 @@ void Editor::frame(float scale)
         nextCheck_ = ImGui::GetTime() + 1;
         for (const auto& entry : graph_.nodes())
             entry.second->checkOutside();
+        checkOutside();
     }
     evaluateAll();
     runQueued(graph_, projectNodes(), types_, queue_);

@@ -499,7 +499,7 @@ void Editor::drawSettings()
             ImGui::CloseCurrentPopup();
 
         // Danh mục bên trái, nội dung bên phải.
-        constexpr const char* pages[] = {"Theme", "Wires", "Display", "Shortcuts"};
+        constexpr const char* pages[] = {"Theme", "Wires", "Display", "Python", "Shortcuts"};
         ImGui::BeginChild("pages", ImVec2(140.0f * scale_, 0));
         for (int i = 0; i < static_cast<int>(std::size(pages)); ++i)
             if (pageButton(theme_, pages[i], settingsPage_ == i, scale_))
@@ -562,6 +562,8 @@ void Editor::drawSettings()
             ImGui::Spacing();
             ImGui::TextDisabled("CANVAS");
             changed |= toggleSwitch("Show minimap", &settings_.showMinimap);
+        } else if (settingsPage_ == 3) {
+            drawPythonSettings();
         } else {
             drawShortcuts(scale_);
         }

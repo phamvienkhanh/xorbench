@@ -49,6 +49,8 @@ Settings loadSettings(const std::filesystem::path& path)
         settings.windowWidth = std::clamp(root.value("windowWidth", settings.windowWidth), 400, 10'000);
         settings.windowHeight = std::clamp(root.value("windowHeight", settings.windowHeight), 300, 10'000);
         settings.maximized = root.value("maximized", false);
+        settings.pythonPath = root.value("pythonPath", "");
+        settings.editorCommand = root.value("editorCommand", "");
         return settings;
     } catch (const json::exception&) {
         return {};
@@ -74,8 +76,11 @@ bool saveSettings(const std::filesystem::path& path, const Settings& settings)
                     {"libraryCollapsed", settings.libraryCollapsed},
                     {"windowWidth", settings.windowWidth},
                     {"windowHeight", settings.windowHeight},
-                    {"maximized", settings.maximized}};
-    return replaceFile(path, root.dump(2) + '\n');
+                    {"maximized", settings.maximized},
+                    {"pythonPath", settings.pythonPath},
+                    {"editorCommand", settings.editorCommand}};
+    // Đường dẫn có thể không phải UTF-8.
+    return replaceFile(path, root.dump(2, ' ', false, json::error_handler_t::replace) + '\n');
 }
 
 void addRecent(Settings& settings, const std::filesystem::path& path)

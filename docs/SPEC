@@ -1363,7 +1363,7 @@ Tiêu chí hoàn thành:
 
 Đề xuất:
 - ô code trong panel dùng font đều nét, có số dòng, Tab thụt 4 dấu cách. Bản đầu chưa tô màu cú pháp.
-- `Open in editor` ghi code ra một file tạm rồi mở. Trong lúc đó ô trong app chỉ đọc, bấm `Stop editing outside` để sửa lại trong app, nên không có hai bản sửa cùng lúc.
+- `Open in editor` ghi code ra một file trong `~/.config/xorbench/code` rồi mở, thôi sửa thì xóa file. Không dùng `/tmp` vì editor cài bằng Flatpak không thấy thư mục đó. Lưu xong khoảng 1 giây thì node cập nhật. Trong lúc đó ô trong app chỉ đọc, bấm `Stop editing outside` để sửa lại trong app, nên không có hai bản sửa cùng lúc.
 - trang cài đặt `Python`: đường dẫn Python (trống là `python3`), lệnh mở editor (trống là app mặc định của máy), và nút `Test` cho biết phiên bản.
 - `Insert example`: S-box, ShiftRows, MixColumns, hoán vị bit, quarter round của ChaCha20, lịch khóa AES. Chọn mẫu thì thay cả code lẫn port, undo được.
 - project mẫu `Build AES from its layers`, đi kèm app nên không bị hỏi quyền chạy.

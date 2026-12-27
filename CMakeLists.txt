@@ -41,6 +41,8 @@ add_library(xorbench_core STATIC
     src/core/round.cpp
     src/core/state.cpp
     src/core/function.cpp
+    src/core/function_examples.cpp
+    src/core/open_outside.cpp
     src/core/python.cpp
     src/core/code_trust.cpp
     src/core/port_help.cpp

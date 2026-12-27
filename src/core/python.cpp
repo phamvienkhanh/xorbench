@@ -89,7 +89,7 @@ public:
         close(childLife);
         if (failed != 0) {
             process_ = 0;
-            error = "Cannot start " + program + ": " + std::strerror(failed);
+            error = "Cannot start " + program + ": " + std::strerror(failed) + ". Choose Python in Settings";
         }
     }
 

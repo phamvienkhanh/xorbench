@@ -201,7 +201,7 @@ void testReport()
     CHECK(part.find("## 2.") == std::string::npos);
     // Mọi project mẫu, có nhóm lồng và nhóm lặp, đều ghi được và nhóm có đủ tên.
     for (const Sample& sample : samples()) {
-        const Project project = importProject(sample.project, builtinNodes());
+        const Project project = openSample(sample, builtinNodes());
         std::set<NodeId> ids;
         for (const ProjectNode& p : project.nodes)
             ids.insert(p.id);
@@ -363,7 +363,7 @@ void testSamples()
 {
     std::map<std::string, std::vector<std::string>> texts;
     for (const Sample& sample : samples()) {
-        Project project = importProject(sample.project, builtinNodes());
+        Project project = openSample(sample, builtinNodes());
         CHECK(!project.wires);  // không đổi setting của người dùng
         finishRepeats(project.graph, project.nodes);
         for (int i = 0; i < 1000 && std::any_of(project.graph.nodes().begin(), project.graph.nodes().end(),
@@ -377,7 +377,7 @@ void testSamples()
                 texts[sample.name].push_back(toString(node->outputValue(node->title() == "Text" ? 0 : 1)));
         }
     }
-    CHECK(samples().size() == 8);
+    CHECK(samples().size() == 9);
     const auto count = [&](const char* sample, const std::string& text) {
         return std::count(texts[sample].begin(), texts[sample].end(), text);
     };
@@ -550,8 +550,11 @@ void testSettings()
     recent.windowWidth = 1900;
     recent.windowHeight = 5;
     recent.maximized = recent.libraryCollapsed = true;
+    recent.pythonPath = "/opt/env/bin/python";
+    recent.editorCommand = "code -n";
     CHECK(saveSettings(path, recent) && loadSettings(path).windowWidth == 1900 && loadSettings(path).windowHeight == 300);
     CHECK(loadSettings(path).maximized && loadSettings(path).libraryCollapsed);
+    CHECK(loadSettings(path).pythonPath == "/opt/env/bin/python" && loadSettings(path).editorCommand == "code -n");
     writeFile(path, "{\"flow\": 2, \"showFps\": false}");  // file của bản cũ
     CHECK(loadSettings(path).insertOnWire);
     writeFile(path, "broken");

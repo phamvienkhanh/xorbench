@@ -1,6 +1,7 @@
 #include "common.h"
 
 #include "core/code_trust.h"
+#include "core/function_examples.h"
 #include "core/python.h"
 #include "project/group.h"
 
@@ -193,7 +194,7 @@ void testFunctionErrors()
 
     // Không có Python, hoặc chương trình không phải Python.
     setPythonPath("/nonexistent/python3");
-    CHECK(one(same, ValueType::Bytes, {}, ValueType::Bytes).error == "Cannot start /nonexistent/python3: No such file or directory");
+    CHECK(one(same, ValueType::Bytes, {}, ValueType::Bytes).error == "Cannot start /nonexistent/python3: No such file or directory. Choose Python in Settings");
     setPythonPath("/bin/true");
     CHECK(one(same, ValueType::Bytes, {}, ValueType::Bytes).error == "/bin/true did not start: is it Python 3.9 or newer?");
     std::string error;
@@ -290,6 +291,40 @@ void testFunctionNode()
     CHECK(loaded.graph.links().size() == 1);
     for (const auto& [i, n] : loaded.graph.nodes())
         CHECK(n->error().empty() && n->outputValue(0) == node.outputValue(0));
+}
+
+const FunctionSetup& example(std::string_view name)
+{
+    const auto& all = functionExamples();
+    const auto it = std::find_if(all.begin(), all.end(), [&](const FunctionExample& e) { return e.name == name; });
+    CHECK(it != all.end());
+    return it->setup;
+}
+
+void testFunctionExamples()
+{
+    // Mỗi mẫu chạy được ngay và ra đúng giá trị trong tài liệu gốc (FIPS 197 phụ lục A và B, RFC 8439).
+    const auto apply = [](const std::string& name, const Bytes& value) {
+        const FunctionSetup setup = example(name);
+        const CodeResult result = one(setup.code + "\nshared = transform\ndef transform(x):\n    return {'y': shared(x)['out']}\n", ValueType::State, value, ValueType::State);
+        CHECK(result.error.empty());
+        return result.error.empty() ? hex(stateData(result.values[0])) : result.error;
+    };
+    const StateShape block{true, 4, 4, 8, false, true};
+    CHECK(apply("S-box", makeState(block, unhex("193de3bea0f4e22b9ac68d2ae9f84808"))) == "d42711aee0bf98f1b8b45de51e415230");
+    CHECK(apply("ShiftRows", makeState(block, unhex("d42711aee0bf98f1b8b45de51e415230"))) == "d4bf5d30e0b452aeb84111f11e2798e5");
+    CHECK(apply("MixColumns", makeState(block, unhex("d4bf5d30e0b452aeb84111f11e2798e5"))) == "046681e5e0cb199a48f8d37a2806264c");
+    // Bit 1 tính từ bên phải đi tới bit 16.
+    CHECK(apply("Bit permutation", makeState({false, 64, 1, 1, false, false}, unhex("8000000000000003"))) == "8000000000010001");
+    // Mẫu ChaCha20 được kiểm tra bằng cả một khối, xem testBuildChaCha().
+    const FunctionSetup& keys = example("AES-128 key schedule");
+    for (const auto& [n, wanted] : {std::pair{"0", "2b7e151628aed2a6abf7158809cf4f3c"}, {"1", "a0fafe1788542cb123a339392a6c7605"}, {"10", "d014f9a8c9ee2589e13f0cc8b6630ca6"}}) {
+        const CodeResult result = call(keys.code, {{{"key", ValueType::Bytes}, unhex("2b7e151628aed2a6abf7158809cf4f3c")}, {{"n", ValueType::Number}, toBytes(n)}}, {{"k", ValueType::State}});
+        CHECK(result.error.empty() && hex(stateData(result.values[0])) == wanted);
+    }
+    // Đặt vào node: port và code khớp nhau.
+    for (const FunctionExample& e : functionExamples())
+        CHECK(readFunction(writeFunction(e.setup)) == e.setup);
 }
 
 void testFunctionRounds()
@@ -517,19 +552,9 @@ void testBuildChaCha()
     const NodeId start = addCode(bench, {{"key", ValueType::Bytes}, {"nonce", ValueType::Bytes}, {"counter", ValueType::Number}}, {{"s", ValueType::State}},
                                  "def transform(key, nonce, counter):\n    data = b'expand 32-byte k' + key + counter.to_bytes(4, 'little') + nonce\n"
                                  "    return {'s': State.load(data, 16, 32, order='little')}\n");
-    const NodeId rounds = addCode(bench, {{"s", ValueType::State}}, {{"out", ValueType::State}}, R"(def quarter(s, a, b, c, d):
-    s[a] += s[b]; s[d] = rotl(s[d] ^ s[a], 16, 32)
-    s[c] += s[d]; s[b] = rotl(s[b] ^ s[c], 12, 32)
-    s[a] += s[b]; s[d] = rotl(s[d] ^ s[a], 8, 32)
-    s[c] += s[d]; s[b] = rotl(s[b] ^ s[c], 7, 32)
-
-def transform(s):
-    for i in range(4):
-        quarter(s, i, i + 4, i + 8, i + 12)
-    for i in range(4):
-        quarter(s, i, 4 + (i + 1) % 4, 8 + (i + 2) % 4, 12 + (i + 3) % 4)
-    return {"out": s}
-)");
+    const NodeId rounds = bench.add("Function");
+    graph.find(rounds)->setStored(writeFunction(example("ChaCha20 double round")));
+    trustCode(graph.find(rounds)->codeKey());
     const NodeId sum = addCode(bench, {{"a", ValueType::State}, {"b", ValueType::State}}, {{"out", ValueType::Bytes}},
                                "def transform(a, b):\n    for i in range(16):\n        a[i] += b[i]\n    return {'out': a.to_bytes()}\n");
     Bytes key(32);
@@ -561,6 +586,7 @@ void functionTests()
     testFunctionState();
     testFunctionErrors();
     testFunctionNode();
+    testFunctionExamples();
     testFunctionRounds();
     testCodeTrust();
     testBuildAes();

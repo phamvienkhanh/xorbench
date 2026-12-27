@@ -2030,6 +2030,920 @@ const std::vector<Sample>& samples()
   "zoom": 1.0
 }
 )json"},
+        {"Build AES from its layers", "State, Function and Repeat nodes against the built-in AES", R"json({
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 1,
+      "input": "data",
+      "output": "data",
+      "to": 3
+    },
+    {
+      "from": 3,
+      "input": "a",
+      "output": "state",
+      "to": 7
+    },
+    {
+      "from": 2,
+      "input": "input 1",
+      "output": "data",
+      "to": 4
+    },
+    {
+      "from": 2,
+      "input": "input 1",
+      "output": "data",
+      "to": 5
+    },
+    {
+      "from": 4,
+      "input": "b",
+      "output": "output 1",
+      "to": 7
+    },
+    {
+      "from": 8,
+      "input": "input 1",
+      "output": "output 1",
+      "to": 9
+    },
+    {
+      "from": 9,
+      "input": "input 1",
+      "output": "output 1",
+      "to": 10
+    },
+    {
+      "from": 10,
+      "input": "a",
+      "output": "output 1",
+      "to": 11
+    },
+    {
+      "from": 6,
+      "input": "b",
+      "output": "output 1",
+      "to": 11
+    },
+    {
+      "from": 12,
+      "input": "input 1",
+      "output": "output 1",
+      "to": 13
+    },
+    {
+      "from": 13,
+      "input": "a",
+      "output": "output 1",
+      "to": 14
+    },
+    {
+      "from": 5,
+      "input": "b",
+      "output": "output 1",
+      "to": 14
+    },
+    {
+      "from": 14,
+      "input": "data",
+      "output": "result",
+      "to": 15
+    },
+    {
+      "from": 1,
+      "input": "plaintext",
+      "output": "data",
+      "to": 16
+    },
+    {
+      "from": 2,
+      "input": "key",
+      "output": "data",
+      "to": 16
+    },
+    {
+      "from": 15,
+      "input": "a",
+      "output": "data",
+      "to": 17
+    },
+    {
+      "from": 16,
+      "input": "b",
+      "output": "ciphertext",
+      "to": 17
+    },
+    {
+      "from": 19,
+      "input": "input 1",
+      "output": "port 1",
+      "to": 6
+    },
+    {
+      "from": 2,
+      "input": "port 1",
+      "output": "data",
+      "to": 19
+    },
+    {
+      "from": 7,
+      "input": "port 2",
+      "output": "result",
+      "to": 19
+    },
+    {
+      "from": 11,
+      "input": "port 1",
+      "output": "result",
+      "to": 20
+    },
+    {
+      "from": 20,
+      "input": "input 1",
+      "output": "port 1",
+      "to": 12
+    },
+    {
+      "from": 19,
+      "input": "start",
+      "output": "port 2",
+      "to": 21
+    },
+    {
+      "from": 21,
+      "input": "input 1",
+      "output": "value",
+      "to": 8
+    },
+    {
+      "from": 11,
+      "input": "next",
+      "output": "result",
+      "to": 21
+    },
+    {
+      "from": 22,
+      "input": "a",
+      "output": "round",
+      "to": 23
+    },
+    {
+      "from": 23,
+      "input": "input 2",
+      "output": "result",
+      "to": 6
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "group": 18,
+      "id": 24,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "One round of AES. The group runs it nine times, and Previous Round carries the state over.\nSelect a Function node to read or change its code: edit the S-box or drop MixColumns to design your own cipher.",
+      "numbers": {
+        "height": 477,
+        "width": 2310
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -320.0,
+      "y": -130.0
+    },
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 25,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "AES-128 built from its layers.\nThe state is a 4x4 matrix of bytes. The first key is added here, nine full rounds run in the group, and the last round has no MixColumns.\nThe last node compares the result with the built-in AES. Double-click the group to look inside.",
+      "numbers": {
+        "height": 967,
+        "width": 2600
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -130.0
+    },
+    {
+      "choices": {},
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {
+        "data": "3243f6a8885a308d313198a2e0370734"
+      },
+      "labels": {},
+      "name": "Plaintext, 16 bytes",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 275.0
+    },
+    {
+      "choices": {},
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {
+        "data": "2b7e151628aed2a6abf7158809cf4f3c"
+      },
+      "labels": {},
+      "name": "Key, 16 bytes",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 464.0
+    },
+    {
+      "choices": {
+        "Byte order": "Big endian",
+        "Element size": "8 bits",
+        "Fill": "By columns",
+        "Shape": "Matrix"
+      },
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "name": "Fill the state by columns",
+      "numbers": {
+        "Columns": 4,
+        "Length": 16,
+        "Rows": 4
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "State",
+      "x": 290.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 4,
+      "inputLabels": {
+        "input 1": "key",
+        "input 2": "n"
+      },
+      "inputs": {
+        "input 1": "",
+        "input 10": "",
+        "input 11": "",
+        "input 12": "",
+        "input 13": "",
+        "input 14": "",
+        "input 15": "",
+        "input 16": "",
+        "input 2": "0",
+        "input 3": "",
+        "input 4": "",
+        "input 5": "",
+        "input 6": "",
+        "input 7": "",
+        "input 8": "",
+        "input 9": ""
+      },
+      "labels": {
+        "output 1": "k"
+      },
+      "name": "Round key 0",
+      "numbers": {
+        "Time limit": 10
+      },
+      "stored": "696e2030206b65792062797465730a696e2031206e206e756d6265720a6f75742030206b2073746174650a0a646566206d616b655f626f7828293a0a20202020626f78203d205b5d0a20202020666f72207820696e2072616e676528323536293a0a202020202020202079203d206e65787428287920666f72207920696e2072616e676528323536292069662067665f6d756c28782c207929203d3d2031292c2030290a2020202020202020626f782e617070656e642879205e20726f746c28792c20312c203829205e20726f746c28792c20322c203829205e20726f746c28792c20332c203829205e20726f746c28792c20342c203829205e2030783633290a2020202072657475726e20626f780a0a424f58203d206d616b655f626f7828290a0a646566207472616e73666f726d286b65792c206e293a0a20202020776f726473203d205b6c697374286b65795b693a692b345d2920666f72206920696e2072616e676528302c2031362c2034295d0a2020202072636f6e203d20310a20202020666f72206920696e2072616e676528342c2034202a206e202b2034293a0a202020202020202074203d20776f7264735b692d315d0a20202020202020206966206920252034203d3d20303a0a20202020202020202020202074203d205b424f585b625d20666f72206220696e20745b313a5d202b20745b3a315d5d0a202020202020202020202020745b305d205e3d2072636f6e0a20202020202020202020202072636f6e203d2067665f6d756c2872636f6e2c2032290a2020202020202020776f7264732e617070656e64285b61205e206220666f7220612c206220696e207a697028776f7264735b692d345d2c2074295d290a2020202064617461203d206279746573286220666f7220776f726420696e20776f7264735b342a6e3a342a6e2b345d20666f72206220696e20776f7264290a2020202072657475726e207b226b223a2053746174652e6c6f616428646174612c2028342c2034292c20382c2066696c6c3d22636f6c756d6e7322297d0a",
+      "toggles": {},
+      "type": "Function",
+      "x": 290.0,
+      "y": 208.0
+    },
+    {
+      "choices": {},
+      "id": 5,
+      "inputLabels": {
+        "input 1": "key",
+        "input 2": "n"
+      },
+      "inputs": {
+        "input 1": "",
+        "input 10": "",
+        "input 11": "",
+        "input 12": "",
+        "input 13": "",
+        "input 14": "",
+        "input 15": "",
+        "input 16": "",
+        "input 2": "10",
+        "input 3": "",
+        "input 4": "",
+        "input 5": "",
+        "input 6": "",
+        "input 7": "",
+        "input 8": "",
+        "input 9": ""
+      },
+      "labels": {
+        "output 1": "k"
+      },
+      "name": "Round key 10",
+      "numbers": {
+        "Time limit": 10
+      },
+      "stored": "696e2030206b65792062797465730a696e2031206e206e756d6265720a6f75742030206b2073746174650a0a646566206d616b655f626f7828293a0a20202020626f78203d205b5d0a20202020666f72207820696e2072616e676528323536293a0a202020202020202079203d206e65787428287920666f72207920696e2072616e676528323536292069662067665f6d756c28782c207929203d3d2031292c2030290a2020202020202020626f782e617070656e642879205e20726f746c28792c20312c203829205e20726f746c28792c20322c203829205e20726f746c28792c20332c203829205e20726f746c28792c20342c203829205e2030783633290a2020202072657475726e20626f780a0a424f58203d206d616b655f626f7828290a0a646566207472616e73666f726d286b65792c206e293a0a20202020776f726473203d205b6c697374286b65795b693a692b345d2920666f72206920696e2072616e676528302c2031362c2034295d0a2020202072636f6e203d20310a20202020666f72206920696e2072616e676528342c2034202a206e202b2034293a0a202020202020202074203d20776f7264735b692d315d0a20202020202020206966206920252034203d3d20303a0a20202020202020202020202074203d205b424f585b625d20666f72206220696e20745b313a5d202b20745b3a315d5d0a202020202020202020202020745b305d205e3d2072636f6e0a20202020202020202020202072636f6e203d2067665f6d756c2872636f6e2c2032290a2020202020202020776f7264732e617070656e64285b61205e206220666f7220612c206220696e207a697028776f7264735b692d345d2c2074295d290a2020202064617461203d206279746573286220666f7220776f726420696e20776f7264735b342a6e3a342a6e2b345d20666f72206220696e20776f7264290a2020202072657475726e207b226b223a2053746174652e6c6f616428646174612c2028342c2034292c20382c2066696c6c3d22636f6c756d6e7322297d0a",
+      "toggles": {},
+      "type": "Function",
+      "x": 290.0,
+      "y": 390.0
+    },
+    {
+      "choices": {},
+      "group": 18,
+      "id": 6,
+      "inputLabels": {
+        "input 1": "key",
+        "input 2": "n"
+      },
+      "inputs": {
+        "input 1": "",
+        "input 10": "",
+        "input 11": "",
+        "input 12": "",
+        "input 13": "",
+        "input 14": "",
+        "input 15": "",
+        "input 16": "",
+        "input 2": "",
+        "input 3": "",
+        "input 4": "",
+        "input 5": "",
+        "input 6": "",
+        "input 7": "",
+        "input 8": "",
+        "input 9": ""
+      },
+      "labels": {
+        "output 1": "k"
+      },
+      "name": "Round key of this round",
+      "numbers": {
+        "Time limit": 10
+      },
+      "stored": "696e2030206b65792062797465730a696e2031206e206e756d6265720a6f75742030206b2073746174650a0a646566206d616b655f626f7828293a0a20202020626f78203d205b5d0a20202020666f72207820696e2072616e676528323536293a0a202020202020202079203d206e65787428287920666f72207920696e2072616e676528323536292069662067665f6d756c28782c207929203d3d2031292c2030290a2020202020202020626f782e617070656e642879205e20726f746c28792c20312c203829205e20726f746c28792c20322c203829205e20726f746c28792c20332c203829205e20726f746c28792c20342c203829205e2030783633290a2020202072657475726e20626f780a0a424f58203d206d616b655f626f7828290a0a646566207472616e73666f726d286b65792c206e293a0a20202020776f726473203d205b6c697374286b65795b693a692b345d2920666f72206920696e2072616e676528302c2031362c2034295d0a2020202072636f6e203d20310a20202020666f72206920696e2072616e676528342c2034202a206e202b2034293a0a202020202020202074203d20776f7264735b692d315d0a20202020202020206966206920252034203d3d20303a0a20202020202020202020202074203d205b424f585b625d20666f72206220696e20745b313a5d202b20745b3a315d5d0a202020202020202020202020745b305d205e3d2072636f6e0a20202020202020202020202072636f6e203d2067665f6d756c2872636f6e2c2032290a2020202020202020776f7264732e617070656e64285b61205e206220666f7220612c206220696e207a697028776f7264735b692d345d2c2074295d290a2020202064617461203d206279746573286220666f7220776f726420696e20776f7264735b342a6e3a342a6e2b345d20666f72206220696e20776f7264290a2020202072657475726e207b226b223a2053746174652e6c6f616428646174612c2028342c2034292c20382c2066696c6c3d22636f6c756d6e7322297d0a",
+      "toggles": {},
+      "type": "Function",
+      "x": 300.0,
+      "y": 62.0
+    },
+    {
+      "choices": {
+        "Type": "State"
+      },
+      "id": 7,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "name": "AddRoundKey",
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "Allow different lengths": false
+      },
+      "type": "XOR",
+      "x": 580.0,
+      "y": 142.0
+    },
+    {
+      "choices": {},
+      "group": 18,
+      "id": 8,
+      "inputLabels": {
+        "input 1": "s"
+      },
+      "inputs": {
+        "input 1": "",
+        "input 10": "",
+        "input 11": "",
+        "input 12": "",
+        "input 13": "",
+        "input 14": "",
+        "input 15": "",
+        "input 16": "",
+        "input 2": "",
+        "input 3": "",
+        "input 4": "",
+        "input 5": "",
+        "input 6": "",
+        "input 7": "",
+        "input 8": "",
+        "input 9": ""
+      },
+      "labels": {
+        "output 1": "out"
+      },
+      "name": "SubBytes",
+      "numbers": {
+        "Time limit": 10
+      },
+      "stored": "696e203020732073746174650a6f75742030206f75742073746174650a0a23205468652041455320532d626f783a20696e7665727420696e20474628325e38292c207468656e206d69782074686520626974732e0a2320466f7220796f7572206f776e20532d626f782c207772697465207468652076616c75657320686572653a20424f58203d205b3078432c203078352c202e2e2e5d0a646566206d616b655f626f7828293a0a20202020626f78203d205b5d0a20202020666f72207820696e2072616e676528323536293a0a202020202020202079203d206e65787428287920666f72207920696e2072616e676528323536292069662067665f6d756c28782c207929203d3d2031292c2030290a2020202020202020626f782e617070656e642879205e20726f746c28792c20312c203829205e20726f746c28792c20322c203829205e20726f746c28792c20332c203829205e20726f746c28792c20342c203829205e2030783633290a2020202072657475726e20626f780a0a424f58203d206d616b655f626f7828290a0a646566207472616e73666f726d2873293a0a202020206f7574203d20732e636f707928290a20202020666f72207220696e2072616e676528732e726f7773293a0a2020202020202020666f72206320696e2072616e676528732e636f6c73293a0a2020202020202020202020206f75745b725d5b635d203d20424f585b735b725d5b635d5d0a2020202072657475726e207b226f7574223a206f75747d0a",
+      "toggles": {},
+      "type": "Function",
+      "x": 1170.0,
+      "y": 151.0
+    },
+    {
+      "choices": {},
+      "group": 18,
+      "id": 9,
+      "inputLabels": {
+        "input 1": "s"
+      },
+      "inputs": {
+        "input 1": "",
+        "input 10": "",
+        "input 11": "",
+        "input 12": "",
+        "input 13": "",
+        "input 14": "",
+        "input 15": "",
+        "input 16": "",
+        "input 2": "",
+        "input 3": "",
+        "input 4": "",
+        "input 5": "",
+        "input 6": "",
+        "input 7": "",
+        "input 8": "",
+        "input 9": ""
+      },
+      "labels": {
+        "output 1": "out"
+      },
+      "name": "ShiftRows",
+      "numbers": {
+        "Time limit": 10
+      },
+      "stored": "696e203020732073746174650a6f75742030206f75742073746174650a0a646566207472616e73666f726d2873293a0a202020206f7574203d20732e636f707928290a20202020666f72207220696e2072616e676528732e726f7773293a0a2020202020202020666f72206320696e2072616e676528732e636f6c73293a0a2020202020202020202020206f75745b725d5b635d203d20735b725d5b63202b20725d2020232074686520636f6c756d6e2077726170732061726f756e640a2020202072657475726e207b226f7574223a206f75747d0a",
+      "toggles": {},
+      "type": "Function",
+      "x": 1460.0,
+      "y": 142.0
+    },
+    {
+      "choices": {},
+      "group": 18,
+      "id": 10,
+      "inputLabels": {
+        "input 1": "s"
+      },
+      "inputs": {
+        "input 1": "",
+        "input 10": "",
+        "input 11": "",
+        "input 12": "",
+        "input 13": "",
+        "input 14": "",
+        "input 15": "",
+        "input 16": "",
+        "input 2": "",
+        "input 3": "",
+        "input 4": "",
+        "input 5": "",
+        "input 6": "",
+        "input 7": "",
+        "input 8": "",
+        "input 9": ""
+      },
+      "labels": {
+        "output 1": "out"
+      },
+      "name": "MixColumns",
+      "numbers": {
+        "Time limit": 10
+      },
+      "stored": "696e203020732073746174650a6f75742030206f75742073746174650a0a646566207472616e73666f726d2873293a0a202020206f7574203d20732e636f707928290a20202020666f72207220696e2072616e67652834293a0a2020202020202020666f72206320696e2072616e676528732e636f6c73293a0a2020202020202020202020206f75745b725d5b635d203d2067665f6d756c28322c20735b725d5b635d29205e2067665f6d756c28332c20735b722b315d5b635d29205e20735b722b325d5b635d205e20735b722b335d5b635d0a2020202072657475726e207b226f7574223a206f75747d0a",
+      "toggles": {},
+      "type": "Function",
+      "x": 1750.0,
+      "y": 139.0
+    },
+    {
+      "choices": {
+        "Type": "State"
+      },
+      "group": 18,
+      "id": 11,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "name": "AddRoundKey",
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "Allow different lengths": false
+      },
+      "type": "XOR",
+      "x": 590.0,
+      "y": 63.0
+    },
+    {
+      "choices": {},
+      "id": 12,
+      "inputLabels": {
+        "input 1": "s"
+      },
+      "inputs": {
+        "input 1": "",
+        "input 10": "",
+        "input 11": "",
+        "input 12": "",
+        "input 13": "",
+        "input 14": "",
+        "input 15": "",
+        "input 16": "",
+        "input 2": "",
+        "input 3": "",
+        "input 4": "",
+        "input 5": "",
+        "input 6": "",
+        "input 7": "",
+        "input 8": "",
+        "input 9": ""
+      },
+      "labels": {
+        "output 1": "out"
+      },
+      "name": "SubBytes",
+      "numbers": {
+        "Time limit": 10
+      },
+      "stored": "696e203020732073746174650a6f75742030206f75742073746174650a0a23205468652041455320532d626f783a20696e7665727420696e20474628325e38292c207468656e206d69782074686520626974732e0a2320466f7220796f7572206f776e20532d626f782c207772697465207468652076616c75657320686572653a20424f58203d205b3078432c203078352c202e2e2e5d0a646566206d616b655f626f7828293a0a20202020626f78203d205b5d0a20202020666f72207820696e2072616e676528323536293a0a202020202020202079203d206e65787428287920666f72207920696e2072616e676528323536292069662067665f6d756c28782c207929203d3d2031292c2030290a2020202020202020626f782e617070656e642879205e20726f746c28792c20312c203829205e20726f746c28792c20322c203829205e20726f746c28792c20332c203829205e20726f746c28792c20342c203829205e2030783633290a2020202072657475726e20626f780a0a424f58203d206d616b655f626f7828290a0a646566207472616e73666f726d2873293a0a202020206f7574203d20732e636f707928290a20202020666f72207220696e2072616e676528732e726f7773293a0a2020202020202020666f72206320696e2072616e676528732e636f6c73293a0a2020202020202020202020206f75745b725d5b635d203d20424f585b735b725d5b635d5d0a2020202072657475726e207b226f7574223a206f75747d0a",
+      "toggles": {},
+      "type": "Function",
+      "x": 1160.0,
+      "y": 241.0
+    },
+    {
+      "choices": {},
+      "id": 13,
+      "inputLabels": {
+        "input 1": "s"
+      },
+      "inputs": {
+        "input 1": "",
+        "input 10": "",
+        "input 11": "",
+        "input 12": "",
+        "input 13": "",
+        "input 14": "",
+        "input 15": "",
+        "input 16": "",
+        "input 2": "",
+        "input 3": "",
+        "input 4": "",
+        "input 5": "",
+        "input 6": "",
+        "input 7": "",
+        "input 8": "",
+        "input 9": ""
+      },
+      "labels": {
+        "output 1": "out"
+      },
+      "name": "ShiftRows",
+      "numbers": {
+        "Time limit": 10
+      },
+      "stored": "696e203020732073746174650a6f75742030206f75742073746174650a0a646566207472616e73666f726d2873293a0a202020206f7574203d20732e636f707928290a20202020666f72207220696e2072616e676528732e726f7773293a0a2020202020202020666f72206320696e2072616e676528732e636f6c73293a0a2020202020202020202020206f75745b725d5b635d203d20735b725d5b63202b20725d2020232074686520636f6c756d6e2077726170732061726f756e640a2020202072657475726e207b226f7574223a206f75747d0a",
+      "toggles": {},
+      "type": "Function",
+      "x": 1450.0,
+      "y": 248.0
+    },
+    {
+      "choices": {
+        "Type": "State"
+      },
+      "id": 14,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "name": "AddRoundKey",
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "Allow different lengths": false
+      },
+      "type": "XOR",
+      "x": 1740.0,
+      "y": 285.0
+    },
+    {
+      "choices": {},
+      "id": 15,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "name": "Ciphertext",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 2030.0,
+      "y": 287.0
+    },
+    {
+      "choices": {
+        "Mode": "ECB"
+      },
+      "id": 16,
+      "inputLabels": {},
+      "inputs": {
+        "aad": "",
+        "iv": "",
+        "key": "",
+        "plaintext": ""
+      },
+      "labels": {},
+      "name": "The built-in AES",
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "PKCS#7 padding": false
+      },
+      "type": "AES Encrypt",
+      "x": 290.0,
+      "y": 609.0
+    },
+    {
+      "choices": {
+        "Compare as": "Bytes",
+        "Condition": "a = b"
+      },
+      "id": 17,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "name": "Are they the same?",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Compare",
+      "x": 2320.0,
+      "y": 337.0
+    },
+    {
+      "choices": {},
+      "id": 18,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Rounds 1 to 9",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Group",
+      "x": 870.0,
+      "y": 251.0
+    },
+    {
+      "choices": {},
+      "group": 18,
+      "id": 19,
+      "inputLabels": {
+        "port 1": "key",
+        "port 2": "state"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "key",
+        "port 2": "state"
+      },
+      "numbers": {},
+      "stored": "0001",
+      "toggles": {},
+      "type": "Group Inputs",
+      "x": 10.0,
+      "y": 166.0
+    },
+    {
+      "choices": {
+        "Repeat": "N times"
+      },
+      "group": 18,
+      "id": 20,
+      "inputLabels": {
+        "port 1": "state"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "state"
+      },
+      "numbers": {
+        "block size": 16,
+        "rounds": 9
+      },
+      "stored": "00",
+      "toggles": {
+        "Join all blocks": true,
+        "Join all lines": true,
+        "Join all rounds": false,
+        "Keep a table of rounds": false,
+        "Skip failed rounds": false
+      },
+      "type": "Group Outputs",
+      "x": 880.0,
+      "y": 28.0
+    },
+    {
+      "choices": {
+        "Type": "State"
+      },
+      "group": 18,
+      "id": 21,
+      "inputLabels": {},
+      "inputs": {
+        "next": "",
+        "start": ""
+      },
+      "labels": {},
+      "name": "State from the round before",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Previous Round",
+      "x": 880.0,
+      "y": 161.0
+    },
+    {
+      "choices": {},
+      "group": 18,
+      "id": 22,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Counts from 0",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Round Number",
+      "x": -280.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Operation": "a + b"
+      },
+      "group": 18,
+      "id": 23,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": "1"
+      },
+      "labels": {},
+      "name": "Round keys count from 1",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Math",
+      "x": 10.0,
+      "y": 0.0
+    }
+  ],
+  "pan": {
+    "x": 0.0,
+    "y": 0.0
+  },
+  "version": 1,
+  "zoom": 1.0
+}
+)json"},
     };
     return all;
 }

@@ -480,6 +480,12 @@ private:
     void setFunction(Node& node, const FunctionSetup& setup);
     void runCodeNow(Node& node);
     void applyCode();
+    void setCode(NodeId id, const std::string& code);
+    void editOutside(NodeId id);
+    void stopOutside(NodeId id);
+    void checkOutside();
+    void insertExample(NodeId id, const FunctionSetup& setup);
+    void drawPythonSettings();
     std::set<std::string> unknownCode() const;
     void askCode(const std::set<std::string>& asked);
     void allowCode(const std::set<std::string>& keys);
@@ -529,6 +535,15 @@ private:
     History history_;
     std::optional<std::pair<NodeId, std::string>> draftCode_;  // code đang gõ, node chưa dùng
     std::optional<std::pair<std::tuple<NodeId, bool, int>, std::string>> draftName_;  // tên port đang gõ: node, là input, slot
+    // Code đang mở bằng editor ngoài: file, nội dung đã dùng gần nhất, và giờ ghi của file lúc đó.
+    struct Outside {
+        std::filesystem::path file;
+        std::string code;
+        std::filesystem::file_time_type time;
+    };
+    std::map<NodeId, Outside> outside_;
+    std::future<std::string> pythonTest_;  // nút Test trong settings
+    std::string pythonTested_;
     int codeLine_ = 0;         // đưa con trỏ trong ô code tới dòng này, 0 = không
     bool keepTyping_ = false;  // quay lại ô code sau Ctrl+Enter
 

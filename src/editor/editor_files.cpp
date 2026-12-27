@@ -6,7 +6,6 @@
 #include <utility>
 
 #include "portable-file-dialogs.h"
-#include "core/code_trust.h"
 #include "project/samples.h"
 
 // Mở, lưu và rời project, bản nháp, và các hộp thoại chọn file.
@@ -214,10 +213,7 @@ std::optional<Project> Editor::readProject(const std::filesystem::path& path)
 // Mở như một project chưa lưu lần nào.
 void Editor::openSample(int index)
 {
-    pendingProject_ = importProject(samples()[static_cast<std::size_t>(index)].project, types_);
-    for (const auto& [id, node] : pendingProject_->graph.nodes())
-        if (node->codeRun() != nullptr)
-            trustCode(node->codeKey());  // đi kèm app
+    pendingProject_ = ::openSample(samples()[static_cast<std::size_t>(index)], types_);
     pendingFile_.clear();
     leaveProject(ProjectCommand::Open);
 }
@@ -428,6 +424,8 @@ void Editor::applyProject(Project project)
     draftCode_.reset();
     draftName_.reset();
     codeLine_ = 0;
+    while (!outside_.empty())
+        stopOutside(outside_.begin()->first);
     wireUnder_.reset();
     palette_ = {};
     paletteRun_ = nullptr;

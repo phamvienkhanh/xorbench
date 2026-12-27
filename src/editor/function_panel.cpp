@@ -2,10 +2,19 @@
 
 #include <algorithm>
 #include <cfloat>
+#include <cctype>
+#include <chrono>
+#include <fstream>
+#include <iterator>
 #include <utility>
+
+#include <unistd.h>
 
 #include "core/code_trust.h"
 #include "core/function.h"
+#include "core/function_examples.h"
+#include "core/open_outside.h"
+#include "core/python.h"
 #include "editor/panel_fields.h"
 #include "editor/widgets.h"
 #include "imgui_internal.h"
@@ -82,6 +91,12 @@ void Editor::applyCode()
     if (!draftCode_)
         return;
     const auto [id, code] = *std::exchange(draftCode_, std::nullopt);
+    setCode(id, code);
+}
+
+// Code do người dùng viết, nên được phép chạy luôn.
+void Editor::setCode(NodeId id, const std::string& code)
+{
     Node* node = graph_.find(id);
     if (node == nullptr || node->codeRun() == nullptr)
         return;
@@ -91,6 +106,138 @@ void Editor::applyCode()
     setup.code = code;
     setFunction(*node, setup);
     trustCode(node->codeKey());
+}
+
+// Thay cả code lẫn port bằng một đoạn mẫu.
+void Editor::insertExample(NodeId id, const FunctionSetup& setup)
+{
+    draftCode_.reset();
+    draftName_.reset();
+    Node& node = *graph_.find(id);
+    setFunction(node, setup);
+    allowCode({node.codeKey()});
+}
+
+namespace {
+
+std::string readAll(const std::filesystem::path& file)
+{
+    std::ifstream in(file, std::ios::binary);
+    return std::string(std::istreambuf_iterator<char>(in), {});
+}
+
+}  // namespace
+
+// Ghi code ra một file trong thư mục settings rồi mở nó. Không dùng /tmp, vì editor cài bằng Flatpak không thấy /tmp.
+void Editor::editOutside(NodeId id)
+{
+    applyCode();
+    const Node& node = *graph_.find(id);
+    std::string name;
+    for (const char c : node.name().empty() ? std::string("function") : node.name())
+        name += std::isalnum(static_cast<unsigned char>(c)) != 0 ? c : '_';
+    const std::filesystem::path folder = settingsFile_.parent_path() / "code";
+    const std::filesystem::path file = folder / (name.substr(0, 40) + "-" + std::to_string(getpid()) + "-" + std::to_string(id) + ".py");
+    const std::string code = readFunction(node.stored()).value_or(FunctionSetup{}).code;
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    std::ofstream(file, std::ios::binary) << code;
+    const auto time = std::filesystem::last_write_time(file, ec);
+    if (ec || readAll(file) != code) {
+        notify("Cannot write " + file.string(), true);
+        return;
+    }
+    outside_[id] = {file, code, time};
+    if (const std::string error = openOutside(settings_.editorCommand, std::filesystem::absolute(file)); !error.empty()) {
+        stopOutside(id);
+        notify(error + ". Choose an editor in Settings, Python", true);
+    }
+}
+
+void Editor::stopOutside(NodeId id)
+{
+    std::error_code ec;
+    if (const auto it = outside_.find(id); it != outside_.end()) {
+        std::filesystem::remove(it->second.file, ec);
+        outside_.erase(it);
+    }
+}
+
+// Khoảng mỗi giây: lấy code vừa lưu ở editor ngoài.
+void Editor::checkOutside()
+{
+    std::vector<NodeId> gone;
+    for (auto& [id, outside] : outside_) {
+        const Node* node = graph_.find(id);
+        if (node == nullptr) {
+            gone.push_back(id);
+            continue;
+        }
+        std::error_code ec;
+        const auto time = std::filesystem::last_write_time(outside.file, ec);
+        if (ec)  // editor đang thay file, hoặc file đã bị xóa
+            continue;
+        if (time != outside.time) {
+            // Editor có thể còn đang ghi dở.
+            if (std::filesystem::file_time_type::clock::now() - time < std::chrono::milliseconds(300))
+                continue;
+            outside.time = time;
+            outside.code = readAll(outside.file);
+            setCode(id, outside.code);
+        } else if (const std::string code = readFunction(node->stored()).value_or(FunctionSetup{}).code; code != outside.code) {
+            // Undo hoặc đoạn mẫu đã đổi code trong app.
+            outside.code = code;
+            std::ofstream(outside.file, std::ios::binary) << code;
+            outside.time = std::filesystem::last_write_time(outside.file, ec);
+        }
+    }
+    for (const NodeId id : gone)
+        stopOutside(id);
+}
+
+void Editor::drawPythonSettings()
+{
+    const auto field = [&](const char* label, const char* hint, std::string& value) {
+        ImGui::TextDisabled("%s", label);
+        ImGui::PushID(label);
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        ImGui::InputTextWithHint("##value", hint, &value);
+        const bool done = ImGui::IsItemDeactivatedAfterEdit();
+        ImGui::PopID();
+        return done;
+    };
+    if (field("PYTHON", "python3", settings_.pythonPath)) {
+        if (const char* home = std::getenv("HOME"); home != nullptr && settings_.pythonPath.starts_with("~/"))
+            settings_.pythonPath.replace(0, 1, home);
+        storeSettings();
+        setPythonPath(settings_.pythonPath);
+        pythonTested_.clear();
+        // Những node chưa chạy được thì thử lại.
+        for (const auto& [id, node] : graph_.nodes())
+            if (node->codeRun() != nullptr && node->codeAllowed() && !node->error().empty() && !node->busy())
+                node->runAction();
+    }
+    ImGui::TextWrapped("The program that runs Function nodes. Choose the one in a virtual environment to use its packages, such as numpy.");
+    if (pythonTest_.valid() && pythonTest_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+        pythonTested_ = pythonTest_.get();
+    ImGui::BeginDisabled(pythonTest_.valid());
+    if (ImGui::Button("Test", ImVec2(110.0f * scale_, 0))) {
+        pythonTested_.clear();
+        pythonTest_ = std::async(std::launch::async, [path = settings_.pythonPath] {
+            std::string error;
+            const std::string version = pythonVersion(path, error);
+            return error.empty() ? "Works: Python " + version : error;
+        });
+    }
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted(pythonTest_.valid() ? "Starting Python..." : pythonTested_.c_str());
+    ImGui::Spacing();
+    ImGui::Spacing();
+    if (field("CODE EDITOR", "The default app of this computer", settings_.editorCommand))
+        storeSettings();
+    ImGui::TextWrapped("The command behind \"Open in editor\", for example: code");
 }
 
 // Những đoạn code trong project chưa được phép chạy.
@@ -131,6 +278,7 @@ void Editor::drawCode(NodeId id, Node& node)
     if (draftCode_ && draftCode_->first != id)
         applyCode();
     const bool edited = draftCode_.has_value();
+    const bool outside = outside_.contains(id);
     std::string code = edited ? draftCode_->second : setup.code;
     const auto lines = static_cast<int>(std::count(code.begin(), code.end(), '\n')) + 1;
     const ImGuiStyle& style = ImGui::GetStyle();
@@ -148,8 +296,8 @@ void Editor::drawCode(NodeId id, Node& node)
     keepTyping_ = false;
     Typing typing{static_cast<int>(code.size()), &codeLine_};
     if (ImGui::InputTextMultiline("##code", &code, ImVec2(-FLT_MIN, height),
-                                  ImGuiInputTextFlags_AllowTabInput | ImGuiInputTextFlags_CallbackEdit | ImGuiInputTextFlags_CallbackAlways,
-                                  whileTyping, &typing))
+                                  (outside ? ImGuiInputTextFlags_ReadOnly : 0) | ImGuiInputTextFlags_AllowTabInput | ImGuiInputTextFlags_CallbackEdit | ImGuiInputTextFlags_CallbackAlways,
+                                  whileTyping, &typing) && !outside)
         draftCode_ = {id, code};
     const bool shortcut = ImGui::IsItemActive() || ImGui::IsItemDeactivated()
                               ? ImGui::GetIO().KeyCtrl && (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false))
@@ -201,6 +349,25 @@ void Editor::drawCode(NodeId id, Node& node)
     ImGui::SameLine();
     ImGui::AlignTextToFramePadding();
     ImGui::TextDisabled("%s", edited ? "Not used yet" : !node.status().empty() ? node.status().c_str() : node.error().empty() ? "Up to date" : "");
+
+    if (ImGui::Button(outside ? "Stop editing outside" : "Open in editor")) {
+        if (outside)
+            stopOutside(id);
+        else
+            editOutside(id);
+    }
+    if (outside)
+        ImGui::SetItemTooltip("Saving the file there updates this node. Stop to edit here again");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::BeginCombo("##example", "Insert example")) {
+        for (const FunctionExample& example : functionExamples()) {
+            if (ImGui::Selectable(example.name))
+                insertExample(id, example.setup);
+            ImGui::SetItemTooltip("%s. Replaces the code and the ports", example.about);
+        }
+        ImGui::EndCombo();
+    }
 
     if (!node.error().empty() && !edited) {
         ImGui::PushStyleColor(ImGuiCol_Text, theme_.errorText);
