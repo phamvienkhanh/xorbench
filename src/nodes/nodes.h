@@ -469,7 +469,9 @@ public:
     const CodeRun* codeRun() const override { return &run_; }
     const char* actionLabel() const override;
     bool actsInGroup() const override { return false; }
-    bool canAct() const override { return !waiting() && !inactive(); }
+    bool canAct() const override { return (!waiting() && !inactive()) || !codeAllowed(); }
+    std::string codeKey() const override;
+    bool codeAllowed() const override;
 
 private:
     // Mọi thứ quyết định kết quả của một lần gọi.
@@ -495,6 +497,7 @@ private:
     std::string act() override;
 
     std::optional<Done> done_;  // lần gọi gần nhất
+    mutable std::optional<Bytes> allowed_;  // stored() của lần gần nhất được phép, để không phải hash lại
     CodeRun run_;
 };
 

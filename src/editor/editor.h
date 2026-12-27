@@ -146,6 +146,8 @@ private:
         std::string text;
         const char* button;
         std::function<void()> action;
+        const char* no = "Cancel";
+        const char* title = "Group library";  // phải khác tên mọi panel
     };
 
     // Đang xem gì trong cửa sổ lớn.
@@ -478,6 +480,9 @@ private:
     void setFunction(Node& node, const FunctionSetup& setup);
     void runCodeNow(Node& node);
     void applyCode();
+    std::set<std::string> unknownCode() const;
+    void askCode(const std::set<std::string>& asked);
+    void allowCode(const std::set<std::string>& keys);
     void drawCross(ImVec2 min, float size) const;
     void clickHex(NodeId id, int input, std::size_t index, bool follow, int columns);
     void openDialog(NodeId id, int input);

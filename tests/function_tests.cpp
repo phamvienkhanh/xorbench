@@ -1,5 +1,6 @@
 #include "common.h"
 
+#include "core/code_trust.h"
 #include "core/python.h"
 #include "project/group.h"
 
@@ -16,6 +17,7 @@ void setCode(Node& node, const Ports& inputs, const Ports& outputs, const std::s
     for (const auto& [name, type] : outputs)
         setup.outputs.push_back({static_cast<int>(setup.outputs.size()), name, type});
     node.setStored(writeFunction(setup));
+    trustCode(node.codeKey());
 }
 
 NodeId addCode(Bench& bench, const Ports& inputs, const Ports& outputs, const std::string& code, NodeId group = 0)
@@ -224,6 +226,7 @@ void testFunctionNode()
     setup.inputs[2].type = ValueType::Number;
     setup.code = "def transform(s, s2, s3):\n    s[0][0] = s3 + len(s2)\n    return {'out': s}\n";
     node.setStored(writeFunction(setup));
+    trustCode(node.codeKey());
     finishJobs(graph);
     CHECK(node.status() == "Enter s3" && graph.linkTo(id, 0) != nullptr);
     node.setLocal(1, toBytes("ab"));
@@ -325,6 +328,61 @@ void testFunctionRounds()
     out.runAction();
     finishRepeats(graph, bench.placed);
     CHECK(out.status() == "Stopped" && std::chrono::steady_clock::now() - start < std::chrono::seconds(3));
+}
+
+void testCodeTrust()
+{
+    // Code chưa được phép thì không chạy, kể cả trong nhóm lặp. Đổi một ký tự là đoạn code khác.
+    const fs::path mark = tempDir() / "ran";
+    const std::string code = "def transform(x):\n    open(" + ("'" + mark.string() + "'") + ", 'a').write('x')\n    return {'y': x}\n";
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId id = bench.add("Function"), view = bench.add("Hex");
+    Node& node = *graph.find(id);
+    CHECK(node.codeAllowed());  // code có sẵn của node mới
+    const auto set = [&](const std::string& text) {
+        node.setStored(writeFunction({{{0, "x", ValueType::Bytes}}, {{0, "y", ValueType::Bytes}}, text}));
+        finishJobs(graph);
+    };
+    set(code);
+    CHECK(graph.connect(id, 0, view, 0));
+    finishJobs(graph);
+    CHECK(!node.codeAllowed() && !node.error().empty() && !fs::exists(mark) && std::string(node.actionLabel()) == "Allow");
+    const NodeId group = makeGroup(graph, bench.placed, {id}, builtinNodes()).id;
+    Node& out = *graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs));
+    out.setChoice(0, 1);
+    out.setNumber(0, 3);
+    finishRepeats(graph, bench.placed);
+    CHECK(!fs::exists(mark) && actionsIn(graph, bench.placed, group).empty());
+    out.setChoice(0, 0);
+
+    // Lưu rồi nạp cũng không thành được phép. Cho phép rồi thì mọi bản sao đều chạy.
+    node.runAction();
+    finishJobs(graph);
+    CHECK(node.codeAllowed() && node.error().empty() && readFile(mark) == "x");
+    Project project;
+    copyNodes(graph, bench.placed, {group}, true, project.graph, project.nodes, 0, 0, builtinNodes());
+    const std::string text = exportProject(project, builtinNodes());
+    const auto allowed = [](const Project& p) {
+        return std::all_of(p.graph.nodes().begin(), p.graph.nodes().end(), [](const auto& n) { return n.second->codeAllowed(); });
+    };
+    CHECK(allowed(importProject(text, builtinNodes())));
+    set(code + "\n");
+    CHECK(!node.codeAllowed() && readFile(mark) == "x");
+    set(code);
+    CHECK(node.codeAllowed());
+
+    // Danh sách được giữ lại cho lần mở app sau.
+    const fs::path list = tempDir() / "config" / "known_code";
+    keepTrusted(list);
+    trustCode("abc");
+    trustCode("abc");
+    trustCode("def");
+    CHECK(readFile(list) == "abc\ndef\n");
+    writeFile(list, "123\n");
+    keepTrusted(list);
+    CHECK(codeTrusted("123") && !codeTrusted("12"));
+    keepTrusted({});
 }
 
 constexpr const char* sboxCode = R"(def make_box():
@@ -504,6 +562,7 @@ void functionTests()
     testFunctionErrors();
     testFunctionNode();
     testFunctionRounds();
+    testCodeTrust();
     testBuildAes();
     testBuildPresent();
     testBuildChaCha();

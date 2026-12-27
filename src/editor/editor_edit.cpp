@@ -288,6 +288,7 @@ void Editor::paste()
 void Editor::insertNodes(const Project& source, const std::set<NodeId>& ids, ImVec2 move)
 {
     std::vector<ProjectNode> nodes = projectNodes();
+    const std::set<std::string> asked = unknownCode();
     selection_ = copyNodes(source.graph, source.nodes, ids, true, graph_, nodes, view_, 0.0f, types_);
     for (ProjectNode& p : nodes) {
         if (selection_.contains(p.id)) {
@@ -296,6 +297,7 @@ void Editor::insertNodes(const Project& source, const std::set<NodeId>& ids, ImV
         }
     }
     restorePlaced(nodes);
+    askCode(asked);
 }
 
 // Lưu nhóm đang chọn thành một file trong thư viện.
@@ -363,8 +365,10 @@ void Editor::runAction(NodeId id)
         repeated->runAction();
     else if (repeated != nullptr)
         queue_ = inFlowOrder(graph_, actionsIn(graph_, placed_, id));
+    else if (Node& node = *graph_.find(id); node.codeAllowed())
+        node.runAction();
     else
-        graph_.find(id)->runAction();
+        allowCode({node.codeKey()});
 }
 
 // Một lần kéo hoặc một lần nhập text là một bước, nên chờ thao tác xong mới ghi.

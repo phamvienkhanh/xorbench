@@ -6,6 +6,8 @@
 #include <iterator>
 #include <utility>
 
+#include "core/code_trust.h"
+
 #include "editor/node_view.h"
 #include "editor/widgets.h"
 #include "portable-file-dialogs.h"
@@ -19,6 +21,7 @@ Editor::Editor(const std::vector<NodeType>& types, std::filesystem::path setting
     const std::filesystem::path drafts = settingsFile_.parent_path() / "drafts";
     leftDrafts_ = leftDrafts(drafts);
     draftFile_ = newDraftFile(drafts);
+    keepTrusted(settingsFile_.parent_path() / "known_code");
     applyTheme();
 }
 

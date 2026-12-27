@@ -628,12 +628,12 @@ void Editor::drawProjectPrompt()
         savePending();
 }
 
-// Hỏi trước khi thay hoặc xóa một nhóm trong thư viện.
+// Hỏi trước khi thay hoặc xóa một nhóm trong thư viện, hoặc trước khi chạy code lạ.
 void Editor::drawQuestion()
 {
     if (!question_)
         return;
-    constexpr const char* title = "Group library";  // phải khác tên panel "Library"
+    const char* const title = question_->title;
     if (!ImGui::IsPopupOpen(title))
         ImGui::OpenPopup(title);
     std::function<void()> action;
@@ -646,7 +646,7 @@ void Editor::drawQuestion()
         const ImVec2 size(140.0f * scale_, 0);
         const bool yes = ImGui::Button(question_->button, size);
         ImGui::SameLine();
-        if (yes || ImGui::Button("Cancel", size) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
+        if (yes || ImGui::Button(question_->no, size) || ImGui::IsKeyPressed(ImGuiKey_Escape)) {
             if (yes)
                 action = question_->action;
             question_.reset();

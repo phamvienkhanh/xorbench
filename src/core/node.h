@@ -162,6 +162,9 @@ public:
 
     // Node chạy code: những gì lần chạy gần nhất để lại. stored() khi đó là FunctionSetup, xem core/function.h.
     virtual const CodeRun* codeRun() const { return nullptr; }
+    // Đoạn code của node là một đoạn đã được phép chạy, xem core/code_trust.h. codeKey() giống nhau khi code giống hệt.
+    virtual std::string codeKey() const { return {}; }
+    virtual bool codeAllowed() const { return true; }
 
     // Giá trị do nút hành động tạo ra (ví dụ byte ngẫu nhiên), được lưu cùng project.
     const Bytes& stored() const { return stored_; }

@@ -2,6 +2,10 @@
 
 #include <algorithm>
 
+#include <openssl/evp.h>
+
+#include "core/code_trust.h"
+
 namespace {
 
 constexpr const char* firstCode = R"(def transform(s):
@@ -95,10 +99,35 @@ bool FunctionNode::Call::operator==(const Call& other) const
                          [](const SharedBytes& a, const SharedBytes& b) { return a == b || *a == *b; });
 }
 
+std::string FunctionNode::codeKey() const
+{
+    const std::string code = readFunction(stored()).value_or(FunctionSetup{}).code;
+    unsigned char hash[32];
+    EVP_Digest(code.data(), code.size(), hash, nullptr, EVP_sha256(), nullptr);
+    constexpr char digits[] = "0123456789abcdef";
+    std::string key;
+    for (const unsigned char byte : hash) {
+        key += digits[byte >> 4];
+        key += digits[byte & 15];
+    }
+    return key;
+}
+
+bool FunctionNode::codeAllowed() const
+{
+    if (allowed_ == stored())
+        return true;
+    const std::optional<FunctionSetup> setup = readFunction(stored());
+    if (setup && setup->code != firstCode && !codeTrusted(codeKey()))
+        return false;
+    allowed_ = stored();
+    return true;
+}
+
 // Trong nhóm lặp thì đã ở luồng nền rồi: gọi thẳng, nhanh hơn nhiều so với tạo một việc cho mỗi vòng.
 bool FunctionNode::longInput() const
 {
-    return !BackgroundWork::active() && missing().empty() && !(done_ && done_->call == wantedCall());
+    return !BackgroundWork::active() && codeAllowed() && missing().empty() && !(done_ && done_->call == wantedCall());
 }
 
 void FunctionNode::takeExtras(Node& twin)
@@ -116,6 +145,8 @@ std::string FunctionNode::compute(const std::vector<bool>&, std::vector<Bytes>& 
         return std::string{};
     };
     run_ = {};
+    if (!codeAllowed())
+        return "This code came from elsewhere. Read it, then press Allow to run it";
     if (const std::string status = missing(); !status.empty())
         return wait(status);
     const std::int64_t limit = numbers()[0].value.value_or(10);
@@ -152,11 +183,16 @@ std::string FunctionNode::compute(const std::vector<bool>&, std::vector<Bytes>& 
 
 const char* FunctionNode::actionLabel() const
 {
-    return busy() ? "Stop" : done_ && done_->result.stopped ? "Run again" : nullptr;
+    return !codeAllowed() ? "Allow" : busy() ? "Stop" : done_ && done_->result.stopped ? "Run again" : nullptr;
 }
 
 std::string FunctionNode::act()
 {
+    if (!codeAllowed()) {
+        trustCode(codeKey());
+        recompute();
+        return {};
+    }
     if (busy()) {
         stopCompute();
         return {};

@@ -4,6 +4,7 @@
 #include <cfloat>
 #include <utility>
 
+#include "core/code_trust.h"
 #include "core/function.h"
 #include "editor/panel_fields.h"
 #include "editor/widgets.h"
@@ -85,8 +86,43 @@ void Editor::applyCode()
     if (node == nullptr || node->codeRun() == nullptr)
         return;
     FunctionSetup setup = readFunction(node->stored()).value_or(FunctionSetup{});
+    if (setup.code == code)
+        return;
     setup.code = code;
     setFunction(*node, setup);
+    trustCode(node->codeKey());
+}
+
+// Những đoạn code trong project chưa được phép chạy.
+std::set<std::string> Editor::unknownCode() const
+{
+    std::set<std::string> keys;
+    for (const auto& [id, node] : graph_.nodes())
+        if (!node->codeAllowed())
+            keys.insert(node->codeKey());
+    return keys;
+}
+
+// Hỏi một lần cho mọi đoạn code vừa vào project, trừ những đoạn đã hỏi rồi.
+void Editor::askCode(const std::set<std::string>& asked)
+{
+    std::set<std::string> keys = unknownCode();
+    std::erase_if(keys, [&](const std::string& key) { return asked.contains(key); });
+    if (keys.empty())
+        return;
+    question_ = Question{"This contains Python code that was not written on this computer.\n"
+                         "Code can read, change and delete your files. Run it only if you trust where it came from.\n"
+                         "To read it first, choose Not now and select a Function node.",
+                         "Run code", [this, keys] { allowCode(keys); }, "Not now", "Python code"};
+}
+
+void Editor::allowCode(const std::set<std::string>& keys)
+{
+    for (const std::string& key : keys)
+        trustCode(key);
+    for (const auto& [id, node] : graph_.nodes())
+        if (node->codeRun() != nullptr && keys.contains(node->codeKey()))
+            node->setStored(Bytes(node->stored()));  // tính lại
 }
 
 void Editor::drawCode(NodeId id, Node& node)
@@ -150,14 +186,17 @@ void Editor::drawCode(NodeId id, Node& node)
     }
     draw->PopClipRect();
 
+    const bool allow = !edited && !node.codeAllowed();
     const bool stop = node.busy();
-    if (ImGui::Button(stop ? "Stop" : "Run", ImVec2(110.0f * scale_, 0))) {
-        if (stop)
+    if (ImGui::Button(allow ? "Allow" : stop ? "Stop" : "Run", ImVec2(110.0f * scale_, 0))) {
+        if (allow)
+            allowCode({node.codeKey()});
+        else if (stop)
             node.runAction();
         else
             runCodeNow(node);
     }
-    if (!stop)
+    if (!stop && !allow)
         ImGui::SetItemTooltip("Ctrl+Enter in the code");
     ImGui::SameLine();
     ImGui::AlignTextToFramePadding();
@@ -187,7 +226,7 @@ void Editor::runCodeNow(Node& node)
 {
     const Bytes before = node.stored();
     applyCode();
-    if (node.stored() == before && !node.busy())
+    if (node.stored() == before && !node.busy() && node.codeAllowed())
         node.runAction();
 }
 
