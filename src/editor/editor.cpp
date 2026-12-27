@@ -644,6 +644,10 @@ bool Editor::openProjectDialog(DialogPurpose purpose)
         return false;
     }
     dialogPurpose_ = purpose;
+    if (purpose == DialogPurpose::SaveCsv) {
+        saveFile_ = std::make_unique<pfd::save_file>("Save table", "rounds.csv", std::vector<std::string>{"CSV", "*.csv", "All files", "*"});
+        return true;
+    }
     const std::vector<std::string> filters = {"XorBench project", "*.json", "All files", "*"};
     if (purpose == DialogPurpose::OpenProject)
         openFile_ = std::make_unique<pfd::open_file>("Open project", projectFile_.string(), filters);
@@ -680,6 +684,12 @@ void Editor::finishDialog(const std::string& path)
     case DialogPurpose::OpenProject:
         openFrom(path);
         break;
+    case DialogPurpose::SaveCsv: {
+        const bool saved = replaceFile(path, csv_);
+        notify((saved ? "Saved " : "Cannot write ") + path, !saved);
+        csv_.clear();
+        break;
+    }
     case DialogPurpose::SaveProject: {
         const bool saved = saveTo(path);
         if (savingPending_)

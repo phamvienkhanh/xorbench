@@ -39,6 +39,7 @@ add_library(xorbench_core STATIC
     src/core/evaluator.cpp
     src/core/group_end.cpp
     src/core/round.cpp
+    src/core/round_table.cpp
 )
 target_include_directories(xorbench_core PUBLIC src)
 target_link_libraries(xorbench_core PUBLIC Threads::Threads)
@@ -98,6 +99,7 @@ add_executable(xorbench
     src/editor/canvas.cpp
     src/editor/footer.cpp
     src/editor/panels.cpp
+    src/editor/viewer.cpp
     src/editor/widgets.cpp
 )
 target_include_directories(xorbench SYSTEM PRIVATE ${PFD_DIR})

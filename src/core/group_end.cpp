@@ -40,7 +40,8 @@ std::vector<Toggle> joinToggles(GroupRole role)
     if (role != GroupRole::Outputs)
         return {};
     return {{"Join all rounds", false, false, false}, {"Join all blocks", true, false, false},
-            {"Join all lines", true, false, false}, {"Skip failed rounds", false, false, false}};
+            {"Join all lines", true, false, false}, {"Skip failed rounds", false, false, false},
+            {"Keep a table of rounds", false, false, false}};
 }
 
 }  // namespace

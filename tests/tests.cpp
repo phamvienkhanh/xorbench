@@ -3451,6 +3451,52 @@ void testRepeatSkip()
     CHECK(toString(g.find(last)->outputValue(0)) == "abc" && end.status() == "Ran 6 rounds, 3 failed");
 }
 
+void testRoundTable()
+{
+    // Cắt theo dòng: cột đầu là dòng của vòng đó, vòng lỗi chỉ có lý do.
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId lines = bench.add("Text"), decode = bench.add("Decode"), length = bench.add("Length");
+    CHECK(graph.connect(lines, 0, decode, 0) && graph.connect(decode, 0, length, 0));
+    graph.find(decode)->setChoice(0, 2);
+    graph.find(lines)->setLocal(0, toBytes("6162\nzz\n61\n616263646566676869\n"));
+    const NodeId group = makeGroup(graph, bench.placed, {decode, length}, builtinNodes()).id;
+    auto& out = static_cast<GroupEndNode&>(*graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs)));
+    CHECK(addPort(out) && addPort(out) && graph.connect(decode, 0, endOf(graph, bench.placed, group, GroupRole::Outputs), 0));
+    CHECK(graph.connect(length, 0, endOf(graph, bench.placed, group, GroupRole::Outputs), 1));
+    out.setOutputLabel(0, "decoded, \"raw\"");
+    out.setOutputLabel(1, "size");
+    out.setChoice(0, 3);
+    out.setToggle(3, true);
+    finishRepeats(graph, bench.placed);
+    CHECK(out.result() && out.result()->table.rows.empty());
+    out.setToggle(4, true);
+    evaluateGroups(graph, bench.placed, builtinNodes());
+    finishRepeats(graph, bench.placed);
+    const RoundTable& table = out.result()->table;
+    CHECK(table.columns.size() == 3 && table.columns[1].name == "decoded, \"raw\"" && table.rows.size() == 4 && !table.cut);
+    CHECK(cellText(table, table.rows[0], 0, 64) == "6162" && cellText(table, table.rows[0], 1, 64) == "6162"
+          && cellText(table, table.rows[3], 1, 4) == "61626364... (9 bytes)");
+    CHECK(!table.rows[1].cells[1].present && table.rows[1].error.find("Bad character") != std::string::npos);
+    CHECK((pickRows(table, "", false, 2, false) == std::vector<int>{1, 2, 0, 3}) && (pickRows(table, "", true, 2, true) == std::vector<int>{3, 0, 2}));
+    CHECK((pickRows(table, "BAD char", false, RoundColumn, false) == std::vector<int>{1}) && (pickRows(table, "6162", false, RoundColumn, true) == std::vector<int>{3, 0}));
+    CHECK(toCsv(table, {0, 1}).starts_with("round,text,\"decoded, \"\"raw\"\"\",size,error\r\n1,6162,6162,2,\r\n2,zz,,,"));
+
+    // Chạy nhiều luồng thì các hàng vẫn đúng thứ tự, và chỉ giữ những vòng đầu.
+    PinSearch search;
+    auto& end = static_cast<GroupEndNode&>(search.end(GroupRole::Outputs));
+    end.setNumber(Rounds, RoundTable::maxRows + 500);
+    end.setToggle(4, true);
+    search.finish();
+    const RoundTable& pins = end.result()->table;
+    CHECK(pins.cut && static_cast<std::int64_t>(pins.rows.size()) == RoundTable::maxRows);
+    bool ordered = true;
+    for (std::size_t i = 0; i < pins.rows.size(); ++i)
+        ordered = ordered && pins.rows[i].round == static_cast<std::int64_t>(i);
+    CHECK(ordered && cellText(pins, pins.rows[427], 0, 64) == "0427" && cellText(pins, pins.rows[427], 1, 64) == "true");
+    CHECK((pickRows(pins, "", false, 1, true).front() == 427));
+}
+
 void testRepeatRounds()
 {
     Bench bench;
@@ -4363,6 +4409,7 @@ int main()
     testRepeatView();
     testRepeatParallel();
     testRepeatSkip();
+    testRoundTable();
     testRepeatRounds();
     testRepeatBlocks();
     testNodeGroups();

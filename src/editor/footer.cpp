@@ -187,6 +187,7 @@ void Editor::drawFooter()
 
     drawProjectMenu(ImVec2(menuX, min.y));
     drawSettings();
+    drawViewer();
     drawProjectPrompt();
     drawQuestion();
     drawRestorePrompt();

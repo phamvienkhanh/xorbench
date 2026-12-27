@@ -676,3 +676,10 @@ Chi tiết đã chốt:
 - công tắc `Skip failed rounds` trong panel của nhóm lặp, mặc định tắt. Vòng lỗi không góp gì vào kết quả, output không ghép thì lấy của vòng thành công sau cùng, `Previous Round` giữ giá trị cũ.
 - nhóm ghi số vòng lỗi, ví dụ `Ran 100 rounds, 99 failed`. Mọi vòng đều lỗi thì nhóm báo lỗi kèm lý do của vòng đầu.
 - dùng để thử lần lượt nhiều khóa với AES-GCM: khóa sai thì node báo lỗi, khóa đúng thì ra dữ liệu.
+
+## Bước 49: Bảng kết quả từng vòng
+Chi tiết đã chốt:
+- công tắc `Keep a table of rounds` trong panel của nhóm lặp, mặc định tắt vì tốn bộ nhớ. Nút `Open table` mở bảng trong cửa sổ lớn giữa màn hình.
+- mỗi hàng một vòng: số vòng, khối hoặc dòng của vòng đó, các output, và lỗi nếu có. Sắp xếp theo cột, lọc theo chữ, ẩn vòng lỗi, xuất CSV phần đang hiện.
+- click một hàng thì mở nhóm và xem vòng đó.
+- giữ 100.000 vòng đầu và 1 KB đầu của mỗi giá trị, tổng cộng tối đa 64 MB.

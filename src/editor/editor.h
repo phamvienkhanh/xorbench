@@ -107,10 +107,24 @@ private:
         std::function<void()> action;
     };
 
+    // Đang xem gì trong cửa sổ lớn.
+    struct Viewer {
+        NodeId node;
+    };
+
+    // Bảng kết quả từng vòng: rows là các hàng còn lại sau khi lọc và sắp xếp.
+    struct RoundsShown {
+        std::shared_ptr<const RepeatResult> result;
+        std::vector<int> rows;
+        std::string filter;
+        bool hideFailed = false;
+    };
+
     enum class DialogPurpose {
         NodePath,
         OpenProject,
         SaveProject,
+        SaveCsv,
     };
 
     enum class ProjectCommand {
@@ -134,7 +148,7 @@ private:
     void drawSavedGroups();
     void drawNodeFooter(NodeId id, Node& node);
     void drawGroupActions(NodeId group);
-    void drawRepeat(const RepeatPlan& plan, const Node& in, Node& out);
+    void drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node& out);
     std::string actionTarget(NodeId id) const;
     void drawGroupPorts(NodeId id, Node& end);
     void drawHexGrid(NodeId id, int input, const Bytes& data, bool editable, float height);
@@ -147,6 +161,10 @@ private:
     void drawFooter();
     void drawProjectMenu(ImVec2 corner);
     void drawSettings();
+    void openViewer(Viewer viewer);
+    void drawViewer();
+    std::string viewerTitle() const;
+    void drawRoundTable();
     void applyTheme();
     void drawProjectPrompt();
     void drawQuestion();
@@ -297,6 +315,10 @@ private:
     bool importWires_ = false;  // dùng cả cách hiện dây lưu trong project đó
     bool closed_ = false;
     int settingsPage_ = 0;
+    std::optional<Viewer> viewer_;
+    bool openViewer_ = false;
+    RoundsShown rounds_;
+    std::string csv_;  // chờ người dùng chọn chỗ lưu
     std::string notice_;
     bool noticeFailed_ = false;
     double noticeUntil_ = 0;

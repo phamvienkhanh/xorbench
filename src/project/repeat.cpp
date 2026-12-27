@@ -54,6 +54,7 @@ struct Part {
     std::int64_t worked = 0;  // số vòng không lỗi
     std::int64_t failed = 0;  // số vòng lỗi đã bỏ qua
     std::string failure{};    // lỗi của vòng đầu tiên trong số đó
+    RoundTable table{};
 
     bool stopped() const { return found > 0 || !error.empty(); }
 };
@@ -195,8 +196,38 @@ struct Copy {
         part.error = std::move(next.error);
         if (part.failed == 0)
             part.failure = std::move(next.failure);
+        for (RoundTable::Row& row : next.table.rows)
+            part.table.add(std::move(row));
+        part.table.cut = part.table.cut || next.table.cut;
         part.worked += next.worked;
         part.failed += next.failed;
+    }
+
+    std::vector<RoundTable::Column> tableColumns() const
+    {
+        std::vector<RoundTable::Column> columns;
+        if (plan.splitPort >= 0) {
+            const InputPort& input = project.graph.nodes().at(endOf(project.graph, project.nodes, group, GroupRole::Inputs))->inputs()[plan.splitPort];
+            columns.push_back({input.shownName(), input.type});
+        }
+        for (const OutputPort& output : project.graph.nodes().at(endOf(project.graph, project.nodes, group, GroupRole::Outputs))->outputs())
+            if (output.visible)
+                columns.push_back({output.shownName(), output.type});
+        return columns;
+    }
+
+    RoundTable::Row tableRow(const Place& place, const Node& out, const std::string& error) const
+    {
+        RoundTable::Row row{place.round, {}, error};
+        if (plan.splitPort >= 0) {
+            const Piece piece = pieceAt(data(), plan, place.begin);
+            row.cells.push_back(RoundTable::cell(Bytes(data().begin() + static_cast<std::ptrdiff_t>(piece.begin),
+                                                       data().begin() + static_cast<std::ptrdiff_t>(piece.end))));
+        }
+        for (int i = 0; i < maxGroupPorts; ++i)
+            if (out.outputs()[i].visible)
+                row.cells.push_back(out.outputState(i) == OutputState::Ready ? RoundTable::cell(out.outputValue(i)) : RoundTable::Cell{});
+        return row;
     }
 
     // Chạy các vòng từ place tới trước last, dừng sớm khi pause() là true. Trả về vòng chạy tiếp theo.
@@ -218,8 +249,12 @@ struct Copy {
                            given[static_cast<std::size_t>(plan.splitPort)].state);
             }
             settle(progress);
-            if (failedRound(out)) {
-                const std::string failure = "Round " + std::to_string(place.round + 1) + ": " + firstError();
+            const bool failed = failedRound(out);
+            const std::string reason = failed ? firstError() : "";
+            if (plan.table && !part.table.cut)
+                part.table.add(tableRow(place, out, reason));
+            if (failed) {
+                const std::string failure = "Round " + std::to_string(place.round + 1) + ": " + reason;
                 if (!plan.skip) {
                     part.error = failure;
                     return place;
@@ -330,6 +365,8 @@ struct Copy {
         result.states = std::move(part.states);
         result.ran = part.ran;
         result.kept = std::move(keptValues);
+        result.table = std::move(part.table);
+        result.table.columns = tableColumns();
         if (view > 0 || !result.error.empty())
             return result;
         result.status = "Ran " + std::to_string(plan.rounds) + (plan.rounds == 1 ? " round" : " rounds");
@@ -440,6 +477,7 @@ RepeatPlan repeatPlan(const Graph& graph, const std::vector<ProjectNode>& placed
     };
 
     plan.skip = out.toggles()[3].on;
+    plan.table = out.toggles()[4].on;
     plan.join = out.toggles()[static_cast<std::size_t>(out.choices()[0].selected - 1)].on;
     for (const NodeId id : withContents(placed, {group})) {
         const Node& node = *graph.nodes().at(id);

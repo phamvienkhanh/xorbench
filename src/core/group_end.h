@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/node.h"
+#include "core/round_table.h"
 
 inline constexpr int maxGroupPorts = 16;
 
@@ -24,6 +25,7 @@ struct RepeatPlan {
     int stopPort = -1;        // output bool: vòng nào ra true thì dừng ở đó; -1 = chạy đủ số vòng
     bool join = false;    // ghép kết quả của mọi vòng, thay vì lấy của vòng cuối
     bool skip = false;    // vòng lỗi thì bỏ qua thay vì dừng
+    bool table = false;   // giữ kết quả của từng vòng
     bool varies = false;  // bên trong có node Previous Round hoặc Round Number của nhóm này
 
     bool operator==(const RepeatPlan&) const = default;
@@ -49,6 +51,7 @@ struct RepeatResult {
     std::vector<OutputState> states;
     std::string status{};
     std::int64_t ran = 0;  // số vòng đã chạy, kể cả vòng lỗi
+    RoundTable table{};    // chỉ có khi RepeatPlan::table
     std::vector<std::optional<Bytes>> kept{};  // khi xem một vòng: xem RoundView
 };
 
@@ -88,6 +91,9 @@ public:
     // Mốc tính mới nhất của các node bên trong. Khác lần trước thì tính lại, vì có node chỉ ảnh hưởng tới vòng sau,
     // không nối tới đây. Trả về có phải tính lại không.
     bool contentsChanged(std::uint64_t computed);
+
+    // Kết quả đang được đưa ra, nullptr nếu chưa chạy xong với dữ liệu hiện tại.
+    std::shared_ptr<const RepeatResult> result() const { return delivered_ ? done_ : nullptr; }
 
     // Xem dữ liệu bên trong ở một vòng, từ 0. Chỉ xem được khi đã chạy xong; đổi dữ liệu thì quay về vòng đầu.
     std::int64_t viewable() const { return delivered_ ? done_->ran : 0; }  // số vòng xem được

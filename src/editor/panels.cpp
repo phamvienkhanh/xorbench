@@ -339,7 +339,7 @@ void Editor::drawProperties()
     }
     const RepeatPlan plan = node.groupRole() == GroupRole::Shell ? repeatPlan(graph_, projectNodes(), id) : RepeatPlan{};
     if (node.groupRole() == GroupRole::Shell)
-        drawRepeat(plan, in, out);
+        drawRepeat(id, plan, in, out);
     drawChoices(node);
     if (node.body() == BodyKind::Note) {
         ImGui::Spacing();
@@ -609,7 +609,7 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
 
 // Công tắc, nút hành động và thông báo của node.
 // Cách lặp của nhóm.
-void Editor::drawRepeat(const RepeatPlan& plan, const Node& in, Node& out)
+void Editor::drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node& out)
 {
     drawChoices(out);
     if (!plan.on)
@@ -654,6 +654,12 @@ void Editor::drawRepeat(const RepeatPlan& plan, const Node& in, Node& out)
         bool on = out.toggles()[i].on;
         if (out.toggles()[i].visible && toggleSwitch(out.toggles()[i].label.c_str(), &on))
             out.setToggle(i, on);
+    }
+    if (plan.table) {
+        ImGui::BeginDisabled(static_cast<GroupEndNode&>(out).result() == nullptr);
+        if (ImGui::Button("Open table", ImVec2(-FLT_MIN, 0)))
+            openViewer({id});
+        ImGui::EndDisabled();
     }
     if (splits || plan.join || plan.varies)
         return;
