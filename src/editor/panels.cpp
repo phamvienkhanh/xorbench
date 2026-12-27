@@ -266,6 +266,12 @@ void Editor::drawProperties()
             node.setName(text);
     }
 
+    if (node.codeRun() != nullptr) {
+        drawFunction(id, node);
+        ImGui::PopID();
+        return;
+    }
+
     if (node.body() == BodyKind::State) {
         const bool linked = graph_.linkTo(id, 0) != nullptr;
         drawNumbers(node, -1 - node.choices()[0].selected);  // Array: số phần tử, Matrix: hàng và cột

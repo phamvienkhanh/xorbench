@@ -52,7 +52,7 @@ std::vector<NodeId> actionsIn(const Graph& graph, const Items& placed, NodeId gr
 {
     std::vector<NodeId> found;
     for (const NodeId id : withContents(placed, {group}))
-        if (graph.nodes().at(id)->groupRole() == GroupRole::None && graph.nodes().at(id)->actionLabel() != nullptr)
+        if (graph.nodes().at(id)->groupRole() == GroupRole::None && graph.nodes().at(id)->actsInGroup())
             found.push_back(id);
     return found;
 }

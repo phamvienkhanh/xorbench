@@ -56,6 +56,7 @@ enum class NodeIcon {
     CribDrag,
     Patch,
     State,
+    Function,
     Group,
     GroupInputs,
     GroupOutputs,

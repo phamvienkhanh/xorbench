@@ -8,12 +8,14 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
 #include "core/der.h"
 #include "core/crib.h"
 #include "core/find_data.h"
+#include "core/function.h"
 #include "core/align.h"
 #include "core/graph.h"
 #include "core/group_end.h"
@@ -467,6 +469,16 @@ private:
     void handleKeys();
     void handleHexKeys(Node& node);
     void handleStateKeys(Node& node);
+
+    // Node Function, xem function_panel.cpp.
+    void drawFunction(NodeId id, Node& node);
+    void drawCode(NodeId id, Node& node);
+    void drawFunctionPorts(NodeId id, Node& node, bool inputs);
+    void drawFunctionValue(NodeId id, Node& node, bool input, const FunctionPort& port);
+    void setFunction(Node& node, const FunctionSetup& setup);
+    void runCodeNow(Node& node);
+    void applyCode();
+    void drawCross(ImVec2 min, float size) const;
     void clickHex(NodeId id, int input, std::size_t index, bool follow, int columns);
     void openDialog(NodeId id, int input);
     void pollDialog();
@@ -510,6 +522,11 @@ private:
     std::vector<NodeId> queue_;  // node trong nhóm chờ chạy hành động, xem runQueued()
     std::set<NodeId> selection_;
     History history_;
+    std::optional<std::pair<NodeId, std::string>> draftCode_;  // code đang gõ, node chưa dùng
+    std::optional<std::pair<std::tuple<NodeId, bool, int>, std::string>> draftName_;  // tên port đang gõ: node, là input, slot
+    int codeLine_ = 0;         // đưa con trỏ trong ô code tới dòng này, 0 = không
+    bool keepTyping_ = false;  // quay lại ô code sau Ctrl+Enter
+
     float footerHeight_ = 0;  // phần dưới panel thuộc tính, đo ở frame trước
     HexFocus hex_;
 

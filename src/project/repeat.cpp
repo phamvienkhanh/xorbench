@@ -339,13 +339,17 @@ struct Copy {
         }
         std::vector<std::jthread> threads;
         for (const auto& copy : copies)
-            threads.emplace_back([&work, &copy = *copy] { work(copy); });
+            threads.emplace_back([&work, &progress, &copy = *copy] {
+                const BackgroundWork here([&] { return progress.cancel.load(); });
+                work(copy);
+            });
         work(*this);
     }
 
     // Xem RepeatRun::run.
     RepeatResult run(RepeatProgress& progress, std::int64_t view)
     {
+        const BackgroundWork here([&] { return progress.cancel.load(); });
         const Node& in = endNode(project.graph, project.nodes, group, GroupRole::Inputs);
         RepeatResult result;
         if (plan.roundsPort >= 0 && (plan.rounds < 1 || plan.rounds > maxRounds)) {

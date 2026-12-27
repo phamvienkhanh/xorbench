@@ -40,6 +40,8 @@ add_library(xorbench_core STATIC
     src/core/group_end.cpp
     src/core/round.cpp
     src/core/state.cpp
+    src/core/function.cpp
+    src/core/python.cpp
     src/core/port_help.cpp
     src/core/node_search.cpp
     src/core/round_table.cpp
@@ -88,6 +90,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/pkey.cpp
     src/nodes/rsa.cpp
     src/nodes/state.cpp
+    src/nodes/function.cpp
     src/nodes/ec.cpp
     src/nodes/curve25519.cpp
     src/nodes/registry.cpp
@@ -123,6 +126,7 @@ add_executable(xorbench
     src/editor/canvas_input.cpp
     src/editor/canvas_menu.cpp
     src/editor/canvas_overlay.cpp
+    src/editor/function_panel.cpp
     src/editor/node_view.cpp
     src/editor/palette.cpp
     src/editor/picture.cpp
@@ -160,6 +164,7 @@ if(BUILD_TESTING)
         tests/canvas_tests.cpp
         tests/core_tests.cpp
         tests/crypto_tests.cpp
+        tests/function_tests.cpp
         tests/group_tests.cpp
         tests/history_tests.cpp
         tests/logic_tests.cpp

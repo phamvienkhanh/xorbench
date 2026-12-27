@@ -102,6 +102,16 @@ void Editor::drawChoices(Node& node)
     }
 }
 
+// Dấu × của nút xóa.
+void Editor::drawCross(ImVec2 min, float size) const
+{
+    const ImVec2 c(min.x + size * 0.5f, min.y + size * 0.5f);
+    const float h = 4.0f * scale_;
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddLine(ImVec2(c.x - h, c.y - h), ImVec2(c.x + h, c.y + h), theme_.labelText, 1.5f * scale_);
+    draw->AddLine(ImVec2(c.x - h, c.y + h), ImVec2(c.x + h, c.y - h), theme_.labelText, 1.5f * scale_);
+}
+
 // Danh sách port của nhóm, khi chọn node Inputs hoặc Outputs bên trong nhóm.
 void Editor::drawGroupPorts(NodeId id, Node& end)
 {
@@ -123,12 +133,7 @@ void Editor::drawGroupPorts(NodeId id, Node& end)
         if (ImGui::Button("##remove", ImVec2(height, height)))
             removed = i;
         ImGui::SetItemTooltip("Remove port");
-        const ImVec2 min = ImGui::GetItemRectMin();
-        const ImVec2 c(min.x + height * 0.5f, min.y + height * 0.5f);
-        const float h = 4.0f * scale_;
-        ImDrawList* draw = ImGui::GetWindowDrawList();
-        draw->AddLine(ImVec2(c.x - h, c.y - h), ImVec2(c.x + h, c.y + h), theme_.labelText, 1.5f * scale_);
-        draw->AddLine(ImVec2(c.x - h, c.y + h), ImVec2(c.x + h, c.y - h), theme_.labelText, 1.5f * scale_);
+        drawCross(ImGui::GetItemRectMin(), height);
         portLabel(theme_, port.type == ValueType::None ? "Connect it to get a type" : "Type", port.type, nullptr, scale_);
         ImGui::Spacing();
         ImGui::PopID();

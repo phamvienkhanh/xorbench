@@ -102,6 +102,9 @@ void Editor::frame(float scale)
         drawProperties();
         ImGui::End();
     }
+    // Node đang sửa code không còn trong panel.
+    if (draftCode_ && (!propertiesShown_ || selection_ != std::set<NodeId>{draftCode_->first}))
+        applyCode();
 
     if (!settings_.libraryCollapsed) {
         ImGui::SetNextWindowPos(pos);

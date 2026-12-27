@@ -1287,6 +1287,7 @@ def transform(s):
 
 Đề xuất, port:
 - node mới có sẵn input `s`, output `out` kiểu State và đoạn code chép `s` sang `out`.
+- xuống dòng thì tự thụt bằng dòng trên, sau dấu `:` thì thụt thêm 4 dấu cách.
 - tối đa 16 input và 16 output. Tên phải là tên hợp lệ trong Python và không trùng nhau; tên sai thì báo ngay ở ô nhập, không đổi.
 - đổi tên port không sửa code. Code và port lệch nhau thì báo rõ, ví dụ `transform() has no parameter "k"`.
 - input bytes, text, number chưa nối thì gõ giá trị ở panel. Input State và bool chỉ nhận qua dây, chưa nối thì node chờ.
@@ -1313,7 +1314,7 @@ def transform(s):
 
 Đề xuất, lúc nào chạy:
 - code mới được dùng khi bấm `Run`, `Ctrl+Enter` hoặc rời khỏi ô code. Đang gõ dở thì node giữ kết quả cũ. Mỗi lần như vậy là một bước undo.
-- input đổi thì tự chạy lại. Trong lúc chạy, giao diện vẫn dùng được, node hiện `Running` và có nút `Stop`.
+- input đổi thì tự chạy lại. Trong lúc chạy, giao diện vẫn dùng được, node hiện `Working...` và có nút `Stop`. Node phía trước tính lại mà ra đúng dữ liệu cũ thì không chạy lại code.
 - một lần gọi quá 10 giây thì bị dừng và báo lỗi. Sửa được ở panel, từ 1 tới 600 giây.
 - app có thể gọi lại bất cứ lúc nào và ở nhiều tiến trình. Cùng input phải ra cùng output: không dựa vào giờ, số ngẫu nhiên hay biến toàn cục đổi giá trị. Giữ giá trị sang vòng sau thì dùng `Previous Round`.
 
@@ -1327,7 +1328,7 @@ Kiến trúc, chạy Python:
 - app mang theo một đoạn Python nhỏ và chạy bằng `python3`. Không cần `python3-devel` khi build, không thêm thư viện. Cần Python 3.9 trở lên.
 - tiến trình mở khi cần lần đầu rồi dùng lại, tắt khi đóng app. Mỗi tiến trình làm một việc một lúc; việc khác tới thì mở thêm, tối đa bằng số luồng của nhóm lặp (16).
 - code của mỗi node nằm trong một không gian tên riêng, nên nhiều node cùng có `transform` không đụng nhau. Thư viện đã `import` thì dùng chung trong một tiến trình.
-- dữ liệu đi qua pipe riêng, không dùng chung với `print` hay stdin của code.
+- dữ liệu đi qua một socket riêng, không dùng chung với `print` hay stdin của code.
 - `Stop` và quá giờ: tắt hẳn tiến trình. App tắt đột ngột thì tiến trình Python cũng tự thoát.
 - ngoài sơ đồ thì gọi ở nền để không đứng giao diện. Bên trong nhóm lặp thì gọi thẳng và chờ, vì mỗi vòng tạo một việc chạy nền sẽ chậm hơn nhiều so với chính lần gọi.
 

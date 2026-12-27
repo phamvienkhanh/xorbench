@@ -122,6 +122,7 @@ std::string projectReport(const Graph& graph, const std::vector<ProjectNode>& pl
 // Còn lại là vị trí port.
             const bool hidden = number.output >= 0    ? !last.outputs()[static_cast<std::size_t>(number.output)].visible
                                 : number.output == -3 ? true
+                                : last.choices().empty() ? false
                                                       : last.choices()[0].selected != -number.output - (last.body() == BodyKind::State ? 1 : 0);
             if (number.value && !hidden)
                 text += "- " + number.label + ": " + std::to_string(*number.value) + "\n";

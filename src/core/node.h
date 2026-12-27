@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/function.h"
 #include "core/value.h"
 
 // Giá trị của input được lấy từ đâu khi port chưa nối.
@@ -99,6 +100,24 @@ enum class GroupRole {
     Outputs,  // chuyển dữ liệu từ trong ra
 };
 
+// Đánh dấu luồng này đang tính hộ ở nền trong lúc đối tượng còn tồn tại. compute() nào có thể chờ lâu thì
+// hỏi stopAsked() để dừng sớm.
+class BackgroundWork {
+public:
+    explicit BackgroundWork(std::function<bool()> stop) : stop_(std::move(stop)), outer_(std::exchange(current_, this)) {}
+    ~BackgroundWork() { current_ = outer_; }
+    BackgroundWork(const BackgroundWork&) = delete;
+    BackgroundWork& operator=(const BackgroundWork&) = delete;
+
+    static bool active() { return current_ != nullptr; }
+    static bool stopAsked() { return current_ != nullptr && current_->stop_(); }
+
+private:
+    std::function<bool()> stop_;
+    BackgroundWork* outer_;
+    static inline thread_local BackgroundWork* current_ = nullptr;
+};
+
 // Lớp cha của mọi node: giữ port, giá trị, lỗi. Lớp con chỉ viết logic.
 class Node {
 public:
@@ -140,6 +159,9 @@ public:
         static const std::vector<std::size_t> none(256);
         return none;
     }
+
+    // Node chạy code: những gì lần chạy gần nhất để lại. stored() khi đó là FunctionSetup, xem core/function.h.
+    virtual const CodeRun* codeRun() const { return nullptr; }
 
     // Giá trị do nút hành động tạo ra (ví dụ byte ngẫu nhiên), được lưu cùng project.
     const Bytes& stored() const { return stored_; }
@@ -246,6 +268,8 @@ public:
 
     // Nút hành động riêng của node; nullptr = không có.
     virtual const char* actionLabel() const { return nullptr; }
+    // Hành động này tạo ra dữ liệu nên nút của nhóm cũng chạy nó. Nút chỉ để dừng hoặc chạy lại thì không.
+    virtual bool actsInGroup() const { return actionLabel() != nullptr; }
 
     void runAction()
     {
@@ -279,6 +303,12 @@ protected:
         for (const SharedBytes& value : inputValues_)
             size += value->size();
         return size >= std::size_t{1} << 20;
+    }
+    // Yêu cầu lần tính ở nền dừng sớm. Kết quả của nó vẫn được nhận.
+    void stopCompute()
+    {
+        if (away_)
+            away_->stop.request_stop();
     }
     // Lấy những gì compute() của bản song sinh để lại ngoài output, trạng thái và thông tin khóa.
     virtual void takeExtras(Node&) {}
@@ -364,6 +394,7 @@ private:
         std::vector<int> choices;
         std::vector<bool> toggles;
         std::vector<std::optional<std::int64_t>> numbers;
+        Bytes stored;
 
         bool operator==(const Request&) const = default;
     };
@@ -373,11 +404,12 @@ private:
         std::unique_ptr<Node> twin;
         Request request;
         std::vector<Bytes> out;
+        std::stop_source stop{};
     };
 
     Request request(const std::vector<bool>& connected) const
     {
-        Request r{inputValues_, inputStates_, connected, {}, {}, {}, {}};
+        Request r{inputValues_, inputStates_, connected, {}, {}, {}, {}, stored_};
         for (const InputPort& input : inputs_)
             r.types.push_back(input.type);
         for (const Choice& choice : choices_)
@@ -405,7 +437,9 @@ private:
         if (!ready_ && !away_) {
             twin->copySetup(*this);
             away_ = std::make_shared<Away>(Away{std::move(twin), std::move(wanted), std::vector<Bytes>(out.size())});
-            startJob([away = away_](const std::stop_token&) {
+            startJob([away = away_](const std::stop_token& stop) {
+                const std::stop_callback cancel(stop, [&] { away->stop.request_stop(); });
+                const BackgroundWork here([&] { return away->stop.stop_requested(); });
                 away->twin->error_ = away->twin->compute(away->request.connected, away->out);
                 return JobResult{};
             });
@@ -427,6 +461,8 @@ private:
             computeOrStart(connected, out);
             return;
         }
+        if (!(away_->request == wanted))
+            away_->stop.request_stop();  // kết quả sẽ bị bỏ
         status_ = "Working...";
         outputStates_.assign(outputStates_.size(), OutputState::Waiting);
     }

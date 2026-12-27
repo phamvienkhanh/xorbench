@@ -10,6 +10,7 @@
 
 #include "core/group_end.h"
 #include "core/node.h"
+#include "core/python.h"
 #include "core/state.h"
 #include "core/registry.h"
 
@@ -460,6 +461,42 @@ std::string readNumber(const Bytes& bytes, bool bigEndian, bool isSigned);
 std::string writeNumber(const std::string& text, std::size_t size, bool bigEndian, bool isSigned, Bytes& bytes);
 
 struct LayoutField;
+
+// Chạy hàm transform() viết bằng Python, port do người dùng đặt. Xem core/function.h và core/python.h.
+class FunctionNode : public Node {
+public:
+    FunctionNode();
+    const CodeRun* codeRun() const override { return &run_; }
+    const char* actionLabel() const override;
+    bool actsInGroup() const override { return false; }
+    bool canAct() const override { return !waiting() && !inactive(); }
+
+private:
+    // Mọi thứ quyết định kết quả của một lần gọi.
+    struct Call {
+        Bytes stored;
+        std::optional<std::int64_t> limit;
+        std::vector<SharedBytes> inputs;
+
+        bool operator==(const Call& other) const;
+    };
+    struct Done {
+        Call call;
+        CodeResult result;
+    };
+
+    std::string missing() const;
+    Call wantedCall() const;
+    void storedChanged() override;
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<FunctionNode>(); }
+    bool longInput() const override;
+    void takeExtras(Node& twin) override;
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    std::string act() override;
+
+    std::optional<Done> done_;  // lần gọi gần nhất
+    CodeRun run_;
+};
 
 // Tách data thành nhiều output theo layout nhận từ input. Layout sai thì giữ port và dây cũ.
 class UnpackNode : public Node {
