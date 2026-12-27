@@ -6,6 +6,7 @@
 #include <iterator>
 #include <utility>
 
+#include "editor/widgets.h"
 #include "portable-file-dialogs.h"
 #include "project/group.h"
 
@@ -71,7 +72,7 @@ void Editor::frame(float scale)
     scale_ = scale;
     // Click bất kỳ đâu thì rời ô hex; click trúng một ô sẽ chọn lại ngay trong frame này.
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
-        hex_.node = 0;
+        hex_.left = std::exchange(hex_.node, 0);
 
     pollDialog();
     if (openGroup_)
@@ -625,23 +626,88 @@ void Editor::handleKeys()
         return;
     }
 
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false))
         hex_.node = 0;
+    else
+        handleHexKeys(*node);
+}
+
+void Editor::clickHex(NodeId id, int input, std::size_t index, bool follow)
+{
+    const bool extend = ImGui::GetIO().KeyShift && hex_.left == id && hex_.input == input;
+    hex_ = {id, input, hex_.cursor, follow};
+    moveHex(graph_.find(id)->inputs()[input].local.size(), hex_.cursor, index, extend);
+}
+
+// Phím khi con trỏ đang ở trong một lưới hex nhập được.
+void Editor::handleHexKeys(Node& node)
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    HexCursor& cursor = hex_.cursor;
+    const Bytes& local = node.inputs()[hex_.input].local;
+    const std::size_t size = local.size();
+
+    std::optional<std::size_t> target;
+    if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
+        target = cursor.index - std::min<std::size_t>(cursor.index, 1);
+    else if (ImGui::IsKeyPressed(ImGuiKey_RightArrow))
+        target = cursor.index + 1;
+    else if (ImGui::IsKeyPressed(ImGuiKey_UpArrow))
+        target = cursor.index >= hexColumns ? cursor.index - hexColumns : cursor.index;
+    else if (ImGui::IsKeyPressed(ImGuiKey_DownArrow))
+        target = cursor.index + hexColumns;
+    else if (ImGui::IsKeyPressed(ImGuiKey_Home))
+        target = 0;
+    else if (ImGui::IsKeyPressed(ImGuiKey_End))
+        target = size;
+    if (target) {
+        moveHex(size, cursor, *target, io.KeyShift);
+        hex_.follow = true;
         return;
     }
 
+    const bool cut = io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_X, false);
+    if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_A, false) && size > 0) {
+        cursor = {size - 1, -1, 0};
+        return;
+    }
+    if (cut || (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C, false))) {
+        const auto [begin, end] = hexRange(size, cursor);
+        if (begin == end)
+            return;
+        ImGui::SetClipboardText(hexText(Bytes(local.begin() + static_cast<std::ptrdiff_t>(begin),
+                                              local.begin() + static_cast<std::ptrdiff_t>(end)), " ").c_str());
+        if (!cut)
+            return;
+    }
+    const bool paste = io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V, false);
     const bool backspace = ImGui::IsKeyPressed(ImGuiKey_Backspace);
-    if (io.InputQueueCharacters.empty() && !backspace)
+    const bool erase = cut || ImGui::IsKeyPressed(ImGuiKey_Delete);
+    if (io.InputQueueCharacters.empty() && !paste && !backspace && !erase)
         return;
 
-    Bytes data = node->inputs()[hex_.input].local;
-    bool changed = false;
-    for (const ImWchar c : io.InputQueueCharacters)
-        changed |= typeHex(data, hex_.cursor, c);
-    if (backspace)
-        changed |= backspaceHex(data, hex_.cursor);
+    std::optional<Bytes> pasted;
+    if (paste) {
+        const char* text = ImGui::GetClipboardText();
+        pasted = parseHex(text != nullptr ? text : "");
+        if (!pasted) {
+            notify("The clipboard does not hold hex bytes", true);
+            return;
+        }
+    }
+    Bytes data = local;
+    bool changed = paste;
+    if (pasted)
+        insertHex(data, cursor, *pasted);
+    else if (erase)
+        changed = eraseHex(data, cursor);
+    else if (backspace)
+        changed = backspaceHex(data, cursor);
+    else
+        for (const ImWchar c : io.InputQueueCharacters)
+            changed |= typeHex(data, cursor, c);
     if (changed)
-        node->setLocal(hex_.input, std::move(data));
+        node.setLocal(hex_.input, std::move(data));
     hex_.follow = true;
 }
 

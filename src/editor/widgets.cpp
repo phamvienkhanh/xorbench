@@ -38,6 +38,7 @@ void drawHexRows(ImDrawList* draw, const Theme& theme, ImVec2 origin, float cell
     const float cellHeight = theme.hexCellHeight * scale;
     const float fontSize = theme.textSize * scale;
     ImFont* font = ImGui::GetFont();
+    const auto chosen = cursor != nullptr ? hexRange(data.size(), *cursor) : std::pair<std::size_t, std::size_t>{};
 
     for (int i = 0; i < rows * hexColumns; ++i) {
         const std::size_t index = first + static_cast<std::size_t>(i);
@@ -47,6 +48,8 @@ void drawHexRows(ImDrawList* draw, const Theme& theme, ImVec2 origin, float cell
         draw->AddRectFilled(min, max, theme.previewBg, 3.0f * scale);
 
         const bool active = cursor != nullptr && cursor->index == index;
+        if (cursor != nullptr && cursor->anchor && index >= chosen.first && index < chosen.second)
+            draw->AddRectFilled(min, max, withAlpha(theme.borderSelected, 110), 3.0f * scale);
         if (active)
             draw->AddRect(min, max, theme.borderSelected, 3.0f * scale, scale);
 

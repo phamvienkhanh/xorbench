@@ -4713,6 +4713,31 @@ void testHexEdit()
     CHECK(backspaceHex(data, cursor));
     CHECK(data.empty());
     CHECK(!backspaceHex(data, cursor));
+
+    // Vùng chọn gồm cả hai đầu, chọn theo chiều nào cũng vậy.
+    data = {0, 1, 2, 3, 4, 5};
+    cursor = {4, -1};
+    moveHex(data.size(), cursor, 2, true);
+    CHECK(hexRange(data.size(), cursor) == std::pair(std::size_t{2}, std::size_t{5}));
+    moveHex(data.size(), cursor, 99, true);
+    CHECK(hexRange(data.size(), cursor) == std::pair(std::size_t{4}, std::size_t{6}));
+    moveHex(data.size(), cursor, 1, false);
+    CHECK(!cursor.anchor && cursor.index == 1);
+    insertHex(data, cursor, {9, 9});  // không chọn gì: chèn
+    CHECK((data == Bytes{0, 9, 9, 1, 2, 3, 4, 5}) && cursor.index == 3);
+    cursor = {2, -1, 1};
+    insertHex(data, cursor, {7});  // thay vùng chọn
+    CHECK((data == Bytes{0, 7, 1, 2, 3, 4, 5}) && cursor.index == 2 && !cursor.anchor);
+    cursor = {4, -1, 2};
+    typeHex(data, cursor, 'a');
+    CHECK(typeHex(data, cursor, 'b'));  // gõ đè từ ô đầu, không xóa phần còn lại
+    CHECK((data == Bytes{0, 7, 0xab, 2, 3, 4, 5}) && cursor.index == 3);
+    cursor = {99, -1, 5};
+    CHECK(backspaceHex(data, cursor));
+    CHECK((data == Bytes{0, 7, 0xab, 2, 3}) && cursor.index == 5);
+    CHECK(!eraseHex(data, cursor));  // ô trống cuối
+    cursor = {0, -1};
+    CHECK(eraseHex(data, cursor) && data.size() == 4 && cursor.index == 0);
 }
 
 }  // namespace

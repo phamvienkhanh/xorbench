@@ -770,3 +770,10 @@ Chi tiết đã chốt:
 - Settings, trang Wires có công tắc `Insert a node dropped on a wire`, mặc định bật, được lưu cùng các setting khác.
 - khi tắt, kéo hoặc thả node lên dây (cả node kéo từ thư viện) không làm dây sáng lên và không đổi kết nối nào. Rê chuột vào dây vẫn xem được dữ liệu.
 - sửa lỗi: app tắt đột ngột khi thả một ghi chú mà con trỏ nằm đúng trên dây.
+
+## Bước 65: Chọn, chép, dán trong ô hex
+Chi tiết đã chốt:
+- chọn bằng kéo chuột trong lưới của panel, `Shift`+click, `Shift`+mũi tên hoặc `Ctrl+A`. Mũi tên, `Home`, `End` di chuyển con trỏ. Trên node chỉ click được, vì kéo ở đó là kéo node.
+- `Ctrl+C`, `Ctrl+X` chép thành chữ hex cách nhau bằng dấu cách; không chọn gì thì chép byte ở con trỏ.
+- `Ctrl+V` thay vùng chọn, hoặc chèn vào trước con trỏ. Clipboard không phải hex thì báo và không đổi gì.
+- `Delete`, `Backspace` xóa vùng chọn. Gõ khi đang chọn nhiều ô thì gõ đè từ ô đầu, vì gõ hex luôn là ghi đè.

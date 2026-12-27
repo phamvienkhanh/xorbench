@@ -90,6 +90,8 @@ private:
         int input = 0;
         HexCursor cursor;
         bool follow = false;  // cuộn panel tới con trỏ
+        bool selecting = false;  // đang kéo chuột để chọn
+        NodeId left = 0;         // node vừa rời vì click, để Shift+click chọn tiếp được
     };
 
     struct WireDrag {
@@ -325,6 +327,8 @@ private:
     void redo();
     void restorePlaced(const std::vector<ProjectNode>& nodes);
     void handleKeys();
+    void handleHexKeys(Node& node);
+    void clickHex(NodeId id, int input, std::size_t index, bool follow);
     void openDialog(NodeId id, int input);
     void pollDialog();
     void setPath(const std::string& path);

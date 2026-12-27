@@ -835,6 +835,20 @@ void Editor::drawHexGrid(NodeId id, bool input, int port, const Bytes& data, boo
         hex_.follow = false;
     }
 
+    // Kéo chuột để chọn; ra ngoài mép trên hoặc dưới thì cuộn theo.
+    if (focused && hex_.selecting) {
+        const ImVec2 start = ImGui::GetCursorScreenPos();
+        const ImVec2 mouse = ImGui::GetMousePos();
+        const int row = std::clamp(static_cast<int>(std::floor((mouse.y - start.y) / cellHeight)), 0, rows - 1);
+        const int column = std::clamp(static_cast<int>((mouse.x - start.x - offsetWidth) / cellWidth), 0, hexColumns - 1);
+        const std::size_t cell = std::min(static_cast<std::size_t>(row) * hexColumns + static_cast<std::size_t>(column), data.size());
+        if (cell != hex_.cursor.index) {
+            moveHex(data.size(), hex_.cursor, cell, true);
+            hex_.follow = true;
+        }
+        hex_.selecting = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    }
+
     ImGuiListClipper clipper;  // chỉ vẽ các hàng đang nhìn thấy
     clipper.Begin(rows, cellHeight);
     while (clipper.Step()) {
@@ -846,8 +860,10 @@ void Editor::drawHexGrid(NodeId id, bool input, int port, const Bytes& data, boo
             ImGui::PushID(row);
             ImGui::InvisibleButton("row", ImVec2(rowWidth, cellHeight));
             if (editable && ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
-                if (const auto cell = hexCellAt(theme_, ImGui::GetMousePos(), grid, cellWidth, scale_, first, 1))
-                    hex_ = {id, port, {std::min(*cell, data.size()), -1}, false};
+                if (const auto cell = hexCellAt(theme_, ImGui::GetMousePos(), grid, cellWidth, scale_, first, 1)) {
+                    clickHex(id, port, *cell, false);
+                    hex_.selecting = true;
+                }
             }
             ImGui::PopID();
 
