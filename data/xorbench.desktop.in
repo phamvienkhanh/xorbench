@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=XorBench
+Comment=Build and explore cryptography with nodes
+Exec="@CMAKE_INSTALL_PREFIX@/bin/xorbench" %F
+Icon=xorbench
+Categories=Development;Security;
+StartupWMClass=xorbench
+Terminal=false

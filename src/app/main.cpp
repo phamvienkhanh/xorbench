@@ -1,6 +1,8 @@
 #include <cstdio>
 #include <filesystem>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include <GLFW/glfw3.h>
 
@@ -30,10 +32,30 @@ void loadFonts()
     }
 }
 
+// Các file cần mở: project hoặc dữ liệu cho node Read File. Không có giá trị thì app thoát ngay.
+std::optional<std::vector<std::string>> filesToOpen(const std::vector<std::string>& arguments)
+{
+    std::vector<std::string> files;
+    for (const std::string& argument : arguments) {
+        std::error_code ec;
+        const std::filesystem::path path = std::filesystem::absolute(argument, ec);
+        if (ec || !std::filesystem::exists(path, ec)) {
+            std::fprintf(stderr, "File not found: %s\nUsage: xorbench [project.json | file...]\n", argument.c_str());
+            return std::nullopt;
+        }
+        files.push_back(path.lexically_normal().string());
+    }
+    return files;
+}
+
 }  // namespace
 
-int main()
+int main(int argc, char** argv)
 {
+    const std::optional<std::vector<std::string>> files = filesToOpen({argv + 1, argv + argc});
+    if (!files)
+        return 1;
+
     glfwSetErrorCallback([](int error, const char* description) {
         std::fprintf(stderr, "GLFW error %d: %s\n", error, description);
     });
@@ -42,6 +64,12 @@ int main()
 
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 0);
+    // Tên này nối cửa sổ với file .desktop, nhờ đó có icon.
+#ifdef GLFW_WAYLAND_APP_ID
+    glfwWindowHintString(GLFW_WAYLAND_APP_ID, "xorbench");
+#endif
+    glfwWindowHintString(GLFW_X11_CLASS_NAME, "xorbench");
+    glfwWindowHintString(GLFW_X11_INSTANCE_NAME, "xorbench");
 
     const float scale = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
     GLFWwindow* window = glfwCreateWindow(static_cast<int>(1280 * scale), static_cast<int>(800 * scale),
@@ -69,6 +97,8 @@ int main()
         glfwSetDropCallback(window, [](GLFWwindow* target, int count, const char** paths) {
             static_cast<Editor*>(glfwGetWindowUserPointer(target))->dropFiles({paths, paths + count});
         });
+
+        editor.dropFiles(*files);
 
         std::string title;
         double lastEvent = 0;

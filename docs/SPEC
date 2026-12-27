@@ -949,3 +949,11 @@ Chi tiết đã chốt:
 - công tắc `Reload when the file changes` trong panel: tự đọc lại, mặc định tắt.
 - đọc lại mà nội dung vẫn như cũ thì các node phía sau không tính lại, ví dụ RSA Encrypt không tạo bản mã mới. File từ 1 MB trở lên đọc ở nền nên các node phía sau vẫn tính lại.
 - lưu ý: Read File tự đọc lại và Write File tự ghi vào cùng một file thì file bị biến đổi lặp đi lặp lại mỗi giây.
+
+## Bước 96: Mở như một app bình thường
+Chi tiết đã chốt:
+- `xorbench project.json` mở project đó; file khác thì thành node Read File, nhiều file cùng lúc cũng được. File không tồn tại thì báo lỗi ở terminal và thoát.
+- `cmake --install build/release --prefix ~/.local` thêm app, icon và mục trong menu ứng dụng. Không cần quyền root và không chạy tự động.
+- icon ở `data/xorbench.svg`: hai dây đi vào một cổng XOR.
+- không đăng ký mở file `.json`, vì đây là loại file dùng chung với nhiều app khác.
+- GLFW dưới 3.4 trên Wayland không đặt được tên cửa sổ nên thanh ứng dụng không hiện icon.

@@ -42,6 +42,17 @@ cmake --build --preset debug
 
 Bản release: thay `debug` bằng `release`.
 
+Mở luôn một project, hoặc file dữ liệu cho node Read File: `./build/release/xorbench project.json`.
+
+## Cài vào máy
+
+```sh
+cmake --build --preset release
+cmake --install build/release --prefix ~/.local
+```
+
+Sau đó XorBench có trong menu ứng dụng, và chạy được bằng lệnh `xorbench` nếu `~/.local/bin` nằm trong `PATH`. Lệnh cài chỉ thêm ba file, để gỡ thì xóa chúng: `~/.local/bin/xorbench`, `~/.local/share/applications/xorbench.desktop`, `~/.local/share/icons/hicolor/scalable/apps/xorbench.svg`.
+
 ## Unit test
 
 ```sh

@@ -122,6 +122,12 @@ target_include_directories(xorbench SYSTEM PRIVATE ${PFD_DIR})
 target_link_libraries(xorbench PRIVATE xorbench_nodes xorbench_project imgui)
 target_compile_options(xorbench PRIVATE ${WARNINGS})
 
+install(TARGETS xorbench RUNTIME DESTINATION bin)
+install(FILES data/xorbench.svg DESTINATION share/icons/hicolor/scalable/apps)
+# Chỉ lúc cài mới biết thư mục cài, mà file này cần đường dẫn đầy đủ tới app.
+install(CODE "configure_file(\"${PROJECT_SOURCE_DIR}/data/xorbench.desktop.in\"
+    \"\$ENV{DESTDIR}\${CMAKE_INSTALL_PREFIX}/share/applications/xorbench.desktop\" @ONLY)")
+
 include(CTest)
 if(BUILD_TESTING)
     add_executable(xorbench_tests tests/tests.cpp)
