@@ -84,8 +84,8 @@ const std::vector<NodeType>& builtinNodes()
         {"Shift", "Shift or rotate bits", "Logic", NodeIcon::Shift, make<ShiftNode>},
         {"Number to Text", "Decimal or hex digits", "Convert", NodeIcon::NumberToText, make<NumberToTextNode>},
         {"Find", "Bytes, text, hex with ??", "Analysis", NodeIcon::Find, make<FindNode>},
-        {"Strings", "Readable text inside data", "Analysis", NodeIcon::Strings, make<StringsNode>},
-        {"Detect", "Guess the format of data", "Analysis", NodeIcon::Detect, make<DetectNode>},
+        {"Strings", "Readable text inside data", "Misc", NodeIcon::Strings, make<StringsNode>},
+        {"Detect", "Guess the format of data", "Misc", NodeIcon::Detect, make<DetectNode>},
         {"Randomness", "Does data look random", "Analysis", NodeIcon::Randomness, make<RandomnessNode>},
     };
     return types;

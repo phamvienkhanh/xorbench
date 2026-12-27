@@ -1202,3 +1202,176 @@ Chi tiết đã chốt:
 - `src/editor/panels.cpp` tách thành ba file: `library_panel.cpp` (panel bên trái), `panels.cpp` (panel thuộc tính) và `panel_fields.cpp` (từng loại ô trong panel thuộc tính).
 - `tests/tests.cpp` hơn 6.000 dòng tách thành 10 file theo nhóm, ví dụ `crypto_tests.cpp`, `repeat_tests.cpp`. Phần dùng chung nằm trong `tests/common.h`.
 - không đổi tính năng, không bớt test nào.
+
+## Rà soát node theo định hướng
+- định hướng: XorBench là bộ công cụ để thiết kế và phân tích mật mã.
+- node không phù hợp với định hướng thì chưa xóa, chuyển sang nhóm Misc nằm cuối panel trái.
+
+Chi tiết đã chốt:
+- nhóm Misc có `Strings` và `Detect`: hai node này dùng để soi file lạ, không giúp thiết kế hay đánh giá một thuật toán.
+- các node khác giữ nguyên nhóm. Tính năng và màu của hai node, và các project đã lưu, không đổi.
+
+## Nhánh thiết kế
+- làm xong nhánh thiết kế rồi mới tới nhánh phân tích, thám mã.
+- mật mã đối xứng xoay quanh một state là mảng hoặc ma trận các word. Mỗi vòng là vài phép biến đổi state, và lặp nhiều vòng.
+- node `State` biểu diễn state. Node `Function` biến đổi state bằng code Python do người dùng viết. Khung vòng lặp dùng nhóm Repeat đã có.
+- hai node nằm trong nhóm mới `Design`, đứng ngay sau Input / Output trong panel trái.
+
+Bước 129 đến 132: mục "Đã thống nhất" là những điểm đã trao đổi, mục "Đề xuất" là phần thêm vào để bản thiết kế đầy đủ. Đã duyệt cả hai ngày 27/12/2026.
+
+## Bước 129: node State
+Đã thống nhất:
+- giống node Hex, thêm kích thước và cỡ phần tử: 1, 4, 8, 16, 32 hoặc 64 bit.
+- state có hai dạng: mảng một chiều (độ dài) hoặc ma trận hai chiều (số hàng, số cột). Dạng nào thì truy xuất phần tử theo cú pháp của dạng đó: `s[i]` với mảng một chiều, `s[r][c]` với ma trận.
+- chọn được thứ tự byte (big endian, little endian) và, với ma trận, cách xếp (theo hàng, theo cột). AES xếp theo cột.
+- State là một kiểu dữ liệu riêng, mang hình dạng theo dây. Nối vào port nhận bytes vẫn được.
+
+Đề xuất, cách dùng:
+- input `data` kiểu bytes, output `state`. Chưa nối `data` thì gõ thẳng vào từng ô của lưới.
+- mỗi ô là một phần tử viết ở dạng hex: ô 8 bit có 2 chữ số, ô 32 bit có 8 chữ số, ô 1 bit là 0 hoặc 1.
+- panel có lựa chọn `Shape`: `Array` thì hiện ô `Length`, `Matrix` thì hiện `Rows`, `Columns` và cách xếp.
+- mặc định là ma trận 4x4, 8 bit, big endian, xếp theo hàng, mọi phần tử bằng 0. Hàng và cột tối đa 256, cả state tối đa 4096 phần tử và phải tròn byte.
+- mảng một chiều dài thì lưới tự xuống dòng cho vừa node, có ghi chỉ số đầu mỗi dòng. Xuống dòng chỉ để hiển thị.
+- dữ liệu nối vào phải vừa đúng kích thước. Không vừa thì báo cần bao nhiêu byte và đang có bao nhiêu, không tự cắt hay thêm.
+- đổi hình dạng khi đang gõ tay: giữ các byte đầu, thiếu thì thêm 0. Undo được.
+- nối một State vào `data` là chia lại hình dạng: 16 phần tử 4 bit thành 64 phần tử 1 bit, các byte không đổi. PRESENT cần việc này giữa lớp S-box và lớp hoán vị bit.
+- tên hiện trên node kèm hình dạng, ví dụ `State 4x4, 8 bit` hoặc `State 16, 32 bit`.
+
+Đề xuất, thứ tự phần tử:
+- mảng một chiều: `s[0]` lấy từ byte đầu tiên, rồi tiếp tục theo thứ tự byte.
+- ma trận: xếp theo hàng thì đầy hàng 0 rồi mới tới hàng 1, xếp theo cột thì đầy cột 0 rồi mới tới cột 1. Ví dụ AES xếp theo cột thì phần tử thứ hai của dữ liệu là `s[1][0]`.
+- phần tử nhỏ hơn 1 byte: big endian thì phần tử đầu ở các bit cao, little endian thì ở các bit thấp.
+
+Đề xuất, State đi qua các node khác:
+- vào port bytes hoặc text thì thành đúng các byte của nó. Bytes không nối thẳng vào port State được, vì không biết hình dạng: đi qua node State trước.
+- AND, OR, XOR, NOT nhận State. Hai State phải cùng hình dạng; mảng 16 phần tử và ma trận 4x4 là khác nhau. State với bytes dài bằng nhau cũng được, kết quả là State, nên cộng khóa con chỉ cần node XOR.
+- `Previous Round` có thêm kiểu State. Kiểu này bắt buộc phải nối `start`, vì để trống thì không biết hình dạng.
+- port của nhóm nhận State. `Join all rounds` không ghép được State, luôn lấy của vòng cuối. Muốn ghép thì cho đi qua node Hex để thành bytes.
+- port State có hình và màu riêng. Rê chuột vào dây thì hiện lưới và hình dạng.
+
+Kiến trúc:
+- giá trị trên dây vẫn là một dãy byte như mọi kiểu khác: vài byte đầu ghi hình dạng, sau đó là dữ liệu. `convert()` bỏ phần đầu khi nối vào bytes hoặc text. Nhờ vậy nhóm lặp, undo và việc so giá trị cũ với mới không phải sửa cách lưu, và chỉ đổi hình dạng cũng được tính là dữ liệu đã đổi.
+- `core` có thêm phần đọc và ghi hình dạng, không phụ thuộc giao diện.
+
+Tiêu chí hoàn thành:
+- build không warning.
+- unit test: cả hai dạng, mọi cỡ phần tử, thứ tự byte và cách xếp chuyển qua lại không mất dữ liệu; nối với từng kiểu port; đi qua nhóm lặp; lưu, nạp, undo.
+
+## Bước 130: node Function
+Đã thống nhất:
+- biến đổi dữ liệu bằng code Python. Thuật toán phức tạp tới đâu cũng làm được, kể cả viết cả thuật toán trong một node.
+- thêm input và output ở panel, kiểu dữ liệu của XorBench.
+- node tên `Function`, hàm cố định trong code là `transform`. Tên input là tên tham số. Output trả về bằng dict, không có cách thứ hai.
+- Python chạy ở tiến trình riêng.
+- ghi vào State thì tự lấy modulo theo cỡ phần tử, chỉ số tự quay vòng.
+- có sẵn `rotl`, `rotr`, `gf_mul`.
+
+Ví dụ với mảng một chiều:
+```python
+def transform(s, k):
+    out = s.copy()
+    for i in range(len(s)):
+        out[i] = s[i+1] ^ s[i+2] ^ k[i]
+    return {"out": out}
+```
+Ví dụ với ma trận, MixColumns của AES:
+```python
+def transform(s):
+    out = s.copy()
+    for r in range(4):
+        for c in range(s.cols):
+            out[r][c] = gf_mul(2, s[r][c]) ^ gf_mul(3, s[r+1][c]) ^ s[r+2][c] ^ s[r+3][c]
+    return {"out": out}
+```
+Đọc từ `s` và ghi vào `out` thì mọi phần tử đọc giá trị cũ. Ghi thẳng vào `s` thì phần tử sau đọc giá trị vừa đổi.
+
+Đề xuất, port:
+- node mới có sẵn input `s`, output `out` kiểu State và đoạn code chép `s` sang `out`.
+- tối đa 16 input và 16 output. Tên phải là tên hợp lệ trong Python và không trùng nhau; tên sai thì báo ngay ở ô nhập, không đổi.
+- đổi tên port không sửa code. Code và port lệch nhau thì báo rõ, ví dụ `transform() has no parameter "k"`.
+- input bytes, text, number chưa nối thì gõ giá trị ở panel. Input State và bool chỉ nhận qua dây, chưa nối thì node chờ.
+
+| Kiểu | Trong Python | Trả về |
+|---|---|---|
+| Bytes | `bytes` | `bytes` hoặc `bytearray` |
+| Text | `str` | `str` |
+| Number | `int` | `int` vừa 64 bit, có dấu hoặc không |
+| Bool | `bool` | `bool` |
+| State | `State` | `State`, hình dạng nào cũng được |
+
+- kết quả thiếu output, thừa tên hoặc sai kiểu thì báo lỗi và ghi tên output đó.
+- text đi vào không phải UTF-8 thì báo lỗi, không tự thay ký tự.
+
+Đề xuất, đối tượng State trong Python:
+- mảng một chiều: `s[i]`, `len(s)` là số phần tử, `for x in s` đi qua từng phần tử.
+- ma trận: `s[r][c]`, `s.rows`, `s.cols`. `s[r]` là một hàng, `len(s)` là số hàng, `for row in s` đi qua từng hàng, giống list hai chiều của Python.
+- dùng nhầm cú pháp thì báo lỗi và chỉ cách viết đúng, ví dụ `this state is 4x4, use s[r][c]`. Mỗi dạng chỉ có một cách viết, không nhận `s[r, c]`.
+- cả hai dạng có `s.bits`, `s.size` (tổng số phần tử), `s.copy()`, `s.to_bytes()`.
+- tạo mới: `State(16, 8, values)` là mảng 16 phần tử 8 bit, `State((4, 4), 8, values)` là ma trận, khi đó `values` là list các hàng. Thêm `order="little"` hoặc `fill="columns"` nếu cần. `State.load(data, (4, 4), 8)` tạo từ bytes.
+- `rotl(x, n, bits)` và `rotr(x, n, bits)`: phải ghi số bit, vì `int` của Python không có cỡ. `gf_mul(a, b, poly=0x11B)`: mặc định là đa thức của AES.
+- chỉ lúc ghi vào State mới lấy modulo. Phép tính ở giữa vẫn là số nguyên không giới hạn, nên `(a + b) >> 3` khác với C. Tài liệu của node nhắc điều này.
+
+Đề xuất, lúc nào chạy:
+- code mới được dùng khi bấm `Run`, `Ctrl+Enter` hoặc rời khỏi ô code. Đang gõ dở thì node giữ kết quả cũ. Mỗi lần như vậy là một bước undo.
+- input đổi thì tự chạy lại. Trong lúc chạy, giao diện vẫn dùng được, node hiện `Running` và có nút `Stop`.
+- một lần gọi quá 10 giây thì bị dừng và báo lỗi. Sửa được ở panel, từ 1 tới 600 giây.
+- app có thể gọi lại bất cứ lúc nào và ở nhiều tiến trình. Cùng input phải ra cùng output: không dựa vào giờ, số ngẫu nhiên hay biến toàn cục đổi giá trị. Giữ giá trị sang vòng sau thì dùng `Previous Round`.
+
+Đề xuất, lỗi:
+- lỗi cú pháp và lỗi lúc chạy ghi số dòng trong code của node, click vào thì tới dòng đó.
+- `print` hiện trong panel dưới ô code, giữ 64 KB đầu của lần chạy gần nhất.
+- tiến trình Python tắt đột ngột: chỉ node đó báo lỗi, app mở tiến trình mới cho lần chạy sau.
+- không có Python: node báo lỗi và chỉ tới chỗ cài đặt, phần còn lại của app vẫn dùng được.
+
+Kiến trúc, chạy Python:
+- app mang theo một đoạn Python nhỏ và chạy bằng `python3`. Không cần `python3-devel` khi build, không thêm thư viện. Cần Python 3.9 trở lên.
+- tiến trình mở khi cần lần đầu rồi dùng lại, tắt khi đóng app. Mỗi tiến trình làm một việc một lúc; việc khác tới thì mở thêm, tối đa bằng số luồng của nhóm lặp (16).
+- code của mỗi node nằm trong một không gian tên riêng, nên nhiều node cùng có `transform` không đụng nhau. Thư viện đã `import` thì dùng chung trong một tiến trình.
+- dữ liệu đi qua pipe riêng, không dùng chung với `print` hay stdin của code.
+- `Stop` và quá giờ: tắt hẳn tiến trình. App tắt đột ngột thì tiến trình Python cũng tự thoát.
+- ngoài sơ đồ thì gọi ở nền để không đứng giao diện. Bên trong nhóm lặp thì gọi thẳng và chờ, vì mỗi vòng tạo một việc chạy nền sẽ chậm hơn nhiều so với chính lần gọi.
+
+Tốc độ, đo thử ngày 27/12/2026 với state 16 byte:
+- gửi và nhận qua pipe, kèm một hàm đơn giản trên bytes: khoảng 13 µs. Tạo State và cộng khóa: thêm khoảng 14 µs với mảng, 28 µs với ma trận. MixColumns: thêm khoảng 58 µs.
+- vậy một lần gọi mất khoảng 30 tới 70 µs. AES viết bằng 3 node Function mỗi vòng, 1.000 khối: khoảng 1 tới 2 giây trên một tiến trình. Đủ để thiết kế và thử, không để mã hóa file lớn.
+
+Tiêu chí hoàn thành:
+- build không warning, mọi test cũ vẫn đạt.
+- dựng AES-128 bằng State, Function và nhóm Repeat, khớp với node AES Encrypt (ECB, tắt padding).
+- dựng PRESENT-80 khớp vector công bố: khóa và bản rõ toàn 0 ra `5579C1387B228445`. Dựng một khối ChaCha20 khớp RFC 8439.
+- unit test: từng kiểu dữ liệu hai chiều, thiếu và thừa output, lỗi đúng dòng, vòng lặp vô hạn, Python tắt giữa chừng, không có Python, `print` rất dài, nhiều node cùng tên hàm, chạy song song trong nhóm lặp ra đúng kết quả như chạy lần lượt.
+
+## Bước 131: cho phép chạy code của project lạ
+Đã thống nhất:
+- hỏi trước khi chạy code của project vừa mở, vì code Python đọc và xóa được file trên máy.
+
+Đề xuất:
+- code viết trong app thì chạy luôn. App nhớ những đoạn code đã viết hoặc đã cho phép trên máy này; gặp đoạn chưa biết thì hỏi một lần cho cả project: `Run code` hoặc `Not now`.
+- áp dụng như nhau khi mở project, kéo nhóm từ thư viện, và dán node từ cửa sổ khác. Mở lại project của chính mình thì không bị hỏi.
+- chọn `Not now` thì mọi thứ khác vẫn dùng được. Các node đó ghi là chưa được phép chạy, có nút `Allow`, và đọc được code trước khi quyết định.
+- đây là câu hỏi xác nhận, không phải lớp bảo vệ: đã cho phép thì code có mọi quyền của người dùng.
+
+Tiêu chí hoàn thành:
+- unit test: code lạ không chạy trước khi được phép, trên cả ba đường vào; sửa một ký tự ở ngoài app thì phải hỏi lại.
+
+## Bước 132: soạn code thuận tiện hơn
+Đã thống nhất:
+- mở code bằng editor ngoài, lưu file thì node tự cập nhật.
+- có đoạn mẫu chọn sẵn.
+- cài đặt cho chọn đường dẫn Python, để dùng được môi trường có numpy.
+
+Đề xuất:
+- ô code trong panel dùng font đều nét, có số dòng, Tab thụt 4 dấu cách. Bản đầu chưa tô màu cú pháp.
+- `Open in editor` ghi code ra một file tạm rồi mở. Trong lúc đó ô trong app chỉ đọc, bấm `Stop editing outside` để sửa lại trong app, nên không có hai bản sửa cùng lúc.
+- trang cài đặt `Python`: đường dẫn Python (trống là `python3`), lệnh mở editor (trống là app mặc định của máy), và nút `Test` cho biết phiên bản.
+- `Insert example`: S-box, ShiftRows, MixColumns, hoán vị bit, quarter round của ChaCha20, lịch khóa AES. Chọn mẫu thì thay cả code lẫn port, undo được.
+- project mẫu `Build AES from its layers`, đi kèm app nên không bị hỏi quyền chạy.
+
+Tiêu chí hoàn thành:
+- unit test: sửa file bên ngoài thì node đổi theo, mọi đoạn mẫu chạy được và ra đúng kết quả.
+
+Để sau:
+- code dùng chung cho nhiều node trong một project.
+- lưu một node Function vào thư viện mà không phải gom nhóm.
+- bảng test vector cho nhóm, tự tạo chiều giải mã.
+- mật mã khóa công khai.
