@@ -234,6 +234,7 @@ void Editor::drawByteViewer()
     page("Bytes", BytesPage::Bytes, &Editor::drawBytesPage);
     page("Statistics", BytesPage::Statistics, &Editor::drawStatisticsPage);
     page("Blocks", BytesPage::Blocks, &Editor::drawBlocksPage);
+    page("Picture", BytesPage::Picture, &Editor::drawPicturePage);
     ImGui::EndTabBar();
 }
 
@@ -467,6 +468,150 @@ void Editor::drawStatisticsPage(const Bytes& data)
 }
 
 // Mỗi khối là một ô, khối giống nhau cùng màu. Dữ liệu mã hóa bằng ECB để lộ các vùng lặp lại.
+namespace {
+
+constexpr int hues = 8;
+
+// Các màu phân biệt được với nhau và với nền của theme, luôn dùng theo thứ tự này.
+ImU32 hueOf(const Theme& theme, int index)
+{
+    const ImVec4 surface = ImGui::ColorConvertU32ToFloat4(theme.nodeBg);
+    const bool dark = surface.x + surface.y + surface.z < 1.5f;
+    constexpr ImU32 onDark[hues] = {IM_COL32(51, 140, 237, 255), IM_COL32(231, 102, 36, 255), IM_COL32(0, 168, 136, 255),
+                                    IM_COL32(210, 142, 5, 255),  IM_COL32(226, 77, 139, 255), IM_COL32(10, 172, 35, 255),
+                                    IM_COL32(152, 135, 239, 255), IM_COL32(235, 98, 99, 255)};
+    constexpr ImU32 onLight[hues] = {IM_COL32(37, 125, 224, 255), IM_COL32(244, 114, 48, 255), IM_COL32(0, 184, 148, 255),
+                                     IM_COL32(242, 166, 0, 255),  IM_COL32(238, 127, 172, 255), IM_COL32(0, 138, 23, 255),
+                                     IM_COL32(106, 76, 226, 255), IM_COL32(236, 70, 71, 255)};
+    return (dark ? onDark : onLight)[index];
+}
+
+// Cách tô màu của trang Picture.
+constexpr const char* pictureKinds[] = {"00", "Printable text", "Other below 80", "80 to FE", "FF"};
+
+int kindOf(std::uint8_t byte)
+{
+    if (byte == 0 || byte == 0xFF)
+        return byte == 0 ? 0 : 4;
+    if (byte >= 0x80)
+        return 3;
+    return byte >= 0x20 && byte < 0x7F ? 1 : 2;
+}
+
+ImU32 kindColor(const Theme& theme, int kind)
+{
+    return kind == 0 ? withAlpha(theme.previewText, 45) : kind == 4 ? theme.titleText : hueOf(theme, kind - 1);
+}
+
+}  // namespace
+
+// Mỗi byte là một điểm, để nhìn ra cấu trúc bằng mắt: đúng độ rộng thì các hàng thẳng cột.
+void Editor::drawPicturePage(const Bytes& data)
+{
+    constexpr std::size_t most = std::size_t{4} << 20;
+    const float field = 110.0f * scale_;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Bytes per row");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(field);
+    if (ImGui::InputInt("##width", &bytes_.pictureWidth, 1, 16))
+        bytes_.pictureWidth = std::clamp(bytes_.pictureWidth, 8, 4096);
+    ImGui::SetItemTooltip("Change it until the rows line up");
+    ImGui::SameLine();
+    ImGui::TextUnformatted("Dot size");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(field);
+    ImGui::SliderInt("##dot", &bytes_.pictureDot, 3, 12, "%d", ImGuiSliderFlags_AlwaysClamp);
+    ImGui::SameLine();
+    ImGui::TextUnformatted("Color by");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(field * 1.4f);
+    ImGui::Combo("##color", &bytes_.pictureByKind, "Value\0Kind of byte\0");
+    if (data.size() > most) {
+        ImGui::SameLine();
+        ImGui::TextDisabled("first 4 MB");
+    }
+
+    // Độ sáng chỉ có 32 mức, để các byte gần giống nhau cạnh nhau vẽ gộp được.
+    const bool byKind = bytes_.pictureByKind == 1;
+    const auto shadeOf = [&](std::uint8_t byte) { return byKind ? kindOf(byte) : byte >> 3; };
+    const auto colorOf = [&](int shade) {
+        const int gray = shade * 255 / 31;
+        return byKind ? kindColor(theme_, shade) : IM_COL32(gray, gray, gray, 255);
+    };
+
+    const float side = 250.0f * scale_;
+    const ImVec2 room = ImGui::GetContentRegionAvail();
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, theme_.nodeBg);
+    ImGui::BeginChild("picture", ImVec2(room.x - side - ImGui::GetStyle().ItemSpacing.x, room.y), ImGuiChildFlags_Borders,
+                      ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::PopStyleColor();
+    const std::size_t count = std::min(data.size(), most);
+    const std::size_t perRow = static_cast<std::size_t>(bytes_.pictureWidth);
+    const float dot = static_cast<float>(bytes_.pictureDot);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImVec2 clipMin = draw->GetClipRectMin();
+    const ImVec2 clipMax = draw->GetClipRectMax();
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
+    ImGuiListClipper clipper;
+    clipper.Begin(static_cast<int>((count + perRow - 1) / perRow), dot);
+    while (clipper.Step())
+        for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+            const ImVec2 left = ImGui::GetCursorScreenPos();
+            const std::size_t first = static_cast<std::size_t>(row) * perRow;
+            const std::size_t size = std::min(perRow, count - first);
+            const auto column = [&](float x) { return static_cast<std::size_t>(std::max((x - left.x) / dot, 0.0f)); };
+            const std::size_t end = std::min(column(clipMax.x) + 1, size);
+            for (std::size_t i = column(clipMin.x); i < end;) {
+                const int shade = shadeOf(data[first + i]);
+                std::size_t next = i + 1;
+                while (next < end && shadeOf(data[first + next]) == shade)
+                    ++next;
+                draw->AddRectFilled(moved(left, static_cast<float>(i) * dot, 0), moved(left, static_cast<float>(next) * dot, dot), colorOf(shade));
+                i = next;
+            }
+            ImGui::PushID(row);
+            ImGui::InvisibleButton("row", ImVec2(static_cast<float>(size) * dot, dot));
+            ImGui::PopID();
+            if (!ImGui::IsItemHovered())
+                continue;
+            const std::size_t at = first + std::min(column(ImGui::GetMousePos().x), size - 1);
+            ImGui::SetTooltip("Offset %zu (0x%zX), row %d, column %zu\n%02X\nClick to see this byte", at, at, row, at - first, data[at]);
+            if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+                jumpTo(at, 1);
+                bytes_.page = BytesPage::Bytes;
+            }
+        }
+    ImGui::PopStyleVar();
+    ImGui::EndChild();
+
+    ImGui::SameLine();
+    ImGui::BeginChild("legend", ImVec2(side, room.y));
+    const auto swatch = [&](ImU32 color, const char* name) {
+        const ImVec2 corner = ImGui::GetCursorScreenPos();
+        const float size = ImGui::GetTextLineHeight();
+        ImGui::GetWindowDrawList()->AddRectFilled(corner, moved(corner, size, size), color, 3.0f * scale_);
+        ImGui::GetWindowDrawList()->AddRect(corner, moved(corner, size, size), withAlpha(theme_.previewText, 90), 3.0f * scale_);
+        ImGui::Dummy(ImVec2(size, size));
+        ImGui::SameLine();
+        ImGui::TextUnformatted(name);
+    };
+    if (byKind) {
+        for (int kind = 0; kind < static_cast<int>(std::size(pictureKinds)); ++kind)
+            swatch(kindColor(theme_, kind), pictureKinds[kind]);
+    } else {
+        swatch(colorOf(0), "00");
+        swatch(colorOf(16), "80");
+        swatch(colorOf(31), "FF");
+    }
+    ImGui::Spacing();
+    ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
+    ImGui::TextWrapped("%s", "Each dot is one byte. Records, tables and raw images show as columns when the row length is right; "
+                             "encrypted and compressed data looks like noise.");
+    ImGui::PopStyleColor();
+    ImGui::EndChild();
+}
+
 void Editor::drawBlocksPage(const Bytes& data)
 {
     const float field = 110.0f * scale_;
@@ -511,19 +656,10 @@ void Editor::drawBlocksPage(const Bytes& data)
     }
 
     // Tám nhóm đông nhất có màu riêng, các nhóm còn lại chung một màu xám: nhiều màu hơn thì mắt không phân biệt được.
-    const ImVec4 surface = ImGui::ColorConvertU32ToFloat4(theme_.nodeBg);
-    const bool dark = surface.x + surface.y + surface.z < 1.5f;
-    constexpr int hues = 8;
-    constexpr ImU32 onDark[hues] = {IM_COL32(51, 140, 237, 255), IM_COL32(231, 102, 36, 255), IM_COL32(0, 168, 136, 255),
-                                    IM_COL32(210, 142, 5, 255),  IM_COL32(226, 77, 139, 255), IM_COL32(10, 172, 35, 255),
-                                    IM_COL32(152, 135, 239, 255), IM_COL32(235, 98, 99, 255)};
-    constexpr ImU32 onLight[hues] = {IM_COL32(37, 125, 224, 255), IM_COL32(244, 114, 48, 255), IM_COL32(0, 184, 148, 255),
-                                     IM_COL32(242, 166, 0, 255),  IM_COL32(238, 127, 172, 255), IM_COL32(0, 138, 23, 255),
-                                     IM_COL32(106, 76, 226, 255), IM_COL32(236, 70, 71, 255)};
     const std::uint32_t lit = bytes_.lit;
     const auto colorOf = [&](std::uint32_t group) {
         const ImU32 color = group == 0 ? withAlpha(theme_.previewText, 45)
-                            : group <= hues ? (dark ? onDark : onLight)[group - 1]
+                            : group <= hues ? hueOf(theme_, static_cast<int>(group) - 1)
                                             : withAlpha(theme_.previewText, 170);
         return lit == 0 || group == lit ? color : withAlpha(color, group == 0 ? 25 : 60);
     };

@@ -865,3 +865,8 @@ Chi tiết đã chốt:
 ## Bước 80: Cỡ giao diện
 Chi tiết đã chốt:
 - Settings, trang Display chọn cỡ chữ và mọi thứ trên màn hình từ 75% tới 200%, nhân thêm với cỡ của màn hình. Đổi ngay, và được lưu cùng các setting khác.
+
+## Bước 81: Xem dữ liệu như một bức ảnh
+Chi tiết đã chốt:
+- cửa sổ `Inspect` có thêm trang `Picture`: mỗi byte là một điểm, chọn được số byte mỗi hàng, cỡ điểm, và tô theo giá trị (đen tới trắng) hoặc theo loại byte (00, text, điều khiển, từ 80, FF).
+- rê chuột để xem vị trí và giá trị, click để tới byte đó ở trang `Bytes`. Dữ liệu dài thì hiện 4 MB đầu.
