@@ -230,7 +230,12 @@ private:
     void drawQuestion();
     void drawRestorePrompt();
     void drawNotice(ImVec2 canvasMin, ImVec2 size);
-    void drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends);
+    // Hai đầu dây trên màn hình, theo node và port nhận.
+    using LinkEnds = std::map<std::pair<NodeId, int>, WireEnds>;
+    void drawLinks(const LinkEnds& ends, const std::optional<Link>& lit);
+    std::optional<Link> linkNear(const LinkEnds& ends, ImVec2 point, float radius) const;
+    std::optional<std::pair<int, int>> insertPorts(NodeId id, const Link& link) const;
+    void drawLinkTooltip(const Link& link);
     void toggleLibrary();
     void setZoom(float zoom, ImVec2 anchor);
     float worldScale() const { return scale_ * zoom_; }  // số pixel trên một đơn vị world
@@ -337,6 +342,7 @@ private:
     bool propertiesCollapsed_ = false;  // người dùng đã đóng panel bằng nút
     bool propertiesShown_ = false;
 
+    NodeId dropped_ = 0;                // node vừa được thả xuống, có thể trúng một dây
     std::optional<WireDrag> wireDrag_;
     NodeId dragNode_ = 0;
     std::optional<ImVec2> marquee_;  // góc bắt đầu của vùng khoanh chọn, tọa độ world

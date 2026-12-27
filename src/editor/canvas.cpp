@@ -84,7 +84,10 @@ void Editor::drawCanvas()
         const ImVec2 pos((mouse.x - origin.x) / worldScale() - theme_.nodeWidth * 0.5f,
                          (mouse.y - origin.y) / worldScale() - theme_.headerHeight * 0.5f);
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("XB_NODE_TYPE"))
+        {
             addNode(*static_cast<const int*>(payload->Data), pos);
+            dropped_ = placed_.back().id;
+        }
         if (const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("XB_GROUP"))
             insertGroup(savedGroups_[static_cast<std::size_t>(*static_cast<const int*>(payload->Data))].file, pos);
         ImGui::EndDragDropTarget();
@@ -138,6 +141,8 @@ void Editor::drawCanvas()
             const ImVec2 moved = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
             if (moved.x == 0 && moved.y == 0)
                 selection_ = {dragNode_};
+            else if (selection_.size() == 1)
+                dropped_ = dragNode_;
             dragNode_ = 0;
         }
     }
@@ -181,7 +186,7 @@ void Editor::drawCanvas()
             marquee_.reset();
     }
 
-    std::map<std::pair<NodeId, int>, WireEnds> ends;
+    LinkEnds ends;
     for (const Link& link : graph_.links()) {
         const auto box = layouts.find(boxOf(graph_, placed_, link.from, false));
         if (box == layouts.end())  // ở nhóm khác
@@ -203,7 +208,34 @@ void Editor::drawCanvas()
         if (resizeNote_ == p.id || (hovered && dragNode_ == 0 && layout.action.contains(mousePos)))
             ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNWSE);
     }
-    drawLinks(ends);
+
+    // Dây sẽ nhận node đang kéo, hoặc dây nằm dưới chuột.
+    std::optional<Link> lit;
+    const ImVec2 dragged = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
+    const bool moving = dragNode_ != 0 && selection_.size() == 1 && (dragged.x != 0 || dragged.y != 0);
+    if (const NodeId id = moving ? dragNode_ : dropped_; layouts.contains(id) && !isNote(id)) {
+        const Box& frame = layouts.at(id).frame;
+        const ImVec2 center((frame.min.x + frame.max.x) * 0.5f, (frame.min.y + frame.max.y) * 0.5f);
+        lit = linkNear(ends, center, std::min(frame.max.x - frame.min.x, frame.max.y - frame.min.y) * 0.5f);
+        if (lit && !insertPorts(id, *lit))
+            lit.reset();
+    } else if (hovered && !ImGui::IsMouseDown(ImGuiMouseButton_Left) && !panReady && !overMinimap && !overPath && !overZoomBar
+               && !overPanelButton && !overLibraryButton
+               && std::none_of(layouts.begin(), layouts.end(),
+                               [&](const auto& item) { return !isNote(item.first) && item.second.frame.contains(mousePos); })) {
+        lit = linkNear(ends, mousePos, 6.0f * scale_);
+        if (lit)
+            drawLinkTooltip(*lit);
+    }
+    drawLinks(ends, lit);
+    if (const NodeId id = std::exchange(dropped_, 0); id != 0 && lit) {
+        const NodeView& view = views.at(id);
+        const auto [input, output] = *insertPorts(id, *lit);
+        // Nối đầu ra không được thì trả lại như cũ.
+        if (graph_.connect(lit->from, lit->fromPort, view.inputId, input)
+            && !graph_.connect(view.outputId, output, lit->to, lit->toPort))
+            graph_.disconnect(view.inputId, input);
+    }
 
     // Phần ngoài màn hình không cần vẽ; lề chừa cho bóng và port.
     const Box screen{canvasMin, offset(canvasMin, size.x, size.y)};
@@ -316,8 +348,52 @@ void Editor::drawCanvas()
     drawAddMenu();
 }
 
-// ends: hai đầu dây trên màn hình, theo node và port nhận.
-void Editor::drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends)
+// Dữ liệu đang đi trên dây.
+void Editor::drawLinkTooltip(const Link& link)
+{
+    const Node& source = *graph_.find(link.from);
+    const Node& target = *graph_.find(link.to);
+    const OutputPort& output = source.outputs()[link.fromPort];
+    const auto label = [this](NodeId id, bool input) {
+        const Node& box = *graph_.find(boxOf(graph_, placed_, id, input));
+        return box.name().empty() ? box.label() : box.name();
+    };
+    if (!ImGui::BeginTooltip())
+        return;
+    ImGui::Text("%s, %s", label(link.from, false).c_str(), output.shownName().c_str());
+    ImGui::Text("to %s, %s", label(link.to, true).c_str(), target.inputs()[link.toPort].shownName().c_str());
+    const Bytes& data = source.outputValue(link.fromPort);
+    const OutputState state = source.outputState(link.fromPort);
+    ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
+    if (state != OutputState::Ready) {
+        ImGui::TextUnformatted(state == OutputState::Inactive ? "Not used by this branch" : "No data yet");
+    } else if (isShort(output.type)) {
+        ImGui::TextUnformatted(shortText(output.type, data).c_str());
+    } else {
+        ImGui::Text("%zu bytes", data.size());
+        const std::size_t most = output.type == ValueType::Text ? 400 : 64;
+        const Bytes first(data.begin(), data.begin() + static_cast<std::ptrdiff_t>(std::min(data.size(), most)));
+        std::string shown;
+        if (output.type == ValueType::Text) {
+            for (const std::string& line : wrapLines(toUtf8(first), ImGui::GetFontSize(), 380.0f * scale_, 6))
+                shown += line + "\n";
+        } else {
+            for (std::size_t at = 0; at < first.size(); at += 16)
+                shown += hexText(Bytes(first.begin() + static_cast<std::ptrdiff_t>(at),
+                                       first.begin() + static_cast<std::ptrdiff_t>(std::min(at + 16, first.size()))), " ") + "\n";
+            if (data.size() > most)
+                shown += "...\n";
+        }
+        ImGui::PopStyleColor();
+        ImGui::PushStyleColor(ImGuiCol_Text, theme_.titleText);
+        ImGui::TextUnformatted(shown.c_str());
+    }
+    ImGui::PopStyleColor();
+    ImGui::EndTooltip();
+}
+
+// lit: dây cần làm nổi, ngoài dây của các node đang chọn.
+void Editor::drawLinks(const LinkEnds& ends, const std::optional<Link>& lit)
 {
     constexpr double pulseTime = 0.9;  // giây để một chấm đi hết dây khi dữ liệu đổi
     ImDrawList* draw = ImGui::GetWindowDrawList();
@@ -327,7 +403,7 @@ void Editor::drawLinks(const std::map<std::pair<NodeId, int>, WireEnds>& ends)
     animating_ = false;
 
     // Đang chọn node thì dây của node sáng lên và nằm trên, các dây khác mờ đi.
-    const auto focused = [this](const Link& l) { return !selection_.empty() && touches(l, selection_); };
+    const auto focused = [&](const Link& l) { return l == lit || (!selection_.empty() && touches(l, selection_)); };
     std::vector<Link> links = graph_.links();
     std::erase_if(links, [&](const Link& l) { return !ends.contains({l.to, l.toPort}); });
     std::stable_partition(links.begin(), links.end(), [&](const Link& l) { return !focused(l); });

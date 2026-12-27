@@ -77,21 +77,29 @@ int Graph::fittingPort(NodeId id, int port, bool fromInput, std::unique_ptr<Node
 {
     // Tạm đặt node vào sơ đồ để dùng đúng luật nối dây.
     const NodeId probe = nextId_;
-    const Node& node = *nodes_.emplace(probe, std::move(candidate)).first->second;
+    nodes_.emplace(probe, std::move(candidate));
+    const int found = fittingPort(id, port, fromInput, probe);
+    nodes_.erase(probe);
+    return found;
+}
+
+int Graph::fittingPort(NodeId id, int port, bool fromInput, NodeId candidate) const
+{
+    const Node& node = *nodes_.at(candidate);
     const Node& end = *nodes_.at(id);
     const ValueType type = fromInput ? end.inputs()[port].type : end.outputs()[port].type;
     int best = -1;
     for (int i = 0; i < static_cast<int>(fromInput ? node.outputs().size() : node.inputs().size()); ++i) {
-        if (fromInput ? !canConnect(probe, i, id, port) : !canConnect(id, port, probe, i))
+        if (fromInput ? !canConnect(candidate, i, id, port) : !canConnect(id, port, candidate, i))
             continue;
-        if ((fromInput ? node.outputs()[i].type : node.inputs()[i].type) == type) {
-            best = i;
-            break;
-        }
+        const ValueType own = fromInput ? node.outputs()[i].type : node.inputs()[i].type;
+        if (own == ValueType::None)  // port nhóm chưa nối vào đâu ở bên trong
+            continue;
+        if (own == type)
+            return i;
         if (best < 0)
             best = i;
     }
-    nodes_.erase(probe);
     return best;
 }
 

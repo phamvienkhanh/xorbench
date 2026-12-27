@@ -37,6 +37,20 @@ inline float wireLength(const std::vector<WirePoint>& path)
     return length;
 }
 
+// Khoảng cách từ một điểm tới dây.
+inline float wireGap(const std::vector<WirePoint>& path, WirePoint p)
+{
+    float gap = wireDistance(path[0], p);
+    for (std::size_t i = 1; i < path.size(); ++i) {
+        const WirePoint a = path[i - 1];
+        const WirePoint d{path[i].x - a.x, path[i].y - a.y};
+        const float square = d.x * d.x + d.y * d.y;
+        const float t = square == 0 ? 0 : std::clamp(((p.x - a.x) * d.x + (p.y - a.y) * d.y) / square, 0.0f, 1.0f);
+        gap = std::min(gap, wireDistance({a.x + d.x * t, a.y + d.y * t}, p));
+    }
+    return gap;
+}
+
 // Điểm cách đầu dây một đoạn bằng t (0..1) chiều dài dây.
 inline WirePoint wirePointAt(const std::vector<WirePoint>& path, float t)
 {

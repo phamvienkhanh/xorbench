@@ -734,3 +734,8 @@ Chi tiết đã chốt:
 - kéo dây từ một port rồi thả ra chỗ trống thì menu thêm node mở ra, chỉ gồm những node nối được với dây đó, vẫn có ô tìm kiếm. Chọn node thì node được thêm với port nằm đúng đầu dây và đã nối sẵn; `Ctrl+Z` một lần bỏ cả hai.
 - node có nhiều port nối được thì ưu tiên port cùng kiểu, rồi tới port đầu tiên.
 - rút dây khỏi input rồi thả ra chỗ trống vẫn là ngắt dây, không mở menu.
+
+## Bước 59: Rê chuột vào dây, chèn node vào dây
+Chi tiết đã chốt:
+- rê chuột vào dây thì dây sáng lên và hiện tên hai đầu, số byte, cùng đoạn đầu của dữ liệu.
+- kéo một node chưa có dây nào, từ canvas hoặc từ thư viện, thả lên một dây hợp kiểu thì node được chèn vào giữa. Khi kéo trên canvas, dây sẽ nhận node sáng lên trước khi thả. `Ctrl+Z` một lần bỏ cả việc di chuyển lẫn chèn.

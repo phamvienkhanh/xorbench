@@ -2278,6 +2278,13 @@ void testFittingPort()
     CHECK(graph.connect(text, 0, hash, 0) && add<TextNode>(graph) == math + 1);
 }
 
+void testWireGap()
+{
+    const std::vector<WirePoint> path = {{0, 0}, {10, 0}, {10, 10}};
+    CHECK(wireGap(path, {5, 3}) == 3 && wireGap(path, {13, 14}) == 5 && wireGap(path, {-3, -4}) == 5 && wireGap(path, {10, 5}) == 0);
+    CHECK(wireGap({{1, 1}, {1, 1}}, {4, 5}) == 5);
+}
+
 void testDetect()
 {
     Graph graph;
@@ -4598,6 +4605,7 @@ int main()
     testSharedValues();
     testLongData();
     testFittingPort();
+    testWireGap();
     testDetect();
     testRandomness();
     testStatistics();

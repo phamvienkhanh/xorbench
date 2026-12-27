@@ -179,6 +179,34 @@ void Editor::offerNodes(ImVec2 origin)
     ImGui::OpenPopup("add_menu");
 }
 
+// Dây gần một điểm nhất, trong khoảng radius pixel.
+std::optional<Link> Editor::linkNear(const LinkEnds& ends, ImVec2 point, float radius) const
+{
+    std::optional<Link> nearest;
+    for (const auto& [key, wire] : ends) {
+        const float gap = wireGap(wirePath(settings_.wire, wire, worldScale()), {point.x, point.y});
+        if (gap >= radius)
+            continue;
+        radius = gap;
+        nearest = *graph_.linkTo(key.first, key.second);
+    }
+    return nearest;
+}
+
+// Input và output của node để chèn nó vào giữa dây; không có nếu node đã có dây hoặc không hợp kiểu.
+std::optional<std::pair<int, int>> Editor::insertPorts(NodeId id, const Link& link) const
+{
+    const Placed& placed = placedOf(id);
+    const NodeView view = viewOf(placed);
+    if (view.node.groupRole() != GroupRole::None && view.node.groupRole() != GroupRole::Shell)
+        return std::nullopt;
+    if (std::any_of(graph_.links().begin(), graph_.links().end(), [&](const Link& l) { return touches(l, {id}); }))
+        return std::nullopt;
+    const std::pair ports(graph_.fittingPort(link.from, link.fromPort, false, view.inputId),
+                          graph_.fittingPort(link.to, link.toPort, true, view.outputId));
+    return ports.first < 0 || ports.second < 0 ? std::nullopt : std::optional(ports);
+}
+
 void Editor::finishWireDrag(ImVec2 origin)
 {
     if (const auto target = wireTarget(origin)) {

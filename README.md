@@ -53,6 +53,7 @@ ctest --preset debug
 - Click tên nhóm trong panel trái để đóng/mở nhóm.
 - Kéo node từ panel trái vào canvas; kéo node để di chuyển.
 - Kéo từ port này sang port kia để nối; kéo đầu dây ra khỏi port input để ngắt. Thả dây ra chỗ trống thì chọn được node mới để nối luôn.
+- Rê chuột vào dây để xem dữ liệu đang đi qua. Thả một node chưa nối gì lên dây để chèn nó vào giữa.
 - Kéo trên nền canvas để khoanh vùng chọn nhiều node; kéo một node trong nhóm để di chuyển cả nhóm.
 - Giữ `Space` và kéo chuột để di chuyển canvas; click hoặc kéo trên minimap để nhảy tới vùng khác.
 - Lăn chuột trên canvas để zoom quanh con trỏ; thanh `- 100% +` phía trên minimap cũng zoom được, click vào số phần trăm để về 100%.
