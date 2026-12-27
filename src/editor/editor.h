@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/der.h"
+#include "core/crib.h"
 #include "core/find_data.h"
 #include "core/align.h"
 #include "core/graph.h"
@@ -150,6 +151,7 @@ private:
         Rounds,  // bảng kết quả từng vòng của nhóm
         Bytes,   // dữ liệu của một port
         Diff,    // hai input đầu của node, cạnh nhau
+        Crib,    // hai text đang đoán của node Crib Drag
         Changes,  // giá trị đã nhớ của một output và giá trị bây giờ, cạnh nhau
     };
     struct Viewer {
@@ -210,6 +212,16 @@ private:
         std::pair<const std::uint8_t*, std::size_t> structured;  // dữ liệu của tree
         std::uint32_t lit = 0;      // nhóm khối đang được làm nổi
         std::vector<std::pair<const std::uint8_t*, std::size_t>> seen;  // dữ liệu đã tìm hoặc so, chỉ để biết đã đổi chưa
+    };
+
+    // Trạng thái khi đoán hai text. Vị trí con trỏ nằm trong BytesShown::caret.
+    struct CribShown {
+        Bytes data;           // dữ liệu và từ đoán của hits
+        std::string guess;
+        CribHits hits;
+        std::optional<std::size_t> at{};  // chỗ khớp đang thử
+        bool second = false;  // con trỏ ở text 2
+        std::size_t columns = 1;
     };
 
     // Bảng kết quả từng vòng: rows là các hàng còn lại sau khi lọc và sắp xếp.
@@ -325,6 +337,10 @@ private:
     void drawTextPage(const Bytes& data);
     SharedBytes keepViewed(const Bytes& data) const;
     void drawDiffViewer();
+    void drawCribViewer();
+    void drawCribGuess(Node& node, const Bytes& data);
+    void drawCribTexts(const Bytes& data, const CribNotes& notes, float height);
+    void typeCrib(Node& node, const Bytes& data, CribNotes& notes);
     void moveByteCaret(std::size_t length);
     // other: dữ liệu bên cạnh, xếp theo bytes_.lines; second: data là bên thứ hai. nullptr = không so.
     // Output mà port đang xem lấy dữ liệu từ đó; không có nếu là input chưa nối.
@@ -570,6 +586,7 @@ private:
     unsigned historyVersion_ = 0;
     RoundsShown rounds_;
     BytesShown bytes_;
+    CribShown crib_;
     bool wantPicture_ = false;
     std::unique_ptr<Picture> picture_;
     std::string exported_;  // ảnh, bảng hoặc dữ liệu chờ người dùng chọn chỗ lưu

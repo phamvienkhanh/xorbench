@@ -126,6 +126,7 @@ public:
     virtual bool adaptsType() const { return false; }
     BodyKind body() const { return body_; }
     virtual bool comparesInputs() const { return false; }  // xem được hai input đầu cạnh nhau
+    virtual bool keepsGuesses() const { return false; }  // stored() là CribNotes, xem core/crib.h
     const std::vector<InputPort>& inputs() const { return inputs_; }
     const std::vector<OutputPort>& outputs() const { return outputs_; }
     const std::vector<Toggle>& toggles() const { return toggles_; }

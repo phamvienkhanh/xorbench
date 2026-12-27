@@ -5,6 +5,7 @@
 #include <cmath>
 #include <string_view>
 
+#include "core/crib.h"
 #include "core/parse.h"
 
 namespace {
@@ -12,36 +13,6 @@ namespace {
 constexpr std::size_t maxKey = 256;
 constexpr std::size_t maxSample = 64 * 1024;  // chừng này byte đầu là đủ để đoán khóa
 constexpr std::size_t maxCandidates = 5;
-
-// Log xác suất của từng byte trong text tiếng Anh. Byte >= 0x80 vẫn có thể gặp, vì text UTF-8 của tiếng khác.
-const std::array<double, 256>& textModel()
-{
-    static const std::array<double, 256> model = [] {
-        constexpr double letters[] = {8.2, 1.5, 2.8, 4.3, 12.7, 2.2, 2.0, 6.1, 7.0, 0.15, 0.77, 4.0, 2.4,
-                                      6.7, 7.5, 1.9, 0.095, 6.0, 6.3, 9.1, 2.8, 0.98, 2.4, 0.15, 2.0, 0.074};
-        std::array<double, 256> weight;
-        for (int byte = 0; byte < 256; ++byte)
-            weight[byte] = byte >= 0x80 ? 0.02 : byte >= 0x20 && byte < 0x7F ? 0.03 : 0.0001;
-        for (int i = 0; i < 26; ++i) {
-            weight['a' + i] = letters[i] * 0.75;
-            weight['A' + i] = letters[i] * 0.04;
-        }
-        for (char digit = '0'; digit <= '9'; ++digit)
-            weight[static_cast<int>(digit)] = 0.15;
-        for (const char mark : std::string_view(".,'\"-!?;:()"))
-            weight[static_cast<int>(mark)] = 0.3;
-        weight[' '] = 17;
-        weight['\n'] = 1;
-        weight['\r'] = weight['\t'] = 0.1;
-        double total = 0;
-        for (const double w : weight)
-            total += w;
-        for (double& w : weight)
-            w = std::log(w / total);
-        return weight;
-    }();
-    return model;
-}
 
 struct Candidate {
     Bytes key;
@@ -237,7 +208,8 @@ void XorCrackNode::jobDone(JobResult result)
 CribDragNode::CribDragNode()
     : Node("Crib Drag", BodyKind::Preview,
            {{"xored", ValueType::Bytes, InputKind::Hex}, {"guess", ValueType::Text, InputKind::Line, toBytes(" the ")}},
-           {{"matches", ValueType::Text}, {"other text", ValueType::Text}, {"position", ValueType::Number}})
+           {{"matches", ValueType::Text}, {"other text", ValueType::Text}, {"position", ValueType::Number},
+            {"text 1", ValueType::Text}, {"text 2", ValueType::Text}})
 {
 }
 
@@ -246,8 +218,19 @@ std::string CribDragNode::compute(const std::vector<bool>&, std::vector<Bytes>& 
     constexpr std::size_t maxShown = 200;
     const Bytes& data = inputValue(0);
     const Bytes& guess = inputValue(1);
+    // Hai tin ghép từ những từ đã đoán, chỗ chưa biết là dấu _.
+    const CribNotes notes = readCribNotes(stored());
+    for (const bool second : {false, true}) {
+        Bytes& text = out[second ? 4 : 3];
+        if (notes.empty())
+            setOutputState(second ? 4 : 3, OutputState::Waiting);
+        else
+            text.assign(data.size(), '_');
+        for (std::size_t at = 0; at < std::min(notes.size(), data.size()); ++at)
+            text[at] = cribByte(data, notes, at, second).value_or('_');
+    }
     if (data.empty() || guess.empty()) {
-        for (int i = 0; i < static_cast<int>(outputs().size()); ++i)
+        for (int i = 0; i < 3; ++i)
             setOutputState(i, OutputState::Waiting);
         setStatus(data.empty() ? "Enter two ciphertexts XORed together" : "Enter a guess");
         return {};
@@ -255,43 +238,13 @@ std::string CribDragNode::compute(const std::vector<bool>&, std::vector<Bytes>& 
     if (guess.size() > data.size())
         return "The guess is longer than the data";
 
-    // Đứng đầu heap là chỗ kém nhất trong những chỗ đang giữ.
-    struct Hit {
-        double score;
-        std::size_t at;
-    };
-    const auto better = [](const Hit& a, const Hit& b) { return a.score != b.score ? a.score > b.score : a.at < b.at; };
-    const std::array<double, 256>& model = textModel();
-    std::vector<Hit> hits;
-    std::size_t count = 0;
-    for (std::size_t at = 0; at + guess.size() <= data.size(); ++at) {
-        double score = 0;
-        std::size_t i = 0;
-        for (; i < guess.size(); ++i) {
-            const auto byte = static_cast<std::uint8_t>(data[at + i] ^ guess[i]);
-            if ((byte < 0x20 && byte != '\n' && byte != '\r' && byte != '\t') || byte >= 0x7F)
-                break;
-            score += model[byte];
-        }
-        if (i < guess.size())
-            continue;
-        ++count;
-        if (hits.size() == maxShown && !better({score, at}, hits.front()))
-            continue;
-        if (hits.size() == maxShown) {
-            std::pop_heap(hits.begin(), hits.end(), better);
-            hits.pop_back();
-        }
-        hits.push_back({score, at});
-        std::push_heap(hits.begin(), hits.end(), better);
-    }
-    if (hits.empty()) {
+    const CribHits hits = dragCrib(data, guess, maxShown);
+    if (hits.at.empty()) {
         setOutputState(1, OutputState::Inactive);
         setOutputState(2, OutputState::Inactive);
         setStatus("The guess gives no text at any position");
         return {};
     }
-    std::sort(hits.begin(), hits.end(), better);
     const auto textAt = [&](std::size_t at) {
         Bytes text(guess);
         for (std::size_t i = 0; i < text.size(); ++i)
@@ -299,12 +252,12 @@ std::string CribDragNode::compute(const std::vector<bool>&, std::vector<Bytes>& 
         return text;
     };
     std::string list;
-    for (const Hit& hit : hits)
-        list += std::to_string(hit.at) + ": " + excerpt(textAt(hit.at), guess.size()) + "\n";
+    for (const std::size_t at : hits.at)
+        list += std::to_string(at) + ": " + excerpt(textAt(at), guess.size()) + "\n";
     out[0] = toBytes(list);
-    out[1] = textAt(hits.front().at);
-    out[2] = toBytes(std::to_string(hits.front().at));
-    setStatus(std::to_string(count) + " of " + std::to_string(data.size() - guess.size() + 1) + " positions give text"
-              + (count > maxShown ? "\nOnly the best " + std::to_string(maxShown) + " are listed" : ""));
+    out[1] = textAt(hits.at.front());
+    out[2] = toBytes(std::to_string(hits.at.front()));
+    setStatus(std::to_string(hits.count) + " of " + std::to_string(data.size() - guess.size() + 1) + " positions give text"
+              + (hits.count > maxShown ? "\nOnly the best " + std::to_string(maxShown) + " are listed" : ""));
     return {};
 }

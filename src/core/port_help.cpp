@@ -60,6 +60,8 @@ const char* portHelp(const std::string& name, bool input)
         {"repeated blocks", "Blocks that appear again later. More than 0 hints at ECB"},
         {"round", "Which round is running, from 0"},
         {"secret", "Both sides get the same value. Pass it through KDF to make a key"},
+        {"text 1", "One message as guessed so far, _ where it is unknown"},
+        {"text 2", "The other message at the same places"},
         {"signature", "Send this with the data so others can check it"},
         {"tag", "Needed to decrypt. Shows if the data was changed"},
         {"tests", "Result of each test"},

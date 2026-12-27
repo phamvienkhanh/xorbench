@@ -1142,3 +1142,14 @@ Chi tiết đã chốt:
 ## Bước 120: Soát nhóm, bảng lệnh và các cửa sổ
 - vẽ bên trong nhóm, bảng các vòng, Settings, bảng lệnh, lịch sử và danh sách node chậm ở theme Light và Nord rồi xem lại.
 - đã sửa: trong bảng lệnh (`Ctrl+P`), ghi chú có nhiều dòng đè chữ lên mục bên dưới. Giờ hiện trên một dòng, và vẫn tìm được theo chữ ở mọi dòng.
+
+## Bước 121: Đọc hai tin nhắn trong Crib Drag
+- panel của `Crib Drag` có nút `Read both texts...`, mở cửa sổ lớn với hai tin nằm trên dưới nhau theo từng vị trí.
+- click vào một chỗ ở tin nào rồi gõ chữ thì tin kia hiện ra ngay. `Backspace` xóa, `Tab` đổi giữa hai tin, phím mũi tên để di chuyển.
+- bên trái là ô từ đoán và danh sách chỗ khớp. Click một chỗ để xem thử trên hai tin, rồi bấm `The guess is in text 1` hoặc `text 2` để giữ lại. Đổi từ đoán khác thì phần đã giữ vẫn còn.
+- node có thêm output `text 1` và `text 2`: hai tin ghép từ những phần đã đoán, chỗ chưa biết là dấu `_`.
+
+Chi tiết đã chốt:
+- phần đã đoán được lưu cùng project. Mọi thay đổi trong một lần mở cửa sổ là một bước hoàn tác.
+- ký tự không đọc được hiện dấu `?` màu đỏ, thường là dấu hiệu đoán sai.
+- gõ được chữ có dấu, nhưng mỗi ô là một byte nên chữ có dấu chiếm vài ô và hiện là `?`.

@@ -481,6 +481,13 @@ void Editor::drawProperties()
             openViewer({ViewerKind::Diff, id});
         ImGui::EndDisabled();
     }
+    if (node.keepsGuesses()) {
+        ImGui::Spacing();
+        ImGui::BeginDisabled(node.inputValue(0).empty());
+        if (ImGui::Button("Read both texts...", ImVec2(-FLT_MIN, 0)))
+            openViewer({ViewerKind::Crib, id});
+        ImGui::EndDisabled();
+    }
     if (node.body() == BodyKind::Note) {
         ImGui::Spacing();
         ImGui::TextUnformatted("Text");

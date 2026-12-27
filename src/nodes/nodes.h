@@ -585,6 +585,7 @@ private:
 class CribDragNode : public Node {
 public:
     CribDragNode();
+    bool keepsGuesses() const override { return true; }
 
 private:
     std::unique_ptr<Node> makeTwin() const override { return std::make_unique<CribDragNode>(); }

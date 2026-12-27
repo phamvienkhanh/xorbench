@@ -112,7 +112,7 @@ ctest --preset debug
 - Bảng kết quả các vòng của nhóm lặp có thêm trang `Chart`, vẽ một cột theo số thứ tự vòng.
 - Node Compare có nút `Side by side` để xem hai dữ liệu cạnh nhau, byte khác nhau tô đỏ. Chỗ một bên bị chèn hoặc mất byte thì bên kia để trống, nên phần sau vẫn khớp.
 - Patch (nhóm Bytes): ghi đè, chèn hoặc xóa byte ở một vị trí. Trong `Inspect`, chọn một đoạn rồi bấm `Change with a Patch node` để sửa đúng đoạn đó.
-- Crib Drag (nhóm Analysis): nối XOR của hai bản mã dùng chung khóa hoặc nonce, gõ một từ đoán được, node liệt kê những vị trí mà bản kia đọc được. Dùng output `other text` để đoán tiếp.
+- Crib Drag (nhóm Analysis): nối XOR của hai bản mã dùng chung khóa hoặc nonce, gõ một từ đoán được, node liệt kê những vị trí mà bản kia đọc được. Bấm `Read both texts...` để đọc dần cả hai tin: gõ chữ vào tin này thì tin kia hiện ra.
 - Nhóm Analysis còn có Find (tìm mẫu byte, có thể dùng `??`), Strings (các chuỗi đọc được), Detect (đoán định dạng) và Randomness (dữ liệu có giống ngẫu nhiên không).
 - Click vào FPS ở footbar để xem 10 node tính lâu nhất; click vào một dòng để tới node đó.
 - `Delete`: xóa các node đang chọn; `Shift+Delete` xóa rồi nối thẳng dây vào với dây ra.

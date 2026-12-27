@@ -42,6 +42,7 @@ add_library(xorbench_core STATIC
     src/core/port_help.cpp
     src/core/node_search.cpp
     src/core/round_table.cpp
+    src/core/crib.cpp
     src/core/der.cpp
     src/core/find_data.cpp
     src/core/inspect.cpp
@@ -130,6 +131,7 @@ add_executable(xorbench
     src/editor/plot.cpp
     src/editor/viewer.cpp
     src/editor/viewer_bytes.cpp
+    src/editor/viewer_crib.cpp
     src/editor/viewer_pages.cpp
     src/editor/viewer_rounds.cpp
     src/editor/widgets.cpp

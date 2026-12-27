@@ -45,6 +45,8 @@ void Editor::drawViewer()
             drawRounds();
         else if (alive && (viewer_->kind == ViewerKind::Diff || viewer_->kind == ViewerKind::Changes))
             drawDiffViewer();
+        else if (alive && viewer_->kind == ViewerKind::Crib)
+            drawCribViewer();
         else if (alive)
             drawByteViewer();
         if (!alive || outside || escaped || !viewer_)
@@ -54,6 +56,7 @@ void Editor::drawViewer()
         viewer_.reset();
         rounds_ = {};
         bytes_ = {};
+        crib_ = {};
     }
     ImGui::PopStyleVar(2);
 }
@@ -64,7 +67,7 @@ std::string Editor::viewerTitle() const
     const std::string name = titleOf(viewer_->node);
     if (viewer_->kind == ViewerKind::Rounds)
         return "Rounds of " + name;
-    if (viewer_->kind == ViewerKind::Diff)
+    if (viewer_->kind == ViewerKind::Diff || viewer_->kind == ViewerKind::Crib)
         return name;
     if (viewer_->kind == ViewerKind::Changes)
         return name + ", " + node.outputs()[viewer_->port].shownName() + ": before and now";

@@ -321,6 +321,9 @@ void Editor::recordHistory()
 {
     if (dragNode_ != 0 || wireDrag_ || nudging())
         return;
+    // Mọi chữ đoán được trong một lần mở cửa sổ là một bước.
+    if (viewer_ && viewer_->kind == ViewerKind::Crib)
+        return;
     // Click mới có thể bắt đầu thao tác khác: ghi phần đã nhập trước đó thành bước riêng.
     if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left)
         && (ImGui::IsMouseDown(ImGuiMouseButton_Left) || ImGui::IsAnyItemActive()))

@@ -20,6 +20,7 @@
 #include <nlohmann/json.hpp>
 #include <openssl/sha.h>
 
+#include "core/crib.h"
 #include "core/der.h"
 #include "core/find_data.h"
 #include "core/evaluator.h"
@@ -399,7 +400,7 @@ void testPortHelp()
     }
     for (const auto& [name, input] : names)
         found += portHelp(name, input) != nullptr ? 1 : 0;
-    CHECK(found == 57);  // số dòng trong bảng: tên gõ sai thì không khớp port nào
+    CHECK(found == 59);  // số dòng trong bảng: tên gõ sai thì không khớp port nào
     CHECK(portHelp("iv", true) != nullptr && portHelp("iv", false) == nullptr && portHelp("data", true) == nullptr);
     CHECK(std::string(portHelp("tag", true)) != portHelp("tag", false));
 }
@@ -3187,6 +3188,25 @@ void testCribDrag()
     const Bytes list = node.outputValue(0);
     CHECK(std::count(list.begin(), list.end(), '\n') == 200 && toString(list).starts_with("0: abc\n1: abc\n"));
     CHECK(node.status() == "998 of 998 positions give text\nOnly the best 200 are listed");
+
+    // Những byte đã đoán: ghi vào text nào thì text kia cũng ra, lưu và đọc lại được.
+    drag(both, " the ");
+    CHECK(node.outputState(3) == OutputState::Waiting && node.outputState(4) == OutputState::Waiting);
+    CribNotes notes;
+    for (std::size_t i = 0; i < 8; ++i)
+        setCribByte(both, notes, 4 + i, true, static_cast<std::uint8_t>(second[4 + i]));
+    setCribByte(both, notes, 0, false, static_cast<std::uint8_t>(first[0]));
+    CHECK(cribByte(both, notes, 5, false) == static_cast<std::uint8_t>(first[5]) && !cribByte(both, notes, 1, true) && !cribByte(both, notes, 99, true));
+    CHECK(readCribNotes(writeCribNotes(notes)) == notes);
+    node.setStored(writeCribNotes(notes));
+    finishJobs(bench.graph);
+    CHECK(toString(node.outputValue(3)).starts_with("M___" + first.substr(4, 8) + "__") && node.outputValue(3).size() == both.size());
+    CHECK(toString(node.outputValue(4)).starts_with("T___" + second.substr(4, 8) + "__"));
+    setCribByte(both, notes, 11, false, std::nullopt);
+    CHECK(readCribNotes(writeCribNotes(notes)).size() == 11 && writeCribNotes(CribNotes(5)).empty());
+    // Dữ liệu ngắn lại, hoặc không còn từ đoán: phần đã đoán vẫn hiện.
+    drag(Bytes(both.begin(), both.begin() + 6), "");
+    CHECK(node.error().empty() && toString(node.outputValue(3)) == "M___" + first.substr(4, 2));
 }
 
 void testXorCrack()
