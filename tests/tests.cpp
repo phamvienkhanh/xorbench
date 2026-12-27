@@ -4648,7 +4648,9 @@ void testSettings()
     CHECK(saveSettings(path, recent) && loadSettings(path).recent == recent.recent);
     CHECK(loadSettings(path).insertOnWire);
     recent.insertOnWire = false;
-    CHECK(saveSettings(path, recent) && !loadSettings(path).insertOnWire);
+    CHECK(saveSettings(path, recent) && !loadSettings(path).insertOnWire && loadSettings(path).snapNodes);
+    recent.snapNodes = false;
+    CHECK(saveSettings(path, recent) && !loadSettings(path).snapNodes);
     writeFile(path, "{\"flow\": 2, \"showFps\": false}");  // file của bản cũ
     CHECK(loadSettings(path).insertOnWire);
     writeFile(path, "broken");

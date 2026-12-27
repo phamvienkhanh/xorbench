@@ -51,7 +51,7 @@ ctest --preset debug
 ## Thao tác
 
 - Click tên nhóm trong panel trái để đóng/mở nhóm.
-- Kéo node từ panel trái vào canvas; kéo node để di chuyển.
+- Kéo node từ panel trái vào canvas; kéo node để di chuyển. Node tự hút cho thẳng dây hoặc thẳng mép với node khác; tắt được trong Settings, trang Wires.
 - `Ctrl+P` hoặc `Ctrl+F` mở bảng lệnh: gõ tên để tới một node (kể cả trong nhóm), chạy lệnh, đổi theme hoặc thêm node. Mũi tên để chọn, `Enter` để chạy.
 - Thả file từ ngoài vào cửa sổ để thêm node Read File; thả một file project thì mở nó.
 - Footbar hiện số node đang lỗi, kể cả trong nhóm; click vào đó để tới từng node.

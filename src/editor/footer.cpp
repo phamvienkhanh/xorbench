@@ -310,6 +310,7 @@ void Editor::drawSettings()
             ImGui::Spacing();
             ImGui::TextDisabled("DRAGGING NODES");
             changed |= toggleSwitch("Insert a node dropped on a wire", &settings_.insertOnWire);
+            changed |= toggleSwitch("Snap to line up with other nodes", &settings_.snapNodes);
         } else {
             ImGui::TextDisabled("FOOTER");
             changed |= toggleSwitch("Show FPS", &settings_.showFps);

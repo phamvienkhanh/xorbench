@@ -38,6 +38,7 @@ Settings loadSettings(const std::filesystem::path& path)
             settings.theme = static_cast<ThemeId>(theme);
         settings.recent = root.value("recent", std::vector<std::string>{});
         settings.insertOnWire = root.value("insertOnWire", true);
+        settings.snapNodes = root.value("snapNodes", true);
         return settings;
     } catch (const json::exception&) {
         return {};
@@ -54,7 +55,8 @@ bool saveSettings(const std::filesystem::path& path, const Settings& settings)
                 {"wire", static_cast<int>(settings.wire)},
                 {"theme", static_cast<int>(settings.theme)},
                 {"recent", settings.recent},
-                {"insertOnWire", settings.insertOnWire}}
+                {"insertOnWire", settings.insertOnWire},
+                {"snapNodes", settings.snapNodes}}
                .dump(2)
         << '\n';
     out.close();

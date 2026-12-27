@@ -328,6 +328,7 @@ private:
     void disconnectSelected();
     int typeOf(NodeId id) const;
     void moveSelected(ImVec2 origin);
+    ImVec2 snapped(const Placed& node, ImVec2 pos);
     void startDrag(NodeId id);
     void resizeNote(ImVec2 origin);
     void resizeNode(ImVec2 origin);
@@ -411,6 +412,7 @@ private:
     std::optional<ImVec2> marquee_;  // góc bắt đầu của vùng khoanh chọn, tọa độ world
     std::set<NodeId> carried_;  // những node nằm gọn trong ghi chú đang kéo, đi theo nó
     NodeId resizeNote_ = 0;     // ghi chú đang được kéo góc
+    std::vector<std::pair<ImVec2, ImVec2>> guides_;  // đường chỉ chỗ node đang được hút vào, tọa độ world
     ImVec2 grab_;  // khoảng cách từ góc node tới điểm cầm, tọa độ world
 
     NodeId rename_ = 0;    // node đang được đổi tên ngay trên tiêu đề

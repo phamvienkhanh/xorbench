@@ -37,6 +37,7 @@ struct Settings {
     ThemeId theme = ThemeId::Dark;
     std::vector<std::string> recent{};  // project mở gần đây, mới nhất trước
     bool insertOnWire = true;  // thả node lên dây thì chèn nó vào giữa
+    bool snapNodes = true;     // kéo node thì tự hút cho thẳng với node khác
 };
 
 // Đưa path lên đầu danh sách gần đây.

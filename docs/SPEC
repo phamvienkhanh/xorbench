@@ -794,3 +794,9 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - footbar hiện số node đang lỗi cạnh tên project, không có lỗi thì ẩn. Rê chuột vào để xem tối đa 8 lỗi đầu, click để tới lỗi kế tiếp và mở nhóm chứa nó nếu cần. Bảng lệnh có `Go to the next error`.
 - đếm node thật sự gây lỗi, không đếm khung nhóm chứa nó. Lỗi mà nhóm lặp được bảo bỏ qua, node đang chờ dữ liệu và nhánh không hoạt động thì không tính.
+
+## Bước 69: Hút thẳng hàng khi kéo node
+Chi tiết đã chốt:
+- khi kéo, node ở trong khoảng 6 pixel thì hút vào chỗ thẳng hàng, kèm một đường mảnh chỉ chỗ đang thẳng. Ưu tiên làm thẳng dây đang nối với node đó, sau đó tới mép trên, mép trái và mép phải của những node đang nhìn thấy.
+- kéo nhiều node thì cả nhóm đi theo node đang cầm. Ghi chú không hút. Click mà không kéo thì node không xê dịch.
+- Settings, trang Wires có công tắc `Snap to line up with other nodes`, mặc định bật.

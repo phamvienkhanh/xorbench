@@ -138,6 +138,7 @@ void Editor::drawCanvas()
         contextClick_ = true;
     }
 
+    guides_.clear();
     if (dragNode_ != 0) {
         moveSelected(origin);
         if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
@@ -330,6 +331,9 @@ void Editor::drawCanvas()
         ImGui::PopFont();
         ImGui::PopID();
     }
+
+    for (const auto& [a, b] : guides_)
+        draw->AddLine(toScreen(a), toScreen(b), withAlpha(theme_.borderSelected, 160), scale_);
 
     if (marquee_) {
         draw->AddRectFilled(marquee.min, marquee.max, withAlpha(theme_.borderSelected, 30));

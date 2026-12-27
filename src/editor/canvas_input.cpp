@@ -11,14 +11,86 @@
 // Click và kéo chuột trên canvas.
 
 // Di chuyển cả nhóm đang chọn, giữ nguyên khoảng cách giữa các node.
+// Vị trí cho node đang kéo: gần thẳng hàng với một node khác thì hút vào. Ưu tiên làm thẳng dây đang nối.
+ImVec2 Editor::snapped(const Placed& node, ImVec2 pos)
+{
+    const ImGuiIO& io = ImGui::GetIO();
+    const bool dragging = io.MouseDragMaxDistanceSqr[0] >= io.MouseDragThreshold * io.MouseDragThreshold;
+    if (!settings_.snapNodes || !dragging || isNote(node.id))
+        return pos;
+    const float reach = 6.0f * scale_ / worldScale();
+    const auto width = [this](const Placed& p) { return std::max(theme_.nodeWidth, p.shape.width); };
+    const auto still = [this](const Placed& p) { return shown(p) && !isNote(p.id) && !selection_.contains(p.id) && !carried_.contains(p.id); };
+    float dx = reach;
+    float dy = reach;
+    const Placed* besideX = nullptr;
+    const Placed* besideY = nullptr;
+    bool rightEdge = false;
+    float lineY = 0;
+
+    const NodeLayout own = layoutNode(viewOf(node), theme_, pos, 1.0f);
+    for (const Link& link : graph_.links()) {
+        const NodeId from = boxOf(graph_, placed_, link.from, false);
+        const NodeId to = boxOf(graph_, placed_, link.to, true);
+        if ((from == node.id) == (to == node.id))
+            continue;
+        const Placed& other = placedOf(from == node.id ? to : from);
+        if (!still(other))
+            continue;
+        const NodeLayout layout = layoutNode(viewOf(other), theme_, other.pos, 1.0f);
+        const bool out = from == node.id;
+        const float line = portPos(layout, out, out ? link.toPort : link.fromPort).y;
+        const float d = line - portPos(own, !out, out ? link.fromPort : link.toPort).y;
+        if (std::abs(d) < std::abs(dy)) {
+            dy = d;
+            besideY = &other;
+            lineY = line;
+        }
+    }
+    const bool straight = besideY != nullptr;
+    // Chỉ xét những node đang nhìn thấy.
+    const ImVec2 room(canvasSize_.x / worldScale(), canvasSize_.y / worldScale());
+    const Box seen{ImVec2(-pan_.x, -pan_.y), ImVec2(room.x - pan_.x, room.y - pan_.y)};
+    for (const Placed& p : placed_) {
+        if (p.id == node.id || !seen.contains(p.pos) || !still(p))
+            continue;
+        if (const float d = p.pos.y - pos.y; !straight && std::abs(d) < std::abs(dy)) {
+            dy = d;
+            besideY = &p;
+            lineY = p.pos.y;
+        }
+        for (const bool right : {false, true}) {
+            const float d = p.pos.x - pos.x + (right ? width(p) - width(node) : 0.0f);
+            if (std::abs(d) < std::abs(dx)) {
+                dx = d;
+                besideX = &p;
+                rightEdge = right;
+            }
+        }
+    }
+    if (besideX != nullptr)
+        pos.x += dx;
+    if (besideY != nullptr)
+        pos.y += dy;
+    if (besideX != nullptr) {
+        const float x = pos.x + (rightEdge ? width(node) : 0.0f);
+        guides_.push_back({ImVec2(x, std::min(pos.y, besideX->pos.y)), ImVec2(x, std::max(pos.y, besideX->pos.y) + theme_.headerHeight)});
+    }
+    if (besideY != nullptr)
+        guides_.push_back({ImVec2(std::min(pos.x, besideY->pos.x), lineY),
+                           ImVec2(std::max(pos.x + width(node), besideY->pos.x + width(*besideY)), lineY)});
+    return pos;
+}
+
 void Editor::moveSelected(ImVec2 origin)
 {
     const ImVec2 mouse = ImGui::GetMousePos();
     ImVec2 delta;
     for (const Placed& p : placed_)
-        if (p.id == dragNode_)
-            delta = ImVec2((mouse.x - origin.x) / worldScale() - grab_.x - p.pos.x,
-                           (mouse.y - origin.y) / worldScale() - grab_.y - p.pos.y);
+        if (p.id == dragNode_) {
+            const ImVec2 pos = snapped(p, ImVec2((mouse.x - origin.x) / worldScale() - grab_.x, (mouse.y - origin.y) / worldScale() - grab_.y));
+            delta = ImVec2(pos.x - p.pos.x, pos.y - p.pos.y);
+        }
     for (Placed& p : placed_)
         if (selection_.contains(p.id) || carried_.contains(p.id))
             p.pos = offset(p.pos, delta.x, delta.y);
