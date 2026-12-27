@@ -60,11 +60,14 @@ std::string projectReport(const Graph& graph, const std::vector<ProjectNode>& pl
         const Node& node = *graph.nodes().at(id);
         if (node.body() == BodyKind::Note)
             text += "\n> " + oneLine(node.name(), "\n> ") + "\n";
-        else if (node.groupRole() == GroupRole::None || node.groupRole() == GroupRole::Shell)
+        else if (node.groupRole() == GroupRole::None || node.groupRole() == GroupRole::Outputs)
             shown.push_back(id);
     }
     // Theo thứ tự dữ liệu đi qua, nhóm đứng ngay trước các node bên trong nó.
-    const std::vector<NodeId> flow = inFlowOrder(graph, shown);
+    // Khung nhóm không có port, nên chỗ của nó là chỗ của node Outputs bên trong.
+    std::vector<NodeId> flow = inFlowOrder(graph, shown);
+    for (NodeId& id : flow)
+        id = boxOf(graph, placed, id, false);
     shown.clear();
     const std::function<void(NodeId)> addFrom = [&](NodeId parent) {
         for (const NodeId id : flow)
@@ -98,28 +101,33 @@ std::string projectReport(const Graph& graph, const std::vector<ProjectNode>& pl
     for (const NodeId id : shown) {
         const Node& node = *graph.nodes().at(id);
         const bool shell = node.groupRole() == GroupRole::Shell;
+        const NodeId first = shell ? endOf(graph, placed, id, GroupRole::Inputs) : id;
         const Node& last = shell ? *graph.nodes().at(endOf(graph, placed, id, GroupRole::Outputs)) : node;
         text += "\n## " + titles[id] + "\n\n";
         if (titleOf(id) != node.label())
             text += "- Node: " + node.label() + "\n";
         if (node.bypassed())
             text += "- Bypassed\n";
-        for (const Choice& choice : node.choices())
+        for (const Choice& choice : last.choices())
             if (choice.visible)
                 text += "- " + choice.label + ": " + choice.value() + "\n";
-        for (const Toggle& toggle : node.toggles())
+        for (const Toggle& toggle : last.toggles())
             if (toggle.visible)
                 text += "- " + toggle.label + ": " + (toggle.on ? "on" : "off") + "\n";
-        for (const Number& number : node.numbers()) {
-            const bool hidden = number.output >= 0 && !node.outputs()[static_cast<std::size_t>(number.output)].visible;
+        for (const Number& number : last.numbers()) {
+// Số âm là số của nhóm lặp: -1 cho lặp N lần, -2 cho lặp theo khối, còn lại là vị trí port.
+            const bool hidden = number.output >= 0    ? !last.outputs()[static_cast<std::size_t>(number.output)].visible
+                                : number.output == -3 ? true
+                                                      : last.choices()[0].selected != -number.output;
             if (number.value && !hidden)
                 text += "- " + number.label + ": " + std::to_string(*number.value) + "\n";
         }
-        for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
-            const InputPort& input = node.inputs()[static_cast<std::size_t>(i)];
+        const std::vector<InputPort>& inputs = graph.nodes().at(first)->inputs();
+        for (int i = 0; i < static_cast<int>(inputs.size()); ++i) {
+            const InputPort& input = inputs[static_cast<std::size_t>(i)];
             if (!input.visible)
                 continue;
-            if (const Link* link = graph.linkTo(id, i))
+            if (const Link* link = graph.linkTo(first, i))
                 text += "- Input " + input.shownName() + ": " + source(*link) + "\n";
             else if (!input.local.empty())
                 text += "- Input " + input.shownName() + ": " + valueText(input.local, input.type) + "\n";

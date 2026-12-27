@@ -3144,6 +3144,12 @@ void testReport()
         const bool grouped = std::any_of(project.nodes.begin(), project.nodes.end(), [](const ProjectNode& p) { return p.group != 0; });
         CHECK(grouped == (report.find(" / ") != std::string::npos));
         CHECK(grouped == (report.find("the group's input ") != std::string::npos));
+        // Dữ liệu luôn lấy từ một mục đứng trước, trừ khi lấy từ vòng lặp trước.
+        if (sample.name == "Find a PIN") {
+            CHECK(report.find("## 3. Find the PIN\n\n- Repeat: N times\n") != std::string::npos
+                  && report.find("\n- rounds: 10000\n- Input hash: hash of 2. ") != std::string::npos);
+            CHECK(report.find("pin of 3. Find the PIN\n") > report.find("## 8. "));
+        }
     }
 }
 
