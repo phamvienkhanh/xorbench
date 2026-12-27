@@ -69,7 +69,7 @@ void Editor::drawCanvas()
     const ImVec2 mousePos = ImGui::GetMousePos();
     const bool hovered = ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
     const Box minimap = minimapBox(theme_, canvasMin, size, scale_);
-    const bool overMinimap = !empty && minimap.contains(mousePos);
+    const bool overMinimap = settings_.showMinimap && !empty && minimap.contains(mousePos);
     const float wheel = ImGui::GetIO().MouseWheel;
     if (wheel != 0 && hovered && !overMinimap)
         setZoom(zoom_ * std::pow(1.1f, wheel), offset(mousePos, -canvasMin.x, -canvasMin.y));
@@ -102,7 +102,7 @@ void Editor::drawCanvas()
 
     const Box panelButton = panelButtonBox(canvasMin, size, false, scale_);
     const Box libraryButton = panelButtonBox(canvasMin, size, true, scale_);
-    const Box zoomBar = zoomBarBox(theme_, canvasMin, size, scale_);
+    const Box zoomBar = zoomBarBox(theme_, canvasMin, size, scale_, settings_.showMinimap);
     const bool clicked = hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
     const bool overPanelButton = !selection_.empty() && panelButton.contains(mousePos);
     const bool overZoomBar = zoomBar.contains(mousePos);
@@ -368,7 +368,7 @@ void Editor::drawCanvas()
         drawWire(draw, theme_, wirePath(settings_.wire, ends, worldScale()), theme_.portColor(type), worldScale());
     }
 
-    if (!empty)
+    if (settings_.showMinimap && !empty)
     {
         std::map<NodeId, ImVec2> sizes;
         for (const auto& [id, layout] : layouts)

@@ -14,10 +14,10 @@ Box minimapBox(const Theme& theme, ImVec2 canvasMin, ImVec2 size, float scale)
     return {offset(max, -theme.minimapWidth * scale, -theme.minimapHeight * scale), max};
 }
 
-Box zoomBarBox(const Theme& theme, ImVec2 canvasMin, ImVec2 size, float scale)
+Box zoomBarBox(const Theme& theme, ImVec2 canvasMin, ImVec2 size, float scale, bool minimap)
 {
     const Box map = minimapBox(theme, canvasMin, size, scale);
-    const ImVec2 max(map.max.x, map.min.y - 8.0f * scale);
+    const ImVec2 max(map.max.x, minimap ? map.min.y - 8.0f * scale : map.max.y);
     return {offset(max, -112.0f * scale, -26.0f * scale), max};
 }
 

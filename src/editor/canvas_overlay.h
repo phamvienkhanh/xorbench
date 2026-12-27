@@ -7,7 +7,8 @@
 Box minimapBox(const Theme& theme, ImVec2 canvasMin, ImVec2 size, float scale);
 
 // Thanh zoom phía trên minimap: thu nhỏ, phần trăm (click để về 100%), phóng to.
-Box zoomBarBox(const Theme& theme, ImVec2 canvasMin, ImVec2 size, float scale);
+// Nằm trên minimap, hoặc ở góc dưới khi minimap ẩn.
+Box zoomBarBox(const Theme& theme, ImVec2 canvasMin, ImVec2 size, float scale, bool minimap);
 
 // 0 = thu nhỏ, 1 = phần trăm, 2 = phóng to.
 int zoomBarPart(const Box& box, ImVec2 mouse);

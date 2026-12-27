@@ -61,7 +61,7 @@ ctest --preset debug
 - Rê chuột vào port để xem kiểu, công dụng và giá trị hiện tại; rê vào dây để xem dữ liệu đang đi qua, click phải vào dây để chèn node, xem dữ liệu, tới node ở hai đầu hoặc ngắt. Thả một node chưa nối gì lên dây để chèn nó vào giữa; tắt được trong Settings, trang Wires.
 - Click phải vào node, chọn `Watch` để ghim một output: giá trị của nó luôn hiện ở góc dưới bên trái, kể cả khi đang ở nhóm khác. Click vào dòng đó để tới node, dấu × để bỏ ghim. Danh sách ghim được lưu trong file project.
 - Kéo trên nền canvas để khoanh vùng chọn nhiều node; kéo một node trong nhóm để di chuyển cả nhóm.
-- Giữ `Space` và kéo chuột để di chuyển canvas; click hoặc kéo trên minimap để nhảy tới vùng khác.
+- Giữ `Space` và kéo chuột để di chuyển canvas; click hoặc kéo trên minimap để nhảy tới vùng khác. Tắt minimap trong `Settings`, trang `Display`.
 - Lăn chuột trên canvas để zoom quanh con trỏ; thanh `- 100% +` phía trên minimap cũng zoom được, click vào số phần trăm để về 100%.
 - Click phải vào node: nhân bản, ngắt mọi dây, xóa. Click phải vào nền canvas: thêm node, có ô tìm kiếm (gõ tên rồi `Enter` để thêm kết quả đầu tiên).
 - Mũi tên ở cuối thanh tiêu đề (hiện khi rê chuột vào node) thu gọn node chỉ còn tiêu đề; kéo mép phải của node để đổi độ rộng.

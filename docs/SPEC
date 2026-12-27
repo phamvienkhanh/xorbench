@@ -901,3 +901,7 @@ Chi tiết đã chốt:
 ## Bước 87: App đứng khi nối dây
 Chi tiết đã chốt:
 - sửa lỗi: khi nhiều node nối tiếp và mỗi node nhận cả hai input từ node trước nó, nối một dây có thể làm app đứng nhiều giây (24 node XOR: khoảng 10 giây, thêm mỗi node lại gấp đôi). Giờ mỗi node chỉ được xét một lần, cùng sơ đồ đó mất khoảng 2 ms.
+
+## Bước 88: Ẩn minimap
+Chi tiết đã chốt:
+- `Settings`, trang `Display` có công tắc `Show minimap`, mặc định bật. Khi tắt, thanh zoom nằm ở góc dưới bên phải và vùng của minimap bấm được như phần canvas còn lại.

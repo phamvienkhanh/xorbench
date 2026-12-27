@@ -38,6 +38,7 @@ struct Settings {
     std::vector<std::string> recent{};  // project mở gần đây, mới nhất trước
     bool insertOnWire = true;  // thả node lên dây thì chèn nó vào giữa
     bool snapNodes = true;     // kéo node thì tự hút cho thẳng với node khác
+    bool showMinimap = true;
     int size = 100;            // cỡ giao diện, phần trăm so với cỡ của màn hình
 };
 

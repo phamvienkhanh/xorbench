@@ -4978,6 +4978,9 @@ void testSettings()
     CHECK(saveSettings(path, recent) && !loadSettings(path).insertOnWire && loadSettings(path).snapNodes);
     recent.snapNodes = false;
     CHECK(saveSettings(path, recent) && !loadSettings(path).snapNodes && loadSettings(path).size == 100);
+    CHECK(loadSettings(path).showMinimap);
+    recent.showMinimap = false;
+    CHECK(saveSettings(path, recent) && !loadSettings(path).showMinimap && loadSettings(path).showFps);
     recent.size = 150;
     CHECK(saveSettings(path, recent) && loadSettings(path).size == 150);
     recent.size = 100000;

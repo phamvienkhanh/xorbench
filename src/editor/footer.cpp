@@ -434,6 +434,9 @@ void Editor::drawSettings()
             ImGui::Spacing();
             ImGui::TextDisabled("FOOTER");
             changed |= toggleSwitch("Show FPS", &settings_.showFps);
+            ImGui::Spacing();
+            ImGui::TextDisabled("CANVAS");
+            changed |= toggleSwitch("Show minimap", &settings_.showMinimap);
         } else {
             drawShortcuts(scale_);
         }
