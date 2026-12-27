@@ -440,9 +440,13 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
     const std::string& title = view.title;
     const std::string purpose = view.purpose.empty() ? "" : " \u2192 " + view.purpose;
     const float titleX = min.x + pad * 2 + badge;
-    const float titleWidth = font->CalcTextSizeA(titleSize, FLT_MAX, 0.0f, (title + purpose).c_str()).x;
-    const float fit = titleSize * std::clamp((titleClip.z - titleX) / titleWidth, 0.65f, 1.0f);
-    draw->AddText(font, fit, ImVec2(titleX, min.y + (headerHeight - fit) * 0.5f), theme.titleText, title.c_str(),
+    const auto widthAt = [&](float size) { return font->CalcTextSizeA(size, FLT_MAX, 0.0f, (title + purpose).c_str()).x; };
+    // Bề rộng mỗi chữ là số nguyên pixel nên không giảm đều theo cỡ chữ: thử từng cỡ.
+    float fit = titleSize;
+    while (fit > titleSize * 0.65f && widthAt(fit) > titleClip.z - titleX)
+        fit = std::max(fit - 0.5f * scale, titleSize * 0.65f);
+    const std::string shownTitle = purpose.empty() ? ellipsizeEnd(title, fit, titleClip.z - titleX) : title;
+    draw->AddText(font, fit, ImVec2(titleX, min.y + (headerHeight - fit) * 0.5f), theme.titleText, shownTitle.c_str(),
                   nullptr, 0.0f, &titleClip);
     if (!purpose.empty())
         draw->AddText(font, fit, ImVec2(titleX + font->CalcTextSizeA(fit, FLT_MAX, 0.0f, title.c_str()).x, min.y + (headerHeight - fit) * 0.5f),

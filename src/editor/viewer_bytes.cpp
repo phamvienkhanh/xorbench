@@ -64,15 +64,17 @@ void Editor::drawBytesPage(const Bytes& data)
         ImGui::TextDisabled("%zu of %zu%s", bytes_.match + 1, bytes_.matches.size(), bytes_.matches.size() == maxMatches ? "+" : "");
     else
         ImGui::TextDisabled("%s", bytes_.search.empty() ? "" : bytes_.searchKind == 1 && !parseHex(bytes_.search) ? "Not hex" : "Not found");
-    ImGui::SameLine(ImGui::GetContentRegionMax().x - 150.0f * scale_);
-    ImGui::SetNextItemWidth(150.0f * scale_);
+    ImGui::SameLine();
+    const float right = ImGui::GetContentRegionMax().x;
+    ImGui::SetCursorPosX(std::max(ImGui::GetCursorPosX(), right - 150.0f * scale_));
+    ImGui::SetNextItemWidth(std::max(right - ImGui::GetCursorPosX(), 60.0f * scale_));
     if (ImGui::InputTextWithHint("##goto", "Go to 100 or 0x64", &bytes_.go))
         if (const auto wanted = parseOffset(bytes_.go); wanted && *wanted < data.size())
             jumpTo(*wanted, 1);
 
     // Lưới bên trái, cách hiểu vùng chọn ở bên phải.
-    const float side = 250.0f * scale_;
     const ImVec2 room = ImGui::GetContentRegionAvail();
+    const float side = std::min(250.0f * scale_, room.x * 0.4f);
     moveByteCaret(data.size());
     drawByteGrid("bytes", data, nullptr, false, ImVec2(room.x - side - ImGui::GetStyle().ItemSpacing.x, room.y));
     ImGui::SameLine();
@@ -181,8 +183,11 @@ void Editor::drawByteGrid(const char* name, const Bytes& data, const Bytes* othe
     ImGui::InvisibleButton("grid", ImVec2(std::max(area.x, 1.0f), std::max(area.y, 1.0f)));
     if (ImGui::IsItemHovered())
         bytes_.top -= static_cast<ImS64>(ImGui::GetIO().MouseWheel * 3.0f);
-    const float text = theme_.textSize * scale_;
     ImFont* font = ImGui::GetFont();
+    // Chỗ hẹp thì chữ nhỏ lại để đủ 16 cột: địa chỉ, 16 ô rộng ít nhất 2.4 chữ, phần chữ.
+    const float fullText = theme_.textSize * scale_;
+    const float needed = font->CalcTextSizeA(fullText, FLT_MAX, 0.0f, "0").x * (11 + 2 + viewerColumns + 1 + viewerColumns * 2.4f);
+    const float text = fullText * std::clamp(area.x / needed, 0.5f, 1.0f);
     const float letter = font->CalcTextSizeA(text, FLT_MAX, 0.0f, "0").x;
     const float offsetWidth = letter * 11;
     const float letters = letter * (viewerColumns + 1);

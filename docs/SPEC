@@ -1073,3 +1073,9 @@ Chi tiết đã chốt:
 - mô tả dài trong thư viện node bị cắt ngang, giờ có dấu `...`.
 - trang `Structure`: khóa EC công khai có lúc bị hiểu nhầm là chứa một phần tử khác.
 - xuất ảnh khi các node nằm quá xa nhau làm app dừng, giờ chỉ báo lỗi. Lỗi này do thử ngẫu nhiên tìm ra.
+
+## Bước 111: Tên dài và cửa sổ hẹp
+- tên node dài tự thu nhỏ chữ cho vừa, tối đa còn 65%. Dài hơn nữa thì có dấu `...`.
+- canvas hẹp (cửa sổ nhỏ, hoặc giao diện cỡ 200%) thì minimap tự ẩn để không che node.
+- lưới byte trong `Inspect` luôn đủ 16 cột: chỗ hẹp thì chữ nhỏ lại, trước đây các cột cuối bị cắt mất.
+- ô `Go to` không còn đè lên nút tìm chỗ khớp tiếp theo.
