@@ -311,25 +311,27 @@ void Editor::drawSelectionSummary()
     ImGui::TextDisabled("PROPERTIES");
     ImGui::Text("%zu nodes selected", selection_.size());
     ImGui::Separator();
-    const float size = 20.0f * scale_;
-    std::optional<NodeId> only;
-    for (const NodeId id : selection_) {
-        const int type = typeOf(id);
-        const ImVec2 pos = ImGui::GetCursorScreenPos();
-        ImGui::PushID(id);
-        if (ImGui::Selectable("##only", false, ImGuiSelectableFlags_None, ImVec2(0, size)))
-            only = id;
-        ImGui::PopID();
-        drawBadge(ImGui::GetWindowDrawList(), theme_, pos, size, theme_.accent(type), types_[type].icon);
-        ImGui::GetWindowDrawList()->AddText(
-            ImVec2(pos.x + size + 8.0f * scale_, pos.y + (size - ImGui::GetFontSize()) * 0.5f), theme_.titleText,
-            (isNote(id) ? graph_.find(id)->label() : titleOf(id)).c_str());
-    }
-    ImGui::Separator();
     drawCommonSettings();
     ImGui::TextDisabled("Delete removes them all");
-    if (only)
-        selection_ = {*only};
+    ImGui::Separator();
+    const float size = 20.0f * scale_;
+    const std::vector<NodeId> ids(selection_.begin(), selection_.end());
+    ImGuiListClipper clipper;  // có thể có hàng nghìn node
+    clipper.Begin(static_cast<int>(ids.size()), size + ImGui::GetStyle().ItemSpacing.y);
+    while (clipper.Step())
+        for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
+            const NodeId id = ids[static_cast<std::size_t>(i)];
+            const int type = typeOf(id);
+            const ImVec2 pos = ImGui::GetCursorScreenPos();
+            ImGui::PushID(id);
+            if (ImGui::Selectable("##only", false, ImGuiSelectableFlags_None, ImVec2(0, size)))
+                selection_ = {id};
+            ImGui::PopID();
+            drawBadge(ImGui::GetWindowDrawList(), theme_, pos, size, theme_.accent(type), types_[type].icon);
+            ImGui::GetWindowDrawList()->AddText(
+                ImVec2(pos.x + size + 8.0f * scale_, pos.y + (size - ImGui::GetFontSize()) * 0.5f), theme_.titleText,
+                (isNote(id) ? graph_.find(id)->label() : titleOf(id)).c_str());
+        }
 }
 
 // Các lựa chọn và công tắc mà mọi node đang chọn đều có, đổi một lần cho tất cả.

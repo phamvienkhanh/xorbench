@@ -1132,3 +1132,4 @@ Chi tiết đã chốt:
 ## Bước 118: Chọn node cùng loại
 - menu `Select` của node (trước đây là `Select connected`) và `Ctrl+P` có thêm mục chọn mọi node cùng loại đang hiện trên canvas.
 - panel khi chọn nhiều node: các công tắc giống nhau cũng đổi được cùng lúc, bên cạnh các lựa chọn ở bước 112. Đang khác nhau thì có chữ `(mixed)`, bấm vào là bật hết.
+- các lựa chọn và công tắc chung nằm trên danh sách node, nên không phải cuộn khi chọn nhiều node.
