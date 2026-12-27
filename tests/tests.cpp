@@ -3235,6 +3235,18 @@ NodeId addInside(Bench& bench, NodeId group, const std::string& name)
 }
 
 // Mọi project mẫu mở được, chạy không lỗi và cho đúng kết quả mà ghi chú trong đó nói.
+// File app đã lưu thì phải mở lại được, kể cả khi node bị đẩy đi rất xa.
+void testFarNodesSaved()
+{
+    const auto& types = builtinNodes();
+    Project project;
+    const NodeId id = project.graph.add(types[typeNamed("Text")].make());
+    project.nodes = {{id, typeNamed("Text"), -5e6f, 1e6f}};
+    project.panX = 3e7f;
+    const Project loaded = importProject(exportProject(project, types), types);
+    CHECK(loaded.nodes[0].x == -999'999 && loaded.nodes[0].y == 999'999 && loaded.panX == 999'999);
+}
+
 void testWatchedSaved()
 {
     const auto& types = builtinNodes();
@@ -5082,6 +5094,7 @@ int main()
     testProjectChoices();
     testLinkAcrossGroups();
     testWatchedSaved();
+    testFarNodesSaved();
     testHash();
     testHmac();
     testRandom();

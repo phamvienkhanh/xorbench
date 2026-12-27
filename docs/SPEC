@@ -886,3 +886,8 @@ Chi tiết đã chốt:
 - `Avalanche effect`: đổi một bit của dữ liệu thì khoảng một nửa số bit của mã băm đổi.
 - `Reuse a nonce`: hai tin nhắn mã hóa AES-CTR dùng chung nonce, biết một tin thì đọc được tin kia.
 - `Change a CBC message`: đổi một bit của IV thì "100 coins" thành "900 coins" mà không cần khóa.
+
+## Bước 85: Thử ngẫu nhiên với các tính năng mới
+Chi tiết đã chốt:
+- bộ thử ngẫu nhiên bấm thêm vào menu dây, đổi loại node, trang `Picture`, cỡ giao diện, danh sách node chậm, danh sách ghim trong file project.
+- sửa lỗi: node bị đẩy ra quá xa (hơn 1.000.000 đơn vị) làm file vừa lưu không mở lại được. Giờ vị trí được giữ trong giới hạn khi lưu.

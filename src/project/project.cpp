@@ -69,10 +69,18 @@ Bytes loadValue(ValueType type, const json& value)
     return toBytes(value.get<std::string>());
 }
 
+constexpr float maxCoordinate = 999'999.0f;
+
+// loadCoordinate() từ chối số quá lớn, nên không được ghi ra số như vậy.
+float saveCoordinate(float value)
+{
+    return std::clamp(value, -maxCoordinate, maxCoordinate);
+}
+
 float loadCoordinate(const json& value)
 {
     const auto number = value.get<double>();
-    if (!(std::fabs(number) < 1e6))
+    if (!(std::fabs(number) <= maxCoordinate))
         fail("position out of range");
     return static_cast<float>(number);
 }
@@ -152,8 +160,8 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
                 labels[output.name] = output.label;
         nodes.push_back({{"id", placed.id},
                          {"type", types[placed.type].name},
-                         {"x", placed.x},
-                         {"y", placed.y},
+                         {"x", saveCoordinate(placed.x)},
+                         {"y", saveCoordinate(placed.y)},
                          {"inputs", inputs},
                          {"toggles", toggles},
                          {"choices", choices},
@@ -180,7 +188,7 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
 
     json root = {{"format", "xorbench"},
                  {"version", formatVersion},
-                 {"pan", {{"x", project.panX}, {"y", project.panY}}},
+                 {"pan", {{"x", saveCoordinate(project.panX)}, {"y", saveCoordinate(project.panY)}}},
                  {"zoom", project.zoom},
                  {"nodes", nodes},
                  {"links", links}};
