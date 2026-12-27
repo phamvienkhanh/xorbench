@@ -699,3 +699,10 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - `Find` (nhóm Analysis): tìm mẫu dạng bytes, text, hoặc hex có `??` cho byte bất kỳ. Output `found` (bool), `count`, `first` và `positions` (danh sách vị trí, tối đa 10.000 dòng). Không tìm thấy thì `first` không hoạt động, để node phía sau không chạy nhầm với vị trí 0.
 - `Strings` (nhóm Analysis): liệt kê các chuỗi đọc được, chọn ASCII, UTF-8 hoặc UTF-16 LE và độ dài ngắn nhất (mặc định 4). Có thể kèm vị trí.
+
+## Bước 53: Thống kê của dữ liệu
+Chi tiết đã chốt:
+- cửa sổ `Inspect` có thêm trang `Statistics`, dùng được cho mọi dữ liệu xem được bằng `Inspect`. Node Analyze có đường tắt `Statistics` trong panel.
+- biểu đồ entropy dọc theo dữ liệu: thấy ngay đoạn nào là text, đoạn nào đã nén hoặc mã hóa. Click vào biểu đồ thì tới các byte ở đó.
+- biểu đồ tỉ lệ byte giống byte đứng sau nó 1 tới 256 byte, tính trên 1 MB đầu. Đỉnh lặp đều đặn gợi ý độ dài khóa XOR hoặc độ dài bản ghi.
+- tính ở nền khi mở trang này, nên node Analyze không chậm đi.

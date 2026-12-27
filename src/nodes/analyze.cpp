@@ -6,21 +6,11 @@
 #include <string_view>
 #include <unordered_set>
 
+#include "core/statistics.h"
+
 namespace {
 
 constexpr std::size_t maxBlocks = 1'000'000;  // dữ liệu lớn thì chỉ xem chừng này khối đầu, để app không khựng
-
-// Trung bình mỗi byte mang bao nhiêu bit thông tin, từ 0 tới 8.
-double entropy(const std::vector<std::size_t>& counts, std::size_t total)
-{
-    double bits = 0;
-    for (const std::size_t count : counts)
-        if (count > 0) {
-            const double share = static_cast<double>(count) / static_cast<double>(total);
-            bits += share * std::log2(1 / share);
-        }
-    return bits;
-}
 
 std::string fixed(double value, int digits)
 {
@@ -48,7 +38,7 @@ std::string AnalyzeNode::compute(const std::vector<bool>& connected, std::vector
     }
     for (const std::uint8_t byte : data)
         ++counts_[byte];
-    const double bits = entropy(counts_, data.size());
+    const double bits = entropyOf(counts_, data.size());
     out[0] = toBytes(fixed(bits, 4));
 
     // Khối lẻ ở cuối không tính.

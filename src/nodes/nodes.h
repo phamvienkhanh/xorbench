@@ -511,7 +511,6 @@ private:
     std::vector<std::size_t> counts_ = std::vector<std::size_t>(256);
 };
 
-// Đoán khóa XOR lặp của dữ liệu vốn là text. Dò ở nền.
 // Mọi chỗ một mẫu xuất hiện trong dữ liệu.
 class FindNode : public Node {
 public:
@@ -533,6 +532,7 @@ private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
+// Đoán khóa XOR lặp của dữ liệu vốn là text. Dò ở nền.
 class XorCrackNode : public Node {
 public:
     XorCrackNode();

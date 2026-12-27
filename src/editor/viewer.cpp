@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cfloat>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <utility>
@@ -11,10 +12,11 @@
 #include "project/group.h"
 
 // Cửa sổ lớn giữa màn hình, cho những dữ liệu cần nhiều chỗ hơn panel.
-void Editor::openViewer(Viewer viewer)
+void Editor::openViewer(Viewer viewer, BytesPage page)
 {
     viewer_ = viewer;
     bytes_ = {};
+    bytes_.page = page;
     openViewer_ = true;
 }
 
@@ -194,6 +196,137 @@ void Editor::drawByteViewer()
         ImGui::TextDisabled("No data");
         return;
     }
+    if (!ImGui::BeginTabBar("pages"))
+        return;
+    const std::optional<BytesPage> go = std::exchange(bytes_.page, std::nullopt);
+    const auto page = [&](const char* name, BytesPage which, void (Editor::*content)(const Bytes&)) {
+        if (!ImGui::BeginTabItem(name, nullptr, go == which ? ImGuiTabItemFlags_SetSelected : 0))
+            return;
+        (this->*content)(data);
+        ImGui::EndTabItem();
+    };
+    page("Bytes", BytesPage::Bytes, &Editor::drawBytesPage);
+    page("Statistics", BytesPage::Statistics, &Editor::drawStatisticsPage);
+    ImGui::EndTabBar();
+}
+
+namespace {
+
+// Khung biểu đồ: tên ở trên, mức cao nhất và thấp nhất ghi ở bên trái, chú thích trục ngang ở dưới.
+struct Plot {
+    ImRect area;
+    bool hovered;
+};
+
+Plot drawPlotFrame(const Theme& theme, const char* id, const char* title, const char* top, const char* left, const char* right, float height)
+{
+    ImGui::TextUnformatted(title);
+    const float line = ImGui::GetTextLineHeightWithSpacing();
+    const float axis = ImGui::CalcTextSize("100.0%").x + ImGui::GetStyle().ItemSpacing.x;
+    const ImVec2 corner = ImGui::GetCursorScreenPos();
+    const ImVec2 min(corner.x + axis, corner.y);
+    const ImVec2 size(std::max(ImGui::GetContentRegionAvail().x - axis, 1.0f), std::max(height - line * 2, 40.0f));
+    const ImVec2 max(min.x + size.x, min.y + size.y);
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    draw->AddRectFilled(min, max, theme.nodeBg);
+    draw->AddLine(ImVec2(min.x, max.y), max, theme.previewText);
+    draw->AddText(corner, theme.previewText, top);
+    draw->AddText(ImVec2(corner.x, max.y - ImGui::GetTextLineHeight()), theme.previewText, "0");
+    ImGui::SetCursorScreenPos(min);
+    ImGui::InvisibleButton(id, size);
+    const bool hovered = ImGui::IsItemHovered();
+    draw->AddText(ImVec2(min.x, max.y + 2), theme.previewText, left);
+    draw->AddText(ImVec2(max.x - ImGui::CalcTextSize(right).x, max.y + 2), theme.previewText, right);
+    ImGui::SetCursorScreenPos(ImVec2(corner.x, max.y + line + ImGui::GetStyle().ItemSpacing.y));
+    ImGui::Dummy(ImVec2(0, 0));
+    return {{min, max}, hovered};
+}
+
+}  // namespace
+
+// Entropy dọc theo dữ liệu, và khoảng cách mà dữ liệu hay lặp lại.
+void Editor::drawStatisticsPage(const Bytes& data)
+{
+    if (bytes_.studied != data.data() && !bytes_.studying.valid()) {
+        const Node& node = *graph_.find(viewer_->node);
+        SharedBytes kept = viewer_->input ? node.sharedInput(viewer_->port) : node.sharedOutput(viewer_->port);
+        if (!kept || kept->data() != data.data())
+            kept = share(Bytes(data));
+        bytes_.statistics.reset();
+        bytes_.studied = data.data();
+        bytes_.studying = std::async(std::launch::async, [kept] { return study(*kept); });
+    }
+    if (bytes_.studying.valid() && bytes_.studying.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+        bytes_.statistics = bytes_.studying.get();
+    if (!bytes_.statistics) {
+        ImGui::TextDisabled("Working...");
+        return;
+    }
+    const Statistics& shown = *bytes_.statistics;
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const ImU32 color = theme_.borderSelected;
+    const float half = (ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 3) * 0.5f;
+
+    ImGui::TextDisabled("%zu bytes, entropy %.2f of 8 bits per byte", data.size(), entropyOf(shown.counts, data.size()));
+    char title[128];
+    std::snprintf(title, sizeof title, "Entropy along the data, in windows of %zu bytes", shown.window);
+    const auto [line, overLine] = drawPlotFrame(theme_, "entropy", title, "8 bits", "0", std::to_string(data.size()).c_str(), half);
+    // Điểm nằm ở giữa đoạn của nó.
+    const auto place = [&, line = line](std::size_t i) {
+        const double middle = static_cast<double>(i * shown.step) + static_cast<double>(shown.window) * 0.5;
+        return ImVec2(line.Min.x + static_cast<float>(middle / static_cast<double>(data.size())) * line.GetWidth(),
+                      line.Max.y - shown.entropy[i] / 8.0f * (line.GetHeight() - 4.0f * scale_));
+    };
+    std::vector<ImVec2> path;
+    for (std::size_t i = 0; i < shown.entropy.size(); ++i)
+        path.push_back(place(i));
+    if (path.size() == 1)
+        draw->AddCircleFilled(path[0], 4.0f * scale_, color);
+    draw->AddPolyline(path.data(), static_cast<int>(path.size()), color, 2.0f * scale_);
+    if (overLine) {
+        const float x = ImGui::GetMousePos().x;
+        const auto near = std::min_element(path.begin(), path.end(), [x](ImVec2 a, ImVec2 b) { return std::abs(a.x - x) < std::abs(b.x - x); });
+        const auto i = static_cast<std::size_t>(near - path.begin());
+        const std::size_t begin = i * shown.step;
+        draw->AddLine(ImVec2(near->x, line.Min.y), ImVec2(near->x, line.Max.y), withAlpha(theme_.titleText, 90));
+        draw->AddCircleFilled(*near, 4.0f * scale_, color);
+        ImGui::SetTooltip("Bytes %zu to %zu\n%.2f bits per byte\nClick to see these bytes", begin, begin + shown.window - 1,
+                          static_cast<double>(shown.entropy[i]));
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+            jumpTo(begin, shown.window);
+            bytes_.page = BytesPage::Bytes;
+        }
+    }
+
+    ImGui::Spacing();
+    if (shown.same.empty()) {
+        ImGui::TextDisabled("Too short to look for repeating distances");
+        return;
+    }
+    const float most = std::max(*std::max_element(shown.same.begin(), shown.same.end()), 0.01f);
+    char top[16];
+    std::snprintf(top, sizeof top, "%.1f%%", static_cast<double>(most) * 100);
+    const auto [bars, overBars] = drawPlotFrame(theme_, "same", "Bytes equal to the byte a distance later", top, "distance 1",
+                                                std::to_string(shown.same.size()).c_str(), half);
+    const float width = bars.GetWidth() / static_cast<float>(shown.same.size());
+    const int over = overBars
+                         ? std::clamp(static_cast<int>((ImGui::GetMousePos().x - bars.Min.x) / width), 0, static_cast<int>(shown.same.size()) - 1)
+                         : -1;
+    for (std::size_t i = 0; i < shown.same.size(); ++i) {
+        const float x = bars.Min.x + width * static_cast<float>(i);
+        const float height = shown.same[i] / most * (bars.GetHeight() - 4.0f * scale_);
+        const float thick = std::clamp(width - 2.0f * scale_, 1.0f, 24.0f * scale_);
+        draw->AddRectFilled(ImVec2(x, bars.Max.y - height), ImVec2(x + thick, bars.Max.y),
+                            static_cast<int>(i) == over ? theme_.titleText : color);
+    }
+    if (over >= 0)
+        ImGui::SetTooltip("Distance %d\n%.2f%% of bytes are equal\nRandom data gives about 0.39%%", over + 1,
+                          static_cast<double>(shown.same[static_cast<std::size_t>(over)]) * 100);
+    ImGui::TextDisabled("Peaks at multiples of a number suggest a repeating XOR key or records of that length");
+}
+
+void Editor::drawBytesPage(const Bytes& data)
+{
     bytes_.anchor = std::min(bytes_.anchor, data.size() - 1);
     bytes_.caret = std::min(bytes_.caret, data.size() - 1);
 

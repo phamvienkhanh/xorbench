@@ -23,6 +23,7 @@
 #include "core/evaluator.h"
 #include "core/inspect.h"
 #include "core/round.h"
+#include "core/statistics.h"
 #include "editor/hex_edit.h"
 #include "editor/wire.h"
 #include "nodes/nodes.h"
@@ -2254,6 +2255,38 @@ void testLongData()
     settle(graph);
 }
 
+void testStatistics()
+{
+    CHECK(study({}).entropy.empty() && study({}).same.empty());
+    const Statistics one = study({7});
+    CHECK(one.entropy == std::vector<float>{0.0f} && one.window == 1 && one.same.empty() && one.counts[7] == 1);
+
+    // Nửa đầu toàn số 0, nửa sau đủ mọi byte.
+    Bytes data(100'000);
+    for (std::size_t i = 50'000; i < data.size(); ++i)
+        data[i] = static_cast<std::uint8_t>(i);
+    const Statistics halves = study(data);
+    CHECK(halves.entropy.size() > 500 && halves.entropy.size() <= 512 && halves.window == 256);
+    CHECK(halves.entropy.front() == 0.0f && std::abs(halves.entropy.back() - 8.0f) < 0.001f);
+    CHECK((halves.entropy.size() - 1) * halves.step + halves.window <= data.size());
+
+    // Khóa XOR dài 7 làm text giống nhau nhất ở các bội của 7.
+    Bytes text;
+    const std::string words = "the quick brown fox jumps over the lazy dog and runs away from it ";
+    std::mt19937 random(5);
+    while (text.size() < 20'000) {
+        const std::size_t at = random() % 50;
+        text.insert(text.end(), words.begin() + static_cast<long>(at), words.begin() + static_cast<long>(at + 1 + random() % 15));
+    }
+    for (std::size_t i = 0; i < text.size(); ++i)
+        text[i] ^= static_cast<std::uint8_t>("\x11\x5A\xC3\x07\x99\xE2\x38"[i % 7]);
+    const std::vector<float> same = study(text).same;
+    CHECK(same.size() == 256);
+    for (std::size_t lag = 21; lag < 100; ++lag)
+        CHECK(lag % 7 != 0 || (same[lag - 1] > same[lag] * 1.5f && same[lag - 1] > same[lag - 2] * 1.5f));
+    CHECK(study(Bytes(10, 'x')).same == std::vector<float>(5, 1.0f));
+}
+
 void testInspect()
 {
     CHECK(parseHex("de ad BE,ef") == Bytes({0xDE, 0xAD, 0xBE, 0xEF}) && parseHex("0x01 0x02") == Bytes({1, 2}) && parseHex("00") == Bytes({0}));
@@ -4438,6 +4471,7 @@ int main()
     testGates();
     testSharedValues();
     testLongData();
+    testStatistics();
     testInspect();
     testFindAndStrings();
     testGateTypes();

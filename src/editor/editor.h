@@ -2,6 +2,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <future>
 #include <map>
 #include <memory>
 #include <optional>
@@ -14,6 +15,7 @@
 #include "core/group_end.h"
 #include "core/inspect.h"
 #include "core/registry.h"
+#include "core/statistics.h"
 #include "editor/hex_edit.h"
 #include "editor/theme.h"
 #include "editor/wire.h"
@@ -122,6 +124,12 @@ private:
         int port = 0;
     };
 
+    // Các trang khi xem dữ liệu của một port.
+    enum class BytesPage {
+        Bytes,
+        Statistics,
+    };
+
     // Trạng thái khi xem dữ liệu của một port. Vùng chọn gồm cả hai đầu.
     struct BytesShown {
         std::size_t anchor = 0;
@@ -137,6 +145,10 @@ private:
         std::vector<std::size_t> matches;
         std::size_t matchSize = 0;
         std::size_t match = 0;
+        std::optional<BytesPage> page;                 // trang cần chuyển tới
+        std::future<Statistics> studying;              // đang tính ở nền
+        std::optional<Statistics> statistics;
+        const std::uint8_t* studied = nullptr;         // dữ liệu của statistics
         std::vector<std::pair<const std::uint8_t*, std::size_t>> seen;  // dữ liệu đã tìm hoặc so, chỉ để biết đã đổi chưa
     };
 
@@ -169,7 +181,7 @@ private:
     void drawSelectionSummary();
     void drawPanelHeader(int type, const std::string& title);
     void drawInput(NodeId id, Node& node, int input, float height);
-    void drawChart(int type, const Node& node, float height);
+    void drawChart(NodeId id, int type, const Node& node, float height);
     void drawChoices(Node& node);
     void drawNumbers(Node& node, int output);
     void drawLibraryCard(int type);
@@ -189,11 +201,13 @@ private:
     void drawFooter();
     void drawProjectMenu(ImVec2 corner);
     void drawSettings();
-    void openViewer(Viewer viewer);
+    void openViewer(Viewer viewer, BytesPage page = BytesPage::Bytes);
     void drawViewer();
     std::string viewerTitle() const;
     void drawRoundTable();
     void drawByteViewer();
+    void drawBytesPage(const Bytes& data);
+    void drawStatisticsPage(const Bytes& data);
     void drawDiffViewer();
     void moveByteCaret(std::size_t length);
     // other: dữ liệu bên cạnh, để tô màu những chỗ khác nhau; nullptr = không so.

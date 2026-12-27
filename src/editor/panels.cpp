@@ -276,10 +276,17 @@ void Editor::drawSelectionSummary()
 }
 
 // Biểu đồ byte rộng hết panel, trục 00 tới FF ở dưới, chỉ chuột vào cột để xem số đếm.
-void Editor::drawChart(int type, const Node& node, float height)
+void Editor::drawChart(NodeId id, int type, const Node& node, float height)
 {
     ImGui::Spacing();
     ImGui::TextUnformatted("byte counts");
+    if (!node.inputValue(0).empty()) {
+        const char* more = "Statistics";
+        ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(more).x);
+        if (ImGui::TextLink(more))
+            openViewer({ViewerKind::Bytes, id, true, 0}, BytesPage::Statistics);
+        ImGui::SetItemTooltip("Entropy along the data and repeating distances");
+    }
     const float labels = ImGui::GetTextLineHeightWithSpacing();
     const ImVec2 min = ImGui::GetCursorScreenPos();
     const ImVec2 size(ImGui::GetContentRegionAvail().x,
@@ -402,7 +409,7 @@ void Editor::drawProperties()
             --lines;
     }
     if (node.body() == BodyKind::Chart) {
-        drawChart(type, node, slotHeight());
+        drawChart(id, type, node, slotHeight());
         --filling;
     }
     ImGui::PushID("output");

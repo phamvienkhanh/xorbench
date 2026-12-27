@@ -41,6 +41,7 @@ add_library(xorbench_core STATIC
     src/core/round.cpp
     src/core/round_table.cpp
     src/core/inspect.cpp
+    src/core/statistics.cpp
 )
 target_include_directories(xorbench_core PUBLIC src)
 target_link_libraries(xorbench_core PUBLIC Threads::Threads)
