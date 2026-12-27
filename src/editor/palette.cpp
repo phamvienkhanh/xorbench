@@ -26,7 +26,9 @@ void Editor::openPalette()
         }
         // Node đã đặt tên thì vẫn tìm được theo loại.
         const std::string kind = node.name().empty() || node.groupRole() == GroupRole::Shell || isNote(p.id) ? "" : node.label() + ", ";
-        items.push_back({titleOf(p.id), kind + (where.empty() ? "go to node" : "go to node in " + where), p.type, [this, id = p.id] { goTo(id); }});
+        std::string title = titleOf(p.id);
+        std::replace(title.begin(), title.end(), '\n', ' ');  // ghi chú có thể nhiều dòng
+        items.push_back({std::move(title), kind + (where.empty() ? "go to node" : "go to node in " + where), p.type, [this, id = p.id] { goTo(id); }});
     }
 
     const auto command = [&](const char* name, const char* detail, std::function<void()> run) {

@@ -1138,3 +1138,7 @@ Chi tiết đã chốt:
 - layout của `Unpack` và `Pack` có byte không phải UTF-8 (ví dụ nối nhầm dữ liệu nhị phân vào) làm app tắt đột ngột khi lưu project hoặc lưu nháp. Giờ node báo `Layout is not valid UTF-8 text`.
 - ngoài ra, chữ hỏng ở bất kỳ tên nào cũng không còn làm việc lưu thất bại: byte hỏng được thay bằng ký tự `�`.
 - lỗi này do thử ngẫu nhiên tìm ra, sau khoảng 45.000 thao tác.
+
+## Bước 120: Soát nhóm, bảng lệnh và các cửa sổ
+- vẽ bên trong nhóm, bảng các vòng, Settings, bảng lệnh, lịch sử và danh sách node chậm ở theme Light và Nord rồi xem lại.
+- đã sửa: trong bảng lệnh (`Ctrl+P`), ghi chú có nhiều dòng đè chữ lên mục bên dưới. Giờ hiện trên một dòng, và vẫn tìm được theo chữ ở mọi dòng.
