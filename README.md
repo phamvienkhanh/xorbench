@@ -68,6 +68,7 @@ ctest --preset debug
 - Menu project có `Open sample` với tám project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, phá XOR có khóa lặp, hiệu ứng lan truyền của mã băm, dùng lại nonce, sửa tin nhắn CBC.
 - Thả file từ ngoài vào cửa sổ để thêm node Read File; thả một file project thì mở nó.
 - Chọn nhiều node để đổi chung các lựa chọn giống nhau trong panel phải.
+- `Copy report` (menu project hoặc `Ctrl+P`) chép ra clipboard bản tóm tắt Markdown: lựa chọn, input, output và lỗi của từng node. Đang chọn node thì chỉ ghi các node đó.
 - Footbar hiện số node đang lỗi, kể cả trong nhóm; click vào đó để tới từng node.
 - Kéo từ port này sang port kia để nối; kéo đầu dây ra khỏi port input để ngắt. Thả dây ra chỗ trống thì chọn được node mới để nối luôn.
 - Rê chuột vào port để xem kiểu, công dụng và giá trị hiện tại; rê vào dây để xem dữ liệu đang đi qua, click phải vào dây để chèn node, xem dữ liệu, tới node ở hai đầu hoặc ngắt. Thả một node chưa nối gì lên dây để chèn nó vào giữa; tắt được trong Settings, trang Wires.

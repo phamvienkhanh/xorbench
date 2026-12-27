@@ -99,6 +99,7 @@ add_library(xorbench_project STATIC
     src/project/change_type.cpp
     src/project/group.cpp
     src/project/repeat.cpp
+    src/project/report.cpp
     src/project/library.cpp
     src/project/drafts.cpp
     src/project/samples.cpp

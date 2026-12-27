@@ -1103,3 +1103,13 @@ Chi tiết đã chốt:
 - node không biết từ đoán nằm ở tin nào trong hai tin, vì XOR không cho biết điều đó.
 - xếp hạng theo tần suất chữ tiếng Anh, giống `XOR Crack`. Từ đoán càng dài thì kết quả càng ít nhầm.
 - chỉ nhận ký tự ASCII ở kết quả, nên chưa dùng được với tin nhắn tiếng Việt có dấu.
+
+## Bước 115: Báo cáo Markdown
+- menu project và `Ctrl+P` có `Copy report`: chép vào clipboard bản tóm tắt để dán vào ghi chép.
+- mỗi node là một mục có số, xếp theo thứ tự dữ liệu đi qua: loại node, các lựa chọn, input lấy từ đâu, giá trị output, trạng thái hoặc lỗi. Node trong nhóm đứng ngay sau nhóm.
+- ghi chú (Note) đứng ở đầu báo cáo.
+- đang chọn node thì chỉ ghi các node đó, không thì ghi cả project.
+
+Chi tiết đã chốt:
+- mỗi giá trị bytes ghi tối đa 64 byte đầu dạng hex, text tối đa 400 byte, kèm độ dài thật.
+- khóa cũng được ghi như mọi giá trị khác.

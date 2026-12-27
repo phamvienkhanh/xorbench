@@ -8,6 +8,7 @@
 
 #include "editor/node_view.h"
 #include "project/group.h"
+#include "project/report.h"
 
 // Thêm, xóa, chép, gom nhóm, hoàn tác, và nhập byte trong ô hex.
 
@@ -159,6 +160,16 @@ void Editor::copySelected()
     Project copied;
     copyNodes(graph_, projectNodes(), selection_, true, copied.graph, copied.nodes, 0, 0.0f, types_);
     ImGui::SetClipboardText(exportProject(copied, types_).c_str());
+}
+
+void Editor::copyReport()
+{
+    std::set<NodeId> ids = selection_;
+    if (ids.empty())
+        for (const Placed& p : placed_)
+            ids.insert(p.id);
+    ImGui::SetClipboardText(projectReport(graph_, projectNodes(), ids, projectName(), [this](NodeId id) { return titleOf(id); }).c_str());
+    notify(selection_.empty() ? "Report copied" : "Report of the selected nodes copied", false);
 }
 
 // Đặt các node đã chép vào nhóm đang mở, giữa chúng là con trỏ chuột.

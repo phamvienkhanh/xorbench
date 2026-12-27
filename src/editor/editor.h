@@ -434,6 +434,7 @@ private:
     bool openProjectDialog(DialogPurpose purpose);
     void finishDialog(const std::string& path);
     std::string projectName() const;
+    void copyReport();  // các node đang chọn, hoặc cả project
     bool isModified() const { return !history_.isSaved(graph_, projectNodes()) || marked_ != savedMarks_; }
     void runCommand(ProjectCommand command);
     std::optional<Project> readProject(const std::filesystem::path& path);

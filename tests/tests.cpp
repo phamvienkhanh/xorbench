@@ -41,6 +41,7 @@
 #include "project/library.h"
 #include "project/project.h"
 #include "project/repeat.h"
+#include "project/report.h"
 #include "project/samples.h"
 #include "project/settings.h"
 #include "key_vectors.h"
@@ -3091,6 +3092,61 @@ void testAnalyze()
     CHECK(toString(node.outputValue(1)) == "0");  // AB AA
 }
 
+void testReport()
+{
+    Bench bench;
+    const auto title = [&](NodeId id) {
+        const Node& node = *bench.graph.nodes().at(id);
+        return node.name().empty() ? node.label() : node.name();
+    };
+    std::vector<ProjectNode> placed;
+    const auto make = [&](const char* type) {
+        const NodeId id = bench.add(type);
+        placed.push_back({id, 0, 0, 0});
+        return id;
+    };
+    const NodeId hash = make("Hash");
+    const NodeId text = make("Text");
+    const NodeId note = make("Note");
+    const NodeId key = make("Hex");
+    const NodeId slice = make("Slice");
+    bench.graph.find(text)->setName("Message");
+    bench.graph.find(text)->setLocal(0, toBytes("a`b\nc"));
+    bench.graph.find(note)->setName("first\nsecond");
+    bench.graph.find(key)->setLocal(0, Bytes(100, 0xAB));
+    CHECK(bench.graph.connect(text, 0, hash, 0) && bench.graph.connect(key, 0, slice, 0));
+    finishJobs(bench.graph);
+    const std::string all = projectReport(bench.graph, placed, {hash, text, note, key, slice}, "My project", title);
+    CHECK(all.starts_with("# My project\n\n> first\n> second\n\n## 1. Message\n\n- Node: Text\n"));
+    CHECK(all.find("- Input text: `` a`b\\nc ``\n") != std::string::npos);
+    CHECK(all.find("## 2. SHA-256\n\n- Algorithm: SHA-256\n") != std::string::npos);
+    CHECK(all.find("- Input data: text of 1. Message\n") != std::string::npos);
+    CHECK(all.find("(32 bytes)\n") != std::string::npos);
+    std::string start;
+    for (int i = 0; i < 64; ++i)
+        start += "ab";
+    CHECK(all.find("- Input data: `" + start + "...` (100 bytes)\n") != std::string::npos);
+    // Chỉ một phần: node phía trước không được ghi thì vẫn có tên.
+    const std::string part = projectReport(bench.graph, placed, {hash}, "P", title);
+    CHECK(part.starts_with("# P\n\n## 1. SHA-256\n") && part.find("- Input data: text of Message\n") != std::string::npos);
+    CHECK(part.find("## 2.") == std::string::npos);
+    // Mọi project mẫu, có nhóm lồng và nhóm lặp, đều ghi được và nhóm có đủ tên.
+    for (const Sample& sample : samples()) {
+        const Project project = importProject(sample.project, builtinNodes());
+        std::set<NodeId> ids;
+        for (const ProjectNode& p : project.nodes)
+            ids.insert(p.id);
+        const std::string report = projectReport(project.graph, project.nodes, ids, sample.name, [&](NodeId id) {
+            const Node& node = *project.graph.nodes().at(id);
+            return node.name().empty() ? node.label() : node.name();
+        });
+        CHECK(isUtf8(toBytes(report)) && report.starts_with("# " + sample.name + "\n\n> "));
+        const bool grouped = std::any_of(project.nodes.begin(), project.nodes.end(), [](const ProjectNode& p) { return p.group != 0; });
+        CHECK(grouped == (report.find(" / ") != std::string::npos));
+        CHECK(grouped == (report.find("the group's input ") != std::string::npos));
+    }
+}
+
 void testCribDrag()
 {
     Bench bench;
@@ -5845,6 +5901,7 @@ int main()
     testLibrary();
     testDrafts();
     testAnalyze();
+    testReport();
     testCribDrag();
     testXorCrack();
     testFlipBits();

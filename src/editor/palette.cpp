@@ -35,6 +35,7 @@ void Editor::openPalette()
     command("Save project", "Ctrl+S", [this] { command_ = ProjectCommand::Save; });
     command("Save project as", "Ctrl+Shift+S", [this] { command_ = ProjectCommand::SaveAs; });
     command("Export the diagram as an image", "", [this] { wantPicture_ = true; });
+    command(selection_.empty() ? "Copy a report of the project" : "Copy a report of the selected nodes", "", [this] { copyReport(); });
     command("Open project", "Ctrl+O", [this] { command_ = ProjectCommand::Open; });
     command("New project", "Ctrl+N", [this] { command_ = ProjectCommand::New; });
     for (int i = 0; i < static_cast<int>(samples().size()); ++i)

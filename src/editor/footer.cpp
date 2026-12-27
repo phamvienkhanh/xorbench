@@ -383,6 +383,10 @@ void Editor::drawProjectMenu(ImVec2 corner)
             command_ = ProjectCommand::SaveAs;
         if (ImGui::MenuItem("Export image..."))
             wantPicture_ = true;
+        if (ImGui::MenuItem("Copy report"))
+            copyReport();
+        ImGui::SetItemTooltip("Markdown text with the settings and values of %s",
+                              selection_.empty() ? "every node" : "the selected nodes");
         ImGui::EndPopup();
     }
     ImGui::PopStyleVar();
