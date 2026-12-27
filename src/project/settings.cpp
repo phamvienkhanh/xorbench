@@ -46,6 +46,9 @@ Settings loadSettings(const std::filesystem::path& path)
         settings.propertiesWidth = std::clamp(root.value("propertiesWidth", settings.propertiesWidth), minPropertiesWidth, maxPropertiesWidth);
         settings.size = std::clamp(root.value("size", 100), std::begin(interfaceSizes)[0], std::end(interfaceSizes)[-1]);
         settings.libraryCollapsed = root.value("libraryCollapsed", false);
+        settings.settingsOpen = root.value("settingsOpen", true);
+        settings.inputsOpen = root.value("inputsOpen", true);
+        settings.outputsOpen = root.value("outputsOpen", true);
         settings.windowWidth = std::clamp(root.value("windowWidth", settings.windowWidth), 400, 10'000);
         settings.windowHeight = std::clamp(root.value("windowHeight", settings.windowHeight), 300, 10'000);
         settings.maximized = root.value("maximized", false);
@@ -74,6 +77,9 @@ bool saveSettings(const std::filesystem::path& path, const Settings& settings)
                     {"propertiesWidth", settings.propertiesWidth},
                     {"size", settings.size},
                     {"libraryCollapsed", settings.libraryCollapsed},
+                    {"settingsOpen", settings.settingsOpen},
+                    {"inputsOpen", settings.inputsOpen},
+                    {"outputsOpen", settings.outputsOpen},
                     {"windowWidth", settings.windowWidth},
                     {"windowHeight", settings.windowHeight},
                     {"maximized", settings.maximized},

@@ -23,14 +23,7 @@ bool groupHeader(const Theme& theme, const std::string& name, std::size_t count,
     const ImU32 color = ImGui::IsItemHovered() ? theme.titleText : theme.labelText;
 
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    const ImVec2 c(min.x + 6.0f * scale, min.y + height * 0.5f);
-    const float s = 4.0f * scale;
-    if (open)
-        draw->AddTriangleFilled(ImVec2(c.x - s, c.y - s * 0.6f), ImVec2(c.x + s, c.y - s * 0.6f),
-                                ImVec2(c.x, c.y + s * 0.8f), color);
-    else
-        draw->AddTriangleFilled(ImVec2(c.x - s * 0.6f, c.y - s), ImVec2(c.x + s * 0.8f, c.y),
-                                ImVec2(c.x - s * 0.6f, c.y + s), color);
+    drawArrow(draw, ImVec2(min.x + 6.0f * scale, min.y + height * 0.5f), open, color, scale);
     const float textY = min.y + (height - ImGui::GetFontSize()) * 0.5f;
     draw->AddText(ImVec2(min.x + 18.0f * scale, textY), color, name.c_str());
     const std::string number = std::to_string(count);

@@ -44,6 +44,9 @@ struct Settings {
     int propertiesWidth = 330;
     int size = 100;            // cỡ giao diện, phần trăm so với cỡ của màn hình
     bool libraryCollapsed = false;
+    bool settingsOpen = true;  // các phần của panel thuộc tính đang mở
+    bool inputsOpen = true;
+    bool outputsOpen = true;
     int windowWidth = 1280;    // cửa sổ khi không phóng to, pixel ở cỡ 100%
     int windowHeight = 800;
     bool maximized = false;

@@ -193,6 +193,15 @@ bool containsIgnoreCase(const std::string& text, const std::string& part)
     return part.empty() || std::search(text.begin(), text.end(), part.begin(), part.end(), same) != text.end();
 }
 
+void drawArrow(ImDrawList* draw, ImVec2 c, bool open, ImU32 color, float scale)
+{
+    const float s = 4.0f * scale;
+    if (open)
+        draw->AddTriangleFilled(ImVec2(c.x - s, c.y - s * 0.6f), ImVec2(c.x + s, c.y - s * 0.6f), ImVec2(c.x, c.y + s * 0.8f), color);
+    else
+        draw->AddTriangleFilled(ImVec2(c.x - s * 0.6f, c.y - s), ImVec2(c.x + s * 0.8f, c.y), ImVec2(c.x - s * 0.6f, c.y + s), color);
+}
+
 std::string shortText(ValueType type, const Bytes& value)
 {
     if (value.empty())

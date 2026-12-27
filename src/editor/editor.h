@@ -298,11 +298,15 @@ private:
     void drawNumbers(Node& node, int output);
     void drawLibraryCard(int type);
     void drawSavedGroups();
-    void drawNodeFooter(NodeId id, Node& node);
+    void drawNodeStatus(NodeId id, Node& node);
+    bool section(const char* label, bool& open);
+    void drawSettings(Node& node);
+    void drawToggles(Node& node);
+    void drawPorts(NodeId id, Node& node, int roundsPort);
     void drawGroupActions(NodeId group);
     void drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node& out);
     std::string actionTarget(NodeId id) const;
-    void drawGroupPorts(NodeId id, Node& end);
+    void drawGroupPorts(Node& end);
     void drawHexGrid(NodeId id, bool input, int port, const Bytes& data, bool editable, float height);
     void drawStateGrid(NodeId id, int output, const Bytes& value, bool editable, float height);
     void drawCanvas();
@@ -473,7 +477,6 @@ private:
     void handleStateKeys(Node& node);
 
     // Node Function, xem function_panel.cpp.
-    void drawFunction(NodeId id, Node& node);
     void drawCode(NodeId id, Node& node);
     void drawFunctionPorts(NodeId id, Node& node, bool inputs);
     void drawFunctionValue(NodeId id, Node& node, bool input, const FunctionPort& port);
@@ -547,7 +550,10 @@ private:
     int codeLine_ = 0;         // đưa con trỏ trong ô code tới dòng này, 0 = không
     bool keepTyping_ = false;  // quay lại ô code sau Ctrl+Enter
 
-    float footerHeight_ = 0;  // phần dưới panel thuộc tính, đo ở frame trước
+    float fixedHeight_ = 0;  // các phần không co giãn của INPUTS và OUTPUTS, đo ở frame trước
+    std::tuple<NodeId, int, int> portsShape_{};  // node, số mục co giãn và số hàng khi đo fixedHeight_
+    std::pair<NodeId, float> statusHeight_{};
+    std::set<std::pair<NodeId, int>> openInputs_;  // input đã nối đang được mở ra xem
     HexFocus hex_;
 
     NodeId view_ = 0;  // nhóm đang mở, 0 = ngoài cùng

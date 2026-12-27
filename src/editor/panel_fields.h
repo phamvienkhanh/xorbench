@@ -2,15 +2,25 @@
 
 #include <string>
 
-#include "core/value.h"
+#include "core/node.h"
 #include "editor/theme.h"
 
 // Các phần nhỏ dùng chung trong panel thuộc tính.
 
+// Lưới hex và ô text không thấp hơn mức này; nhiều quá thì panel cuộn.
+inline constexpr float minFieldHeight = 60.0f;
+
 // Tiêu đề nhỏ của một nhóm trong panel.
 void sectionLabel(const char* text);
 
-// Tên port bên trái, nhãn kiểu dữ liệu (màu của port) bên phải, kèm ghi chú nếu có.
+// Hàng có mũi tên để đóng mở, tên, và ghi chú sát mép phải nếu có. Trả về true khi được click.
+// wide: rộng hết panel; không thì chỉ có mũi tên, để đặt thứ khác bên cạnh.
+bool foldRow(const Theme& theme, const std::string& name, const char* note, ImU32 noteColor, bool open, bool wide, float scale);
+
+// Input đã nối nhận được gì, ví dụ "connected, 16 bytes".
+std::string linkedText(const InputPort& input, const Bytes& value);
+
+// Tên port bên trái, kiểu dữ liệu hoặc ghi chú bên phải, theo màu của port.
 void portLabel(const Theme& theme, const std::string& name, ValueType valueType, const char* note, float scale);
 
 // Ô sửa tên port; để trống thì trở về tên mặc định. Chỉ có ghi chú, không có kiểu dữ liệu.

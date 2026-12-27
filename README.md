@@ -86,7 +86,7 @@ ctest --preset debug
 - Double-click vào tiêu đề, nhấn `F2`, hoặc click vào tiêu đề của panel để đặt tên cho node; loại node vẫn hiện ở dòng nhỏ bên dưới. Random Bytes, Text, Hex, Read File chưa đặt tên thì tiêu đề kèm tên port mà nó nối tới, ví dụ `Random Bytes → key`.
 - Click phải vào node, chọn `Change type...` để đổi sang loại khác mà giữ dây và thiết lập, ví dụ AES Encrypt thành ChaCha20 Encrypt.
 - Chọn node thì các dây của node sáng lên, các dây khác mờ đi.
-- Panel thuộc tính hiện khi có node được chọn; nút mũi tên ở hai mép canvas để đóng/mở panel.
+- Panel thuộc tính hiện khi có node được chọn; nút mũi tên ở hai mép canvas để đóng/mở panel. Mọi node theo cùng một thứ tự: tên, trạng thái hoặc lỗi cùng nút chính, phần riêng của node, `SETTINGS`, `INPUTS`, `OUTPUTS`. Click vào tiêu đề để đóng mở từng phần, app nhớ lựa chọn. Input đã nối thu gọn còn một dòng, click để xem dữ liệu.
 - Click tên project ở footbar: New (`Ctrl+N`), Open (`Ctrl+O`), Save (`Ctrl+S`), Save As (`Ctrl+Shift+S`). Chấm tròn cạnh tên là có thay đổi chưa lưu.
 - Menu project có danh sách file mở gần đây. Khi có thay đổi chưa lưu, app tự ghi bản nháp mỗi 10 giây vào `~/.config/xorbench/drafts`, không đụng tới file project; nếu app bị tắt đột ngột thì lần mở sau hỏi có khôi phục không.
 - File project (JSON) lưu cả kiểu dây và hiệu ứng trên dây. Khi mở, nếu chúng khác settings hiện tại thì app hỏi có dùng không.

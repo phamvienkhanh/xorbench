@@ -423,6 +423,7 @@ void Editor::applyProject(Project project)
     plainStates_.clear();
     draftCode_.reset();
     draftName_.reset();
+    openInputs_.clear();
     codeLine_ = 0;
     while (!outside_.empty())
         stopOutside(outside_.begin()->first);

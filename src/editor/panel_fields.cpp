@@ -13,13 +13,12 @@
 
 namespace {
 
-// Nhãn nhỏ sát mép phải của dòng hiện tại. Trả về bề ngang.
-float rightTag(const std::string& tag, ImU32 color, float height, float scale)
+// Nhãn nhỏ sát mép phải của một dòng. Trả về bề ngang.
+float rightTag(const std::string& tag, ImU32 color, ImVec2 pos, float width, float height, float scale)
 {
     const ImVec2 size = ImGui::CalcTextSize(tag.c_str());
     const float pad = 7.0f * scale;
-    const ImVec2 pos = ImGui::GetCursorScreenPos();
-    const float right = pos.x + ImGui::GetContentRegionAvail().x;
+    const float right = pos.x + width;
     const float top = pos.y + (height - size.y) * 0.5f;
     ImDrawList* draw = ImGui::GetWindowDrawList();
     draw->AddRectFilled(ImVec2(right - size.x - pad * 2, top - 2.0f * scale), ImVec2(right, top + size.y + 2.0f * scale),
@@ -44,8 +43,7 @@ void portLabel(const Theme& theme, const std::string& name, ValueType valueType,
                        : valueType == ValueType::State  ? "state"
                        : valueType == ValueType::None   ? "no type"
                                                         : "bytes";
-    ImGui::Spacing();
-    rightTag(note != nullptr ? std::string(type) + " - " + note : type, theme.portColor(valueType),
+    rightTag(note != nullptr ? note : type, theme.portColor(valueType), ImGui::GetCursorScreenPos(), ImGui::GetContentRegionAvail().x,
              ImGui::GetTextLineHeight(), scale);
     ImGui::TextUnformatted(name.c_str());
 }
@@ -53,12 +51,37 @@ void portLabel(const Theme& theme, const std::string& name, ValueType valueType,
 bool editableLabel(const Theme& theme, const std::string& name, ValueType type, const char* note, float scale,
                    std::string& label)
 {
-    ImGui::Spacing();
     float width = ImGui::GetContentRegionAvail().x;
     if (note != nullptr)
-        width -= rightTag(note, theme.portColor(type), ImGui::GetFrameHeight(), scale) + ImGui::GetStyle().ItemSpacing.x;
+        width -= rightTag(note, theme.portColor(type), ImGui::GetCursorScreenPos(), width, ImGui::GetFrameHeight(), scale) + ImGui::GetStyle().ItemSpacing.x;
     ImGui::SetNextItemWidth(width);
     return ImGui::InputTextWithHint("##label", name.c_str(), &label);
+}
+
+bool foldRow(const Theme& theme, const std::string& name, const char* note, ImU32 noteColor, bool open, bool wide, float scale)
+{
+    const ImVec2 min = ImGui::GetCursorScreenPos();
+    const float height = ImGui::GetFrameHeight();
+    const float width = wide ? ImGui::GetContentRegionAvail().x : 14.0f * scale;
+    ImGui::PushID("fold");
+    const bool clicked = ImGui::InvisibleButton(name.empty() ? "row" : name.c_str(), ImVec2(width, height));
+    ImGui::PopID();
+    const ImU32 color = ImGui::IsItemHovered() ? theme.titleText : theme.labelText;
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    drawArrow(draw, ImVec2(min.x + 6.0f * scale, min.y + height * 0.5f), open, color, scale);
+    draw->AddText(ImVec2(min.x + 18.0f * scale, min.y + (height - ImGui::GetFontSize()) * 0.5f), note != nullptr ? theme.titleText : color, name.c_str());
+    if (note != nullptr)
+        rightTag(note, noteColor, min, width, height, scale);
+    return clicked;
+}
+
+std::string linkedText(const InputPort& input, const Bytes& value)
+{
+    if (isShort(input.type))
+        return "connected, " + shortText(input.type, value);
+    if (input.type == ValueType::State)
+        return "connected, " + (shapeOf(value) ? shapeOf(value)->text() : "no result");
+    return "connected, " + byteCount(value.size());
 }
 
 void shortLine(const Theme& theme, ValueType type, const Bytes& value)
@@ -113,7 +136,7 @@ void Editor::drawCross(ImVec2 min, float size) const
 }
 
 // Danh sách port của nhóm, khi chọn node Inputs hoặc Outputs bên trong nhóm.
-void Editor::drawGroupPorts(NodeId id, Node& end)
+void Editor::drawGroupPorts(Node& end)
 {
     const bool inputs = end.groupRole() == GroupRole::Inputs;
     sectionLabel(inputs ? "GROUP INPUTS" : "GROUP OUTPUTS");
@@ -134,6 +157,7 @@ void Editor::drawGroupPorts(NodeId id, Node& end)
             removed = i;
         ImGui::SetItemTooltip("Remove port");
         drawCross(ImGui::GetItemRectMin(), height);
+        ImGui::Spacing();
         portLabel(theme_, port.type == ValueType::None ? "Connect it to get a type" : "Type", port.type, nullptr, scale_);
         ImGui::Spacing();
         ImGui::PopID();
@@ -143,7 +167,8 @@ void Editor::drawGroupPorts(NodeId id, Node& end)
     ImGui::Spacing();
     if (ImGui::Button("Add port", ImVec2(-FLT_MIN, 32.0f * scale_)) && !addPort(end))
         notify("A group has at most " + std::to_string(end.inputs().size()) + (inputs ? " inputs" : " outputs"), true);
-    drawNodeFooter(id, end);
+    if (std::any_of(end.toggles().begin(), end.toggles().end(), [](const Toggle& t) { return t.visible; }) && section("SETTINGS", settings_.settingsOpen))
+        drawToggles(end);
 }
 
 // Các thuộc tính số của một output, chia đều bề ngang trên một hàng.
@@ -215,7 +240,7 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
         std::string text = linked ? longText(node.inputValue(i), height) : toUtf8(input.local);
         if (linked)
             ImGui::PushStyleColor(ImGuiCol_Text, theme_.labelText);
-        const ImVec2 box(-FLT_MIN, std::max(height - spacing, 80.0f * scale_));
+        const ImVec2 box(-FLT_MIN, std::max(height - spacing, minFieldHeight * scale_));
         if (textBox("##text", &text, box, linked) && !linked)
             node.setLocal(i, toBytes(text));
         if (linked)
@@ -248,7 +273,6 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
     }
 }
 
-// Công tắc, nút hành động và thông báo của node.
 // Cách lặp của nhóm.
 void Editor::drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node& out)
 {
@@ -291,11 +315,7 @@ void Editor::drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node&
     else
         portCombo(RoundsFrom, plan.roundsPort, "This panel", in.inputs(), [&](int i) { return canCount(in, i); });
     portCombo(StopWhen, plan.stopPort, "Never", out.outputs(), [&](int i) { return canStop(out, i); });
-    for (int i = 0; i < static_cast<int>(out.toggles().size()); ++i) {
-        bool on = out.toggles()[i].on;
-        if (out.toggles()[i].visible && toggleSwitch(out.toggles()[i].label.c_str(), &on))
-            out.setToggle(i, on);
-    }
+    drawToggles(out);
     if (plan.table) {
         ImGui::BeginDisabled(static_cast<GroupEndNode&>(out).result() == nullptr);
         if (ImGui::Button("Open table", ImVec2(-FLT_MIN, 0)))
@@ -324,7 +344,7 @@ void Editor::drawStateGrid(NodeId id, int output, const Bytes& value, bool edita
     if (ImGui::TextLink(label))
         openViewer({ViewerKind::Bytes, id, false, output});
     ImGui::SetItemTooltip("Search, jump and read values in a large window");
-    const float gridHeight = std::max(height - ImGui::GetTextLineHeightWithSpacing() - ImGui::GetStyle().ItemSpacing.y, 80.0f * scale_);
+    const float gridHeight = std::max(height - ImGui::GetTextLineHeightWithSpacing() - ImGui::GetStyle().ItemSpacing.y, minFieldHeight * scale_);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, theme_.nodeBg);
     ImGui::BeginChild("state", ImVec2(0, gridHeight), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
@@ -378,7 +398,7 @@ void Editor::drawHexGrid(NodeId id, bool input, int port, const Bytes& data, boo
         ImGui::SetItemTooltip("Search, jump and read values in a large window");
     }
     const float gridHeight =
-        std::max(height - ImGui::GetTextLineHeightWithSpacing() - ImGui::GetStyle().ItemSpacing.y, 80.0f * scale_);
+        std::max(height - ImGui::GetTextLineHeightWithSpacing() - ImGui::GetStyle().ItemSpacing.y, minFieldHeight * scale_);
 
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
     ImGui::PushStyleColor(ImGuiCol_ChildBg, theme_.nodeBg);

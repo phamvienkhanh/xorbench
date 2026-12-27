@@ -334,22 +334,6 @@ void Editor::drawCode(NodeId id, Node& node)
     }
     draw->PopClipRect();
 
-    const bool allow = !edited && !node.codeAllowed();
-    const bool stop = node.busy();
-    if (ImGui::Button(allow ? "Allow" : stop ? "Stop" : "Run", ImVec2(110.0f * scale_, 0))) {
-        if (allow)
-            allowCode({node.codeKey()});
-        else if (stop)
-            node.runAction();
-        else
-            runCodeNow(node);
-    }
-    if (!stop && !allow)
-        ImGui::SetItemTooltip("Ctrl+Enter in the code");
-    ImGui::SameLine();
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextDisabled("%s", edited ? "Not used yet" : !node.status().empty() ? node.status().c_str() : node.error().empty() ? "Up to date" : "");
-
     if (ImGui::Button(outside ? "Stop editing outside" : "Open in editor")) {
         if (outside)
             stopOutside(id);
@@ -369,18 +353,6 @@ void Editor::drawCode(NodeId id, Node& node)
         ImGui::EndCombo();
     }
 
-    if (!node.error().empty() && !edited) {
-        ImGui::PushStyleColor(ImGuiCol_Text, theme_.errorText);
-        ImGui::TextWrapped("%s", node.error().c_str());
-        ImGui::PopStyleColor();
-        if (wrong > 0) {
-            ImGui::SetItemTooltip("Click to go to line %d", wrong);
-            if (ImGui::IsItemHovered())
-                ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
-            if (ImGui::IsItemClicked())
-                codeLine_ = wrong;
-        }
-    }
     if (std::string printed = node.codeRun()->printed; !printed.empty()) {
         sectionLabel("PRINTED");
         const auto shown = static_cast<float>(std::clamp<std::ptrdiff_t>(std::count(printed.begin(), printed.end(), '\n') + 1, 2, 10));
@@ -402,7 +374,8 @@ void Editor::drawFunctionPorts(NodeId id, Node& node, bool inputs)
 {
     FunctionSetup setup = readFunction(node.stored()).value_or(FunctionSetup{});
     std::vector<FunctionPort>& ports = inputs ? setup.inputs : setup.outputs;
-    sectionLabel(inputs ? "INPUTS" : "OUTPUTS");
+    if (!section(inputs ? "INPUTS" : "OUTPUTS", inputs ? settings_.inputsOpen : settings_.outputsOpen))
+        return;
     ImGui::PushID(inputs ? "in" : "out");
     std::optional<std::size_t> removed;
     bool changed = false;
@@ -469,9 +442,20 @@ void Editor::drawFunctionValue(NodeId id, Node& node, bool input, const Function
 {
     const float height = 130.0f * scale_;
     if (input) {
-        if (graph_.linkTo(id, port.slot) != nullptr && port.type == ValueType::Bytes)
-            ImGui::TextDisabled("%s, connected", byteCount(node.inputValue(port.slot).size()).c_str());
-        else
+        const InputPort& shown = node.inputs()[port.slot];
+        if (graph_.linkTo(id, port.slot) == nullptr) {
+            drawInput(id, node, port.slot, height);
+            return;
+        }
+        const std::string note = linkedText(shown, node.inputValue(port.slot));
+        if (shown.kind == InputKind::Data || isShort(shown.type)) {
+            ImGui::TextDisabled("%s", note.c_str());
+            return;
+        }
+        const bool open = openInputs_.contains({id, port.slot});
+        if (foldRow(theme_, note, nullptr, 0, open, true, scale_) && !openInputs_.erase({id, port.slot}))
+            openInputs_.insert({id, port.slot});
+        if (open)
             drawInput(id, node, port.slot, height);
         return;
     }
@@ -487,15 +471,4 @@ void Editor::drawFunctionValue(NodeId id, Node& node, bool input, const Function
     } else {
         drawHexGrid(id, false, port.slot, value, false, height);
     }
-}
-
-void Editor::drawFunction(NodeId id, Node& node)
-{
-    drawCode(id, node);
-    drawFunctionPorts(id, node, true);
-    drawFunctionPorts(id, node, false);
-    sectionLabel("OPTIONS");
-    drawNumbers(node, -1);
-    if (!dialogMessage_.empty())
-        ImGui::TextWrapped("%s", dialogMessage_.c_str());
 }

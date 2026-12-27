@@ -547,6 +547,8 @@ void testSettings()
     recent.size = 100000;
     CHECK(saveSettings(path, recent) && loadSettings(path).size == 200);
     CHECK(loadSettings(path).windowWidth == 1280 && !loadSettings(path).maximized && !loadSettings(path).libraryCollapsed);
+    CHECK(loadSettings(path).settingsOpen && loadSettings(path).inputsOpen && loadSettings(path).outputsOpen);
+    recent.inputsOpen = false;
     recent.windowWidth = 1900;
     recent.windowHeight = 5;
     recent.maximized = recent.libraryCollapsed = true;
@@ -554,6 +556,7 @@ void testSettings()
     recent.editorCommand = "code -n";
     CHECK(saveSettings(path, recent) && loadSettings(path).windowWidth == 1900 && loadSettings(path).windowHeight == 300);
     CHECK(loadSettings(path).maximized && loadSettings(path).libraryCollapsed);
+    CHECK(loadSettings(path).settingsOpen && !loadSettings(path).inputsOpen && loadSettings(path).outputsOpen);
     CHECK(loadSettings(path).pythonPath == "/opt/env/bin/python" && loadSettings(path).editorCommand == "code -n");
     writeFile(path, "{\"flow\": 2, \"showFps\": false}");  // file của bản cũ
     CHECK(loadSettings(path).insertOnWire);

@@ -10,6 +10,7 @@
 #include "project/group.h"
 
 // Panel thuộc tính bên phải; các ô của nó nằm trong panel_fields.cpp.
+// Thứ tự chung: tên, trạng thái và nút chính, phần riêng của node, SETTINGS, INPUTS, OUTPUTS.
 
 namespace {
 
@@ -23,6 +24,12 @@ bool showsOutput(const Node& node)
 {
     return node.body() == BodyKind::Group
            || (!node.outputs().empty() && (node.body() == BodyKind::Preview || node.body() == BodyKind::Path));
+}
+
+// Input đã nối này còn gì để xem thêm ngoài một dòng không.
+bool opens(const InputPort& input)
+{
+    return input.kind != InputKind::Data && !isShort(input.type);
 }
 
 }  // namespace
@@ -220,18 +227,16 @@ void Editor::drawProperties()
     }
     const NodeId id = *selection_.begin();
     Node& node = *graph_.find(id);
-    const int type = typeOf(id);
 
     ImGui::PushID(id);
     drawPanelHeader(id, node);
+    drawNodeStatus(id, node);
     if (node.groupRole() == GroupRole::Inputs || node.groupRole() == GroupRole::Outputs) {
-        drawGroupPorts(id, node);
+        drawGroupPorts(node);
         ImGui::PopID();
         return;
     }
     const NodeView view = viewOf(placedOf(id));
-    Node& in = *graph_.find(view.inputId);
-    Node& out = *graph_.find(view.outputId);
     if (node.groupRole() == GroupRole::Shell) {
         ImGui::Spacing();
         ImGui::TextUnformatted("Name");
@@ -241,9 +246,10 @@ void Editor::drawProperties()
             node.setName(name);
     }
     const RepeatPlan plan = node.groupRole() == GroupRole::Shell ? repeatPlan(graph_, projectNodes(), id) : RepeatPlan{};
-    if (node.groupRole() == GroupRole::Shell)
-        drawRepeat(id, plan, in, out);
-    drawChoices(node);
+    if (node.groupRole() == GroupRole::Shell) {
+        drawRepeat(id, plan, *graph_.find(view.inputId), *graph_.find(view.outputId));
+        drawGroupActions(id);
+    }
     if (node.comparesInputs()) {
         ImGui::Spacing();
         ImGui::BeginDisabled(node.inputValue(0).empty() && node.inputValue(1).empty());
@@ -265,124 +271,193 @@ void Editor::drawProperties()
         if (textBox("##note", &text, ImVec2(-FLT_MIN, 200.0f * scale_)))
             node.setName(text);
     }
-
+    if (node.codeRun() != nullptr)
+        drawCode(id, node);
+    drawSettings(node);
     if (node.codeRun() != nullptr) {
-        drawFunction(id, node);
-        ImGui::PopID();
-        return;
+        drawFunctionPorts(id, node, true);
+        drawFunctionPorts(id, node, false);
+    } else {
+        drawPorts(id, node, plan.roundsPort);
     }
+    ImGui::PopID();
+}
 
-    if (node.body() == BodyKind::State) {
-        const bool linked = graph_.linkTo(id, 0) != nullptr;
-        drawNumbers(node, -1 - node.choices()[0].selected);  // Array: số phần tử, Matrix: hàng và cột
-        portLabel(theme_, node.inputs()[0].shownName(), ValueType::Bytes, linked ? "connected" : nullptr, scale_);
-        drawStateGrid(id, 0, node.outputValue(0), !linked, ImGui::GetContentRegionAvail().y - footerHeight_);
-        const float top = ImGui::GetCursorPosY();
-        drawNodeFooter(id, node);
-        footerHeight_ = ImGui::GetCursorPosY() - top;
-        ImGui::PopID();
-        return;
+// Tiêu đề của một phần đóng mở được; app nhớ lựa chọn. Trả về true khi đang mở.
+bool Editor::section(const char* label, bool& open)
+{
+    ImGui::Spacing();
+    if (foldRow(theme_, label, nullptr, 0, open, true, scale_)) {
+        open = !open;
+        storeSettings();
     }
+    return open;
+}
 
-    const auto shownOutputs = static_cast<int>(
-        showsOutput(node) ? std::count_if(out.outputs().begin(), out.outputs().end(),
-                                          [](const OutputPort& output) {
-                                              return output.visible && !isShort(output.type);
-                                          })
-                          : 0);
-    // Các input hex và text, cùng lưới output, chia đều phần còn trống của panel.
-    auto filling = static_cast<int>(std::count_if(in.inputs().begin(), in.inputs().end(), fillsPanel))
-                   + shownOutputs + (node.body() == BodyKind::Chart ? 1 : 0);
-    // Chừa chỗ cho các ô một dòng chưa vẽ: tên port và ô nhập.
-    auto lines = static_cast<int>(std::count_if(in.inputs().begin(), in.inputs().end(), [](const InputPort& input) {
-        return input.visible && input.kind == InputKind::Line;
-    }));
-    const float lineHeight = ImGui::GetStyle().ItemSpacing.y + ImGui::GetTextLineHeightWithSpacing()
-                             + ImGui::GetFrameHeightWithSpacing();
-    const auto slotHeight = [&] {
-        const float used = footerHeight_ + static_cast<float>(lines) * lineHeight;
-        return (ImGui::GetContentRegionAvail().y - used) / static_cast<float>(std::max(filling, 1));
-    };
-    for (int i = 0; i < static_cast<int>(in.inputs().size()); ++i) {
-        const InputPort& input = in.inputs()[i];
-        if (!input.visible)
-            continue;
-        const float slot = slotHeight();
-        const float top = ImGui::GetCursorPosY();
-        const bool rounds = plan.roundsPort == i;
-        const char* note = rounds ? "number of rounds" : graph_.linkTo(view.inputId, i) != nullptr ? "connected" : nullptr;
-        ImGui::PushID(i);
-        if (input.renamable) {
-            std::string label = input.label;
-            if (editableLabel(theme_, input.name, input.type, note, scale_, label))
-                in.setInputLabel(i, label);
-        } else {
-            portLabel(theme_, input.shownName(), input.type, note, scale_);
+// Lựa chọn, số và công tắc của node.
+void Editor::drawSettings(Node& node)
+{
+    const auto shown = [](const auto& item) { return item.visible; };
+    const bool numbers = node.body() == BodyKind::State || node.codeRun() != nullptr;
+    const bool toggles = std::any_of(node.toggles().begin(), node.toggles().end(), shown);
+    if ((!numbers && !toggles && std::none_of(node.choices().begin(), node.choices().end(), shown))
+        || !section("SETTINGS", settings_.settingsOpen))
+        return;
+    drawChoices(node);
+    if (numbers)  // State: Array có số phần tử, Matrix có hàng và cột
+        drawNumbers(node, node.body() == BodyKind::State ? -1 - node.choices()[0].selected : -1);
+    drawToggles(node);
+}
+
+void Editor::drawToggles(Node& node)
+{
+    for (int i = 0; i < static_cast<int>(node.toggles().size()); ++i) {
+        bool on = node.toggles()[i].on;
+        if (node.toggles()[i].visible && toggleSwitch(node.toggles()[i].label.c_str(), &on))
+            node.setToggle(i, on);
+    }
+}
+
+// Các input rồi các output. Lưới hex, ô text và biểu đồ chia đều phần còn trống của panel.
+void Editor::drawPorts(NodeId id, Node& node, int roundsPort)
+{
+    const NodeView view = viewOf(placedOf(id));
+    Node& in = *graph_.find(view.inputId);
+    Node& out = *graph_.find(view.outputId);
+    // Node Hex và Text dùng để xem chính input của nó, nên không thu gọn input.
+    const bool viewsInput = node.body() == BodyKind::Hex || node.body() == BodyKind::Text;
+    const auto linked = [&](int i) { return graph_.linkTo(view.inputId, i) != nullptr; };
+    const auto foldable = [&](int i) { return !viewsInput && i != roundsPort && linked(i) && opens(in.inputs()[i]); };
+    const auto folded = [&](int i) { return foldable(i) && !openInputs_.contains({view.inputId, i}); };
+    const bool chart = node.body() == BodyKind::Chart;
+    const bool longOutputs = showsOutput(node) || (node.body() == BodyKind::State && linked(0));
+    const auto isLong = [&](const OutputPort& output) { return longOutputs && output.visible && !isShort(output.type); };
+    const auto isShown = [&](const InputPort& input) { return input.visible; };
+    const auto isLine = [&](const OutputPort& output) { return output.visible && isShort(output.type); };
+    const bool hasOutputs = chart || std::any_of(out.outputs().begin(), out.outputs().end(), isLong)
+                            || std::any_of(out.outputs().begin(), out.outputs().end(), isLine);
+
+    int filling = 0;
+    int rows = 0;  // các hàng của những mục không co giãn
+    if (settings_.inputsOpen)
+        for (int i = 0; i < static_cast<int>(in.inputs().size()); ++i) {
+            const InputPort& input = in.inputs()[i];
+            const bool path = input.kind == InputKind::OpenPath || input.kind == InputKind::SavePath;
+            if (fillsPanel(input) && !folded(i))
+                ++filling;
+            else if (input.visible)
+                rows += folded(i) ? 1 : path ? 3 : 2;
         }
-        if (rounds)
-            shortLine(theme_, ValueType::Number, in.inputValue(i));
-        else
-            drawInput(view.inputId, in, i, slot - (ImGui::GetCursorPosY() - top));
-        ImGui::PopID();
-        if (fillsPanel(input))
-            --filling;
-        if (input.kind == InputKind::Line)
-            --lines;
+    if (settings_.outputsOpen) {
+        filling += static_cast<int>(std::count_if(out.outputs().begin(), out.outputs().end(), isLong)) + (chart ? 1 : 0);
+        rows += 2 * static_cast<int>(std::count_if(out.outputs().begin(), out.outputs().end(), isLine));
     }
-    if (node.body() == BodyKind::Chart) {
-        drawChart(id, type, node, slotHeight());
-        --filling;
+    // Bố cục vừa đổi thì chưa có số đo đúng: ước lượng dư. Tràn dù chỉ một frame cũng làm hiện thanh cuộn,
+    // ô text đang gõ đổi bề rộng và mất focus.
+    if (const std::tuple shape{id, filling, rows}; shape != portsShape_) {
+        portsShape_ = shape;
+        fixedHeight_ = static_cast<float>(2 + rows) * (ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y);
     }
-    ImGui::PushID("output");
-    for (int i = 0; showsOutput(node) && i < static_cast<int>(out.outputs().size()); ++i) {
-        const OutputPort& output = out.outputs()[i];
-        if (!output.visible || isShort(output.type))
-            continue;
-        const float slot = slotHeight();
-        const float top = ImGui::GetCursorPosY();
-        const char* note = out.outputState(i) == OutputState::Inactive ? "inactive" : nullptr;
-        ImGui::PushID(i);
-        if (output.renamable) {
-            std::string label = output.label;
-            if (editableLabel(theme_, output.name, output.type, note, scale_, label))
-                out.setOutputLabel(i, label);
-        } else {
-            portLabel(theme_, output.shownName(), output.type, note, scale_);
-            if (output.type == ValueType::Text && !out.outputValue(i).empty()) {
-                ImGui::SameLine();
-                if (ImGui::TextLink("Inspect"))
-                    openViewer({ViewerKind::Bytes, view.outputId, false, i}, BytesPage::Text);
-                ImGui::SetItemTooltip("Read all of it in a large window");
+    const float start = ImGui::GetCursorPosY();
+    const float slot = (ImGui::GetContentRegionAvail().y - fixedHeight_) / static_cast<float>(std::max(filling, 1));
+    float filled = 0;
+
+    if (std::any_of(in.inputs().begin(), in.inputs().end(), isShown) && section("INPUTS", settings_.inputsOpen)) {
+        for (int i = 0; i < static_cast<int>(in.inputs().size()); ++i) {
+            const InputPort& input = in.inputs()[i];
+            if (!input.visible)
+                continue;
+            const float top = ImGui::GetCursorPosY();
+            const bool rounds = roundsPort == i;
+            const bool wired = linked(i) && !viewsInput && !input.nextRound && input.type != ValueType::None;
+            const std::string note = rounds ? "number of rounds" : wired ? linkedText(input, in.inputValue(i)) : linked(i) ? "connected" : "";
+            const char* shownNote = note.empty() ? nullptr : note.c_str();
+            const bool wasFolded = folded(i);
+            bool clicked = false;
+            ImGui::PushID(i);
+            ImGui::Spacing();
+            if (input.renamable) {
+                if (foldable(i)) {
+                    clicked = foldRow(theme_, "", nullptr, 0, !wasFolded, false, scale_);
+                    ImGui::SameLine();
+                }
+                std::string label = input.label;
+                if (editableLabel(theme_, input.name, input.type, shownNote, scale_, label))
+                    in.setInputLabel(i, label);
+            } else if (foldable(i)) {
+                clicked = foldRow(theme_, input.shownName(), shownNote, theme_.portColor(input.type), !wasFolded, true, scale_);
+            } else {
+                portLabel(theme_, input.shownName(), input.type, shownNote, scale_);
             }
+            const float height = slot - (ImGui::GetCursorPosY() - top);
+            if (rounds)
+                shortLine(theme_, ValueType::Number, in.inputValue(i));
+            else if (node.body() == BodyKind::State && !wired)
+                drawStateGrid(id, 0, node.outputValue(0), true, height);
+            else if (!wired || (foldable(i) && !wasFolded))
+                drawInput(view.inputId, in, i, height);
+            ImGui::PopID();
+            if (fillsPanel(input) && !wasFolded)
+                filled += ImGui::GetCursorPosY() - top;
+            if (clicked && !openInputs_.erase({view.inputId, i}))
+                openInputs_.insert({view.inputId, i});
         }
-        drawNumbers(out, i);
-        const float height = slot - (ImGui::GetCursorPosY() - top);
-        if (output.type == ValueType::Text) {
-            float rest = height;
-            std::string text = longText(out.outputValue(i), rest);
-            const ImVec2 size(-FLT_MIN, std::max(rest - ImGui::GetStyle().ItemSpacing.y, 80.0f * scale_));
-            textBox("##text", &text, size, true);
-        } else if (output.type == ValueType::State) {
-            drawStateGrid(view.outputId, i, out.outputValue(i), false, height);
-        } else {
-            drawHexGrid(view.outputId, false, i, out.outputValue(i), false, height);
+    }
+
+    if (hasOutputs && section("OUTPUTS", settings_.outputsOpen)) {
+        ImGui::PushID("output");
+        if (chart) {
+            const float top = ImGui::GetCursorPosY();
+            drawChart(id, typeOf(id), node, slot);
+            filled += ImGui::GetCursorPosY() - top;
+        }
+        for (int i = 0; i < static_cast<int>(out.outputs().size()); ++i) {
+            const OutputPort& output = out.outputs()[i];
+            if (!isLong(output))
+                continue;
+            const float top = ImGui::GetCursorPosY();
+            const char* note = out.outputState(i) == OutputState::Inactive ? "inactive" : nullptr;
+            ImGui::PushID(i);
+            ImGui::Spacing();
+            if (output.renamable) {
+                std::string label = output.label;
+                if (editableLabel(theme_, output.name, output.type, note, scale_, label))
+                    out.setOutputLabel(i, label);
+            } else {
+                portLabel(theme_, output.shownName(), output.type, note, scale_);
+                if (output.type == ValueType::Text && !out.outputValue(i).empty()) {
+                    ImGui::SameLine();
+                    if (ImGui::TextLink("Inspect"))
+                        openViewer({ViewerKind::Bytes, view.outputId, false, i}, BytesPage::Text);
+                    ImGui::SetItemTooltip("Read all of it in a large window");
+                }
+            }
+            drawNumbers(out, i);
+            const float height = slot - (ImGui::GetCursorPosY() - top);
+            if (output.type == ValueType::Text) {
+                float rest = height;
+                std::string text = longText(out.outputValue(i), rest);
+                const ImVec2 size(-FLT_MIN, std::max(rest - ImGui::GetStyle().ItemSpacing.y, minFieldHeight * scale_));
+                textBox("##text", &text, size, true);
+            } else if (output.type == ValueType::State) {
+                drawStateGrid(view.outputId, i, out.outputValue(i), false, height);
+            } else {
+                drawHexGrid(view.outputId, false, i, out.outputValue(i), false, height);
+            }
+            ImGui::PopID();
+            filled += ImGui::GetCursorPosY() - top;
+        }
+        for (int i = 0; i < static_cast<int>(out.outputs().size()); ++i) {
+            const OutputPort& output = out.outputs()[i];
+            if (!isLine(output))
+                continue;
+            ImGui::Spacing();
+            portLabel(theme_, output.shownName(), output.type, nullptr, scale_);
+            shortLine(theme_, output.type, out.outputValue(i));
         }
         ImGui::PopID();
-        --filling;
     }
-    ImGui::PopID();
-
-    const float top = ImGui::GetCursorPosY();
-    for (int i = 0; i < static_cast<int>(out.outputs().size()); ++i) {
-        const OutputPort& output = out.outputs()[i];
-        if (!output.visible || !isShort(output.type))
-            continue;
-        portLabel(theme_, output.shownName(), output.type, nullptr, scale_);
-        shortLine(theme_, output.type, out.outputValue(i));
-    }
-    drawNodeFooter(id, node);
-    footerHeight_ = ImGui::GetCursorPosY() - top;
-    ImGui::PopID();
+    fixedHeight_ = ImGui::GetCursorPosY() - start - filled;
 }
 
 // Hành động của node ảnh hưởng tới đâu, để phân biệt hai node cùng loại: tên file hoặc port nó nối tới.
@@ -426,50 +501,86 @@ void Editor::drawGroupActions(NodeId group)
     }
 }
 
-void Editor::drawNodeFooter(NodeId id, Node& node)
+// Ngay dưới tên: trạng thái và nút chính trên một hàng, rồi tới lỗi.
+void Editor::drawNodeStatus(NodeId id, Node& node)
 {
-    if (std::any_of(node.toggles().begin(), node.toggles().end(), [](const Toggle& t) { return t.visible; }))
-        sectionLabel("OPTIONS");
-    for (int i = 0; i < static_cast<int>(node.toggles().size()); ++i) {
-        if (!node.toggles()[i].visible)
-            continue;
-        bool on = node.toggles()[i].on;
-        if (toggleSwitch(node.toggles()[i].label.c_str(), &on))
-            node.setToggle(i, on);
-    }
-
-    if (node.groupRole() == GroupRole::Shell)
-        drawGroupActions(id);
     const NodeView view = viewOf(placedOf(id));
-    if (!view.action.empty()) {
+    const float row = ImGui::GetFontSize() + 12.0f * scale_;
+    const float start = ImGui::GetCursorPosY();
+    const ImVec2 pos = ImGui::GetCursorScreenPos();
+    const float width = ImGui::GetContentRegionAvail().x;
+
+    // Node Function luôn có nút: chạy lại được cả khi code và input chưa đổi.
+    const bool code = node.codeRun() != nullptr;
+    const bool edited = code && draftCode_ && draftCode_->first == id;
+    const bool allow = code && !edited && !node.codeAllowed();
+    const std::string action = !code ? view.action : allow ? "Allow" : node.busy() ? "Stop" : "Run";
+    const std::string status = edited ? "Not used yet" : code ? node.status() : view.failed ? "" : view.message;
+    float left = width;
+    if (!action.empty()) {
+        const float button = std::clamp(ImGui::CalcTextSize(action.c_str()).x + 24.0f * scale_, 110.0f * scale_, width * 0.6f);
+        left -= button + ImGui::GetStyle().ItemSpacing.x;
         const ImU32 accent = theme_.accent(typeOf(id));
-        ImGui::BeginDisabled(!view.canAct);
+        ImGui::SetCursorScreenPos(ImVec2(pos.x + width - button, pos.y));
+        ImGui::BeginDisabled(!code && !view.canAct);
         ImGui::PushStyleColor(ImGuiCol_Button, accent);
         ImGui::PushStyleColor(ImGuiCol_ButtonHovered, withAlpha(accent, 220));
         ImGui::PushStyleColor(ImGuiCol_ButtonActive, withAlpha(accent, 180));
         ImGui::PushStyleColor(ImGuiCol_Text, theme_.canvasBg);
-        if (ImGui::Button(view.action.c_str(), ImVec2(-FLT_MIN, 32.0f * scale_)))
-            runAction(id);
+        if (ImGui::Button((action + "##action").c_str(), ImVec2(button, row))) {
+            if (allow)
+                allowCode({node.codeKey()});
+            else if (code && !node.busy())
+                runCodeNow(node);
+            else
+                runAction(id);
+        }
         ImGui::PopStyleColor(4);
         ImGui::EndDisabled();
+        if (code && !allow && !node.busy())
+            ImGui::SetItemTooltip("Ctrl+Enter in the code");
     }
-
+    // Lỗi thay chỗ dòng trạng thái khi không có nút, nên phần dưới không bị đẩy xuống.
+    if (!view.failed || !action.empty()) {
+        const std::string text = !status.empty() ? status : view.failed ? "Failed" : "Up to date";
+        ImGui::SetCursorScreenPos(ImVec2(pos.x, pos.y + 6.0f * scale_));
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + left);
+        ImGui::PushStyleColor(ImGuiCol_Text, view.failed && status.empty() ? theme_.errorText : theme_.previewText);
+        ImGui::TextWrapped("%s", text.c_str());
+        ImGui::PopStyleColor();
+        ImGui::PopTextWrapPos();
+        const float bottom = std::max(ImGui::GetItemRectMax().y, pos.y + row);
+        ImGui::SetCursorScreenPos(pos);
+        ImGui::Dummy(ImVec2(width, bottom - pos.y));
+    }
     if (view.failed) {
-        const float pad = 10.0f * scale_;
+        const ImVec2 pad(10.0f * scale_, 6.0f * scale_);
         const ImVec2 min = ImGui::GetCursorScreenPos();
-        const float width = ImGui::GetContentRegionAvail().x;
         const char* text = view.message.c_str();
-        const ImVec2 size = ImGui::CalcTextSize(text, nullptr, false, width - pad * 2);
-        const ImVec2 max(min.x + width, min.y + size.y + pad * 2);
+        const ImVec2 size = ImGui::CalcTextSize(text, nullptr, false, width - pad.x * 2);
+        const ImVec2 max(min.x + width, min.y + size.y + pad.y * 2);
         ImDrawList* draw = ImGui::GetWindowDrawList();
         draw->AddRectFilled(min, max, theme_.errorBg, ImGui::GetStyle().FrameRounding);
         draw->AddRect(min, max, theme_.error, ImGui::GetStyle().FrameRounding, scale_);
-        draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(min.x + pad, min.y + pad), theme_.errorText,
-                      text, nullptr, width - pad * 2);
-        ImGui::Dummy(ImVec2(width, max.y - min.y));
-    } else if (!view.message.empty()) {
-        ImGui::TextDisabled("%s", view.message.c_str());
+        draw->AddText(ImGui::GetFont(), ImGui::GetFontSize(), ImVec2(min.x + pad.x, min.y + pad.y), theme_.errorText,
+                      text, nullptr, width - pad.x * 2);
+        const int line = code && !edited ? node.codeRun()->line : 0;
+        ImGui::InvisibleButton("##error", ImVec2(width, max.y - min.y));
+        if (line > 0) {
+            ImGui::SetItemTooltip("Click to go to line %d", line);
+            if (ImGui::IsItemHovered())
+                ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+            if (ImGui::IsItemClicked())
+                codeLine_ = line;
+        }
     }
     if (!dialogMessage_.empty())
         ImGui::TextWrapped("%s", dialogMessage_.c_str());
+
+    // Đang tính thì giữ chiều cao cũ, để phần dưới không nhảy khi lỗi tạm biến mất.
+    const float height = ImGui::GetCursorPosY() - start;
+    if (node.busy() && statusHeight_.first == id && height < statusHeight_.second)
+        ImGui::Dummy(ImVec2(0, statusHeight_.second - height - ImGui::GetStyle().ItemSpacing.y));
+    else
+        statusHeight_ = {id, height};
 }

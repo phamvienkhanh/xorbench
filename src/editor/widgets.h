@@ -50,6 +50,9 @@ std::vector<std::string> wrapLines(const std::string& text, float fontSize, floa
 // Tìm không phân biệt hoa thường; dùng cho các ô tìm kiếm node.
 bool containsIgnoreCase(const std::string& text, const std::string& part);
 
+// Mũi tên của một mục đóng mở được, tâm ở c.
+void drawArrow(ImDrawList* draw, ImVec2 c, bool open, ImU32 color, float scale);
+
 // Màu của một giá trị Bool: đúng, sai hoặc chưa có kết quả.
 // Chữ và màu của một giá trị ngắn (true/false hoặc số).
 std::string shortText(ValueType type, const Bytes& value);
