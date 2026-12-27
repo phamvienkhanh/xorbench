@@ -95,7 +95,7 @@ void Editor::drawRounds()
     ImGui::SameLine();
     if (ImGui::Button("Export CSV...")) {
         // Đang ở trang biểu đồ thì các hàng của bảng có thể chưa được lọc lại.
-        csv_ = toCsv(table, rounds_.sorted ? rounds_.rows : pickRows(table, rounds_.filter, rounds_.hideFailed && failures, RoundColumn, false));
+        exported_ = toCsv(table, rounds_.sorted ? rounds_.rows : pickRows(table, rounds_.filter, rounds_.hideFailed && failures, RoundColumn, false));
         openProjectDialog(DialogPurpose::SaveCsv);
     }
     ImGui::SameLine();
@@ -690,12 +690,26 @@ void Editor::drawBytesPage(const Bytes& data)
         line(count > most ? name + " (first " + std::to_string(most) + " bytes)" : name, value);
     const Bytes selected = count <= (std::size_t{16} << 20) ? Bytes(from, from + static_cast<std::ptrdiff_t>(count)) : Bytes{};
     ImGui::BeginDisabled(selected.empty());
-    if (ImGui::Button("Copy as hex", ImVec2(-FLT_MIN, 0))
+    const float half = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    ImGui::Combo("##format", &copyFormat_, copyFormatNames, static_cast<int>(std::size(copyFormatNames)));
+    if (ImGui::Button("Copy", ImVec2(half, 0))
         || (!ImGui::IsAnyItemActive() && ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C, false)))
-        ImGui::SetClipboardText(hexText(selected).c_str());
-    if (ImGui::Button("Copy as text", ImVec2(-FLT_MIN, 0)))
-        ImGui::SetClipboardText(toUtf8(selected).c_str());
+        ImGui::SetClipboardText(copyText(selected, static_cast<CopyFormat>(copyFormat_)).c_str());
     ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (ImGui::Button("Save...", ImVec2(half, 0)))
+        ImGui::OpenPopup("save_bytes");
+    if (ImGui::BeginPopup("save_bytes")) {
+        const bool chosen = ImGui::MenuItem("Selected bytes");
+        if (chosen || ImGui::MenuItem("All bytes")) {
+            const std::ptrdiff_t size = static_cast<std::ptrdiff_t>(chosen ? count : data.size());
+            const auto first = chosen ? from : data.begin();
+            exported_.assign(first, first + size);
+            openProjectDialog(DialogPurpose::SaveBytes);
+        }
+        ImGui::EndPopup();
+    }
     ImGui::Spacing();
     ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
     ImGui::TextWrapped("Drag to select, Shift+click to extend. Select 1, 2, 4 or 8 bytes to read them as a number.");

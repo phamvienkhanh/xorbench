@@ -166,3 +166,43 @@ std::string hexText(const Bytes& bytes, const char* separator)
     }
     return text;
 }
+
+namespace {
+
+std::string base64(const Bytes& bytes)
+{
+    constexpr char digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    std::string text;
+    for (std::size_t i = 0; i < bytes.size(); i += 3) {
+        const std::size_t left = std::min<std::size_t>(bytes.size() - i, 3);
+        std::uint32_t group = 0;
+        for (std::size_t k = 0; k < 3; ++k)
+            group = group << 8 | (k < left ? bytes[i + k] : 0U);
+        for (std::size_t k = 0; k < 4; ++k)
+            text += k <= left ? digits[group >> (18 - 6 * k) & 63] : '=';
+    }
+    return text;
+}
+
+std::string cArray(const Bytes& bytes)
+{
+    std::string text = "unsigned char data[" + std::to_string(bytes.size()) + "] = {";
+    for (std::size_t i = 0; i < bytes.size(); ++i)
+        text += (i % 12 == 0 ? "\n    0x" : " 0x") + hexText({bytes[i]}) + ",";
+    return text + "\n};\n";
+}
+
+}  // namespace
+
+std::string copyText(const Bytes& bytes, CopyFormat format)
+{
+    switch (format) {
+    case CopyFormat::Hex: return hexText(bytes);
+    case CopyFormat::SpacedHex: return hexText(bytes, " ");
+    case CopyFormat::Base64: return base64(bytes);
+    case CopyFormat::CArray: return cArray(bytes);
+    case CopyFormat::Python: return "bytes.fromhex(\"" + hexText(bytes) + "\")";
+    case CopyFormat::Text: return toUtf8(bytes);
+    }
+    return {};
+}

@@ -2598,6 +2598,13 @@ void testBlockMap()
 
 void testInspect()
 {
+    const auto copied = [](const std::string& text, CopyFormat format) { return copyText(toBytes(text), format); };
+    CHECK(copied("", CopyFormat::Base64).empty() && copied("f", CopyFormat::Base64) == "Zg==" && copied("fo", CopyFormat::Base64) == "Zm8=");
+    CHECK(copied("foo", CopyFormat::Base64) == "Zm9v" && copied("foobar", CopyFormat::Base64) == "Zm9vYmFy" && copyText({0xFB, 0xFF}, CopyFormat::Base64) == "+/8=");
+    CHECK(copied("ab", CopyFormat::Hex) == "6162" && copied("ab", CopyFormat::SpacedHex) == "61 62" && copied("ab", CopyFormat::Text) == "ab");
+    CHECK(copied("ab", CopyFormat::Python) == "bytes.fromhex(\"6162\")");
+    CHECK(copied("ab", CopyFormat::CArray) == "unsigned char data[2] = {\n    0x61, 0x62,\n};\n");
+    CHECK(copied(std::string(13, 'a'), CopyFormat::CArray).find("0x61,\n    0x61,\n}") != std::string::npos);
     CHECK(parseHex("de ad BE,ef") == Bytes({0xDE, 0xAD, 0xBE, 0xEF}) && parseHex("0x01 0x02") == Bytes({1, 2}) && parseHex("00") == Bytes({0}));
     CHECK(!parseHex("") && !parseHex("abc") && !parseHex("xy") && !parseHex("0x"));
     CHECK(parseOffset(" 100 ") == 100U && parseOffset("0x64") == 100U && !parseOffset("") && !parseOffset("0x") && !parseOffset("12z") && !parseOffset("-1"));

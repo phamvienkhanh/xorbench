@@ -856,3 +856,8 @@ Chi tiết đã chốt:
 - menu click phải của node có `Change type...`, ví dụ đổi AES Encrypt thành ChaCha20 Encrypt, Hash thành HMAC. Chỉ liệt kê những loại mà mọi dây đang có đều nối lại được.
 - dây vào port cùng tên trước, không có thì vào port đầu tiên còn trống và hợp kiểu. Tên node, giá trị gõ tay, và lựa chọn, số, công tắc trùng tên được giữ.
 - không áp dụng cho nhóm, ghi chú và `Previous Round`. Hoàn tác được.
+
+## Bước 79: Chép và lưu dữ liệu từ cửa sổ Inspect
+Chi tiết đã chốt:
+- chép phần đang chọn theo dạng: hex, hex có dấu cách, Base64, mảng C, bytes của Python, text. `Ctrl+C` dùng dạng đang chọn; dạng này được nhớ tới khi tắt app.
+- `Save...` ghi phần đang chọn hoặc toàn bộ dữ liệu ra file, không cần thêm node Write File.

@@ -212,6 +212,7 @@ private:
         OpenProject,
         SaveProject,
         SaveCsv,
+        SaveBytes,
     };
 
     enum class ProjectCommand {
@@ -485,7 +486,8 @@ private:
     bool openSettings_ = false;
     RoundsShown rounds_;
     BytesShown bytes_;
-    std::string csv_;  // chờ người dùng chọn chỗ lưu
+    std::string exported_;  // bảng hoặc dữ liệu chờ người dùng chọn chỗ lưu
+    int copyFormat_ = 0;    // CopyFormat, giữ nguyên khi mở cửa sổ khác
     std::vector<std::string> droppedFiles_;
     bool redraw_ = false;  // canvas vừa đổi mà không có phím hay chuột, cần vẽ thêm một frame
     NodeId errorSeen_ = 0;  // lỗi vừa nhảy tới, lần sau sang lỗi kế tiếp

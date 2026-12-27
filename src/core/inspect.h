@@ -30,3 +30,8 @@ Differences differences(const Bytes& a, const Bytes& b, std::size_t limit);
 std::vector<std::pair<std::string, std::string>> describe(const Bytes& bytes);
 
 std::string hexText(const Bytes& bytes, const char* separator = "");
+
+// Các dạng để chép dữ liệu ra ngoài. Dạng cuối chỉ có nghĩa khi dữ liệu là text.
+enum class CopyFormat { Hex, SpacedHex, Base64, CArray, Python, Text };
+inline constexpr const char* copyFormatNames[] = {"Hex", "Hex with spaces", "Base64", "C array", "Python bytes", "Text"};
+std::string copyText(const Bytes& bytes, CopyFormat format);
