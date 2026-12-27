@@ -107,18 +107,14 @@ bool History::same(const Step& step, const Graph& graph, const std::vector<Proje
 
 void History::undo(Graph& graph, std::vector<ProjectNode>& placed, const std::vector<NodeType>& types)
 {
-    if (!canUndo())
-        return;
-    ++version_;
-    apply(steps_[--current_], graph, placed, types);
+    if (canUndo())
+        goTo(current_ - 1, graph, placed, types);
 }
 
 void History::redo(Graph& graph, std::vector<ProjectNode>& placed, const std::vector<NodeType>& types)
 {
-    if (!canRedo())
-        return;
-    ++version_;
-    apply(steps_[++current_], graph, placed, types);
+    if (canRedo())
+        goTo(current_ + 1, graph, placed, types);
 }
 
 void History::goTo(std::size_t step, Graph& graph, std::vector<ProjectNode>& placed, const std::vector<NodeType>& types)
@@ -130,22 +126,25 @@ void History::goTo(std::size_t step, Graph& graph, std::vector<ProjectNode>& pla
     apply(steps_[step], graph, placed, types);
 }
 
+// Tên người dùng đặt, không có thì tên loại node. Với ghi chú thì name là cả nội dung.
+std::string History::nameOf(const NodeState& state, const std::vector<NodeType>& types)
+{
+    return state.name.empty() || types[state.type].icon == NodeIcon::Note ? types[state.type].name : state.name;
+}
+
 // Một node có ở cả hai bước nhưng khác nhau.
 std::string History::describeChange(const NodeState& before, const NodeState& after, const std::vector<NodeType>& types)
 {
-    const auto title = [&](const NodeState& state) {
-        return state.name.empty() || types[state.type].icon == NodeIcon::Note ? types[state.type].name : state.name;
-    };
     if (before.type != after.type)
-        return "Change " + title(before) + " to " + types[after.type].name;
+        return "Change " + nameOf(before, types) + " to " + types[after.type].name;
     if (before.name != after.name)
         return types[after.type].icon == NodeIcon::Note ? "Edit a note"
                : after.name.empty()                     ? "Remove the name of " + types[after.type].name
-                                                        : "Rename " + title(before) + " to " + after.name;
+                                                        : "Rename " + nameOf(before, types) + " to " + after.name;
 
     // Tên của thuộc tính lấy từ một node mới; port thêm sau này thì node mới không có.
     const std::unique_ptr<Node> node = types[after.type].make();
-    const std::string name = title(after);
+    const std::string name = nameOf(after, types);
     const auto changed = [](const auto& a, const auto& b) {
         std::size_t i = 0;
         while (i < a.size() && i < b.size() && a[i] == b[i])
@@ -187,11 +186,8 @@ std::string History::describe(std::size_t step, const std::vector<NodeType>& typ
                 found.push_back(state.get());
         return found;
     };
-    const auto name = [&](const NodeState& state) {
-        return state.name.empty() || types[state.type].icon == NodeIcon::Note ? types[state.type].name : state.name;
-    };
     const auto names = [&](const std::vector<const NodeState*>& states) {
-        return states.size() == 1 ? name(*states[0]) : std::to_string(states.size()) + " nodes";
+        return states.size() == 1 ? nameOf(*states[0], types) : std::to_string(states.size()) + " nodes";
     };
     std::vector<std::pair<const NodeState*, const NodeState*>> changed;
     bool regrouped = false;
@@ -226,7 +222,7 @@ std::string History::describe(std::size_t step, const std::vector<NodeType>& typ
             return {};
         if (found.size() > 1)
             return many + std::to_string(found.size()) + " wires";
-        return one + name(*from.nodes.at(found[0].from)) + between + name(*from.nodes.at(found[0].to));
+        return one + nameOf(*from.nodes.at(found[0].from), types) + between + nameOf(*from.nodes.at(found[0].to), types);
     };
     const std::string connected = wires(after, before, "Connect ", " to ", "Connect ");
     return !connected.empty() ? connected : wires(before, after, "Disconnect ", " from ", "Disconnect ");

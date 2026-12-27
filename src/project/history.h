@@ -71,6 +71,7 @@ private:
 
     static bool same(const Step& step, const Graph& graph, const std::vector<ProjectNode>& placed);
     static bool matches(const NodeState& state, const Node& node, const ProjectNode& placed);
+    static std::string nameOf(const NodeState& state, const std::vector<NodeType>& types);
     static std::string describeChange(const NodeState& before, const NodeState& after, const std::vector<NodeType>& types);
     static void apply(const Step& step, Graph& graph, std::vector<ProjectNode>& placed,
                       const std::vector<NodeType>& types);

@@ -110,6 +110,8 @@ add_executable(xorbench
     src/app/main.cpp
     src/app/render_picture.cpp
     src/editor/editor.cpp
+    src/editor/editor_edit.cpp
+    src/editor/editor_files.cpp
     src/editor/canvas.cpp
     src/editor/canvas_input.cpp
     src/editor/canvas_menu.cpp
@@ -120,7 +122,11 @@ add_executable(xorbench
     src/editor/wire_draw.cpp
     src/editor/footer.cpp
     src/editor/panels.cpp
+    src/editor/plot.cpp
     src/editor/viewer.cpp
+    src/editor/viewer_bytes.cpp
+    src/editor/viewer_pages.cpp
+    src/editor/viewer_rounds.cpp
     src/editor/widgets.cpp
 )
 target_include_directories(xorbench SYSTEM PRIVATE ${PFD_DIR})

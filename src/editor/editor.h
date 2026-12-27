@@ -287,6 +287,7 @@ private:
     void drawSlowNodes(ImVec2 corner);
     void drawHistory(ImVec2 corner);
     void goToStep(std::size_t step);
+    void restoreStep(std::size_t step);
     void showShortcuts();
     void openPalette();
     void drawPalette();
@@ -394,6 +395,7 @@ private:
     void selectAll();
     void disconnectSelected();
     int typeOf(NodeId id) const;
+    int typeNamed(const std::string& name) const;
     void moveSelected(ImVec2 origin);
     ImVec2 snapped(const Placed& node, ImVec2 pos);
     void startDrag(NodeId id);
@@ -437,6 +439,7 @@ private:
     bool otherWires(const Project& project) const;
     void applyProject(Project project);
     void notify(std::string text, bool failed);
+    void storeSettings();
 
     Theme theme_{};
     const std::vector<NodeType>& types_;

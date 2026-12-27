@@ -994,3 +994,10 @@ Chi tiết đã chốt:
 - sơ đồ rất lớn thì ảnh giảm độ nét để không quá 40 triệu điểm và 16.000 điểm mỗi cạnh.
 - app tự ghi file PNG nên không cần thêm thư viện nào.
 - kiểm tra bằng cách vẽ các project mẫu trong bộ nhớ, giải nén bằng ImageMagick và so từng điểm.
+
+## Bước 102: Dọn code
+Chi tiết đã chốt:
+- tách `editor.cpp` (1.237 dòng) thành ba file: khung chính, `editor_edit.cpp` (sửa sơ đồ) và `editor_files.cpp` (mở, lưu project).
+- tách `viewer.cpp` (1.334 dòng) thành bốn file: khung chính, `viewer_bytes.cpp`, `viewer_pages.cpp`, `viewer_rounds.cpp`; phần vẽ khung biểu đồ dùng chung ở `plot.cpp`.
+- gộp các đoạn trùng: lưu settings, tìm loại node theo tên, hoàn tác và làm lại, tên node trong lịch sử.
+- không đổi tính năng nào.

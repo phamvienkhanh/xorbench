@@ -488,8 +488,8 @@ void Editor::drawSettings()
         } else {
             drawShortcuts(scale_);
         }
-        if (changed && !saveSettings(settingsFile_, settings_))
-            notify("Cannot save settings to " + settingsFile_.string(), true);
+        if (changed)
+            storeSettings();
         ImGui::EndChild();
         ImGui::EndPopup();
     }

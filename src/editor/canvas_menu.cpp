@@ -115,7 +115,6 @@ bool Editor::comparable(const PortRef& a, const PortRef& b) const
 // Thêm một node Compare nhận hai output, đặt bên phải cả hai.
 void Editor::comparePorts(const PortRef& a, const PortRef& b)
 {
-    const auto type = std::find_if(types_.begin(), types_.end(), [](const NodeType& t) { return t.name == "Compare"; });
     ImVec2 pos(0, 0);
     for (const PortRef& port : {a, b}) {
         const Placed& p = placedOf(port.node);
@@ -128,7 +127,7 @@ void Editor::comparePorts(const PortRef& a, const PortRef& b)
     const ValueType typeB = portType(viewB, false, b.port);
     const NodeId fromA = viewA.outputId;
     const NodeId fromB = viewB.outputId;
-    addNode(static_cast<int>(type - types_.begin()), pos, "");
+    addNode(typeNamed("Compare"), pos, "");
     const NodeId id = placed_.back().id;
     graph_.find(id)->setChoice(0, typeA == ValueType::Number ? 2 : typeA == ValueType::Text && typeB == ValueType::Text ? 1 : 0);
     graph_.connect(fromA, a.port, id, 0);
