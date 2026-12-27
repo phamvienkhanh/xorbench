@@ -248,6 +248,8 @@ private:
     void handleContextClick(ImVec2 origin);
     void drawContextMenu();
     void drawAddMenu();
+    void drawWireMenu();
+    void insertInto(NodeId id, const Link& link);
     bool addMenuItem(int type, const char* shortcut);
     void addFromMenu(int type);
     void drawFooter();
@@ -414,8 +416,11 @@ private:
     std::optional<ImVec4> minimapDrag_;  // vùng world minimap đang thể hiện, giữ cố định trong lúc kéo
     bool contextClick_ = false;          // click phải của frame trước, chờ xử lý
     ImVec2 pointer_;                     // con trỏ chuột, hoặc giữa canvas nếu chuột ở ngoài, tọa độ world
+    std::optional<Link> wireUnder_;    // dây dưới con trỏ ở frame trước
+    std::optional<Link> menuWire_;     // dây đang mở menu
+    std::optional<Link> addInto_;      // dây sẽ nhận node sắp thêm từ menu vào giữa
     std::optional<WireDrag> addWire_;  // dây chờ nối vào node sắp thêm từ menu
-    std::vector<int> addPorts_;        // với addWire_: port nối được của từng loại node, -1 = không có
+    std::vector<int> addPorts_;        // với addWire_ và addInto_: port nối được của từng loại node, -1 = không có
     ImVec2 addPos_;                      // chỗ đặt node chọn từ menu trên nền canvas, tọa độ world
 
     bool libraryCollapsed_ = false;

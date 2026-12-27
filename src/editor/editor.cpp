@@ -1103,6 +1103,9 @@ void Editor::applyProject(Project project)
     resizeNote_ = 0;
     carried_.clear();
     addWire_.reset();
+    addInto_.reset();
+    menuWire_.reset();
+    wireUnder_.reset();
     palette_ = {};
     paletteRun_ = nullptr;
     if (viewer_)

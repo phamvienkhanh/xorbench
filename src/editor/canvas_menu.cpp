@@ -3,6 +3,7 @@
 #include "editor/node_view.h"
 #include "editor/widgets.h"
 #include "misc/cpp/imgui_stdlib.h"
+#include "project/group.h"
 
 // Các menu mở bằng click phải trên canvas.
 
@@ -22,7 +23,64 @@ void Editor::handleContextClick(ImVec2 origin)
     }
     addPos_ = ImVec2((mouse.x - origin.x) / worldScale(), (mouse.y - origin.y) / worldScale());
     addWire_.reset();
-    ImGui::OpenPopup("add_menu");
+    addInto_.reset();
+    menuWire_ = wireUnder_;
+    ImGui::OpenPopup(menuWire_ ? "wire_menu" : "add_menu");
+}
+
+// Đặt node vào giữa một dây.
+void Editor::insertInto(NodeId id, const Link& link)
+{
+    const std::optional<std::pair<int, int>> ports = insertPorts(id, link);
+    if (!ports)
+        return;
+    const NodeView view = viewOf(placedOf(id));
+    // Nối đầu ra không được thì trả lại như cũ.
+    if (graph_.connect(link.from, link.fromPort, view.inputId, ports->first)
+        && !graph_.connect(view.outputId, ports->second, link.to, link.toPort))
+        graph_.disconnect(view.inputId, ports->first);
+}
+
+void Editor::drawWireMenu()
+{
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
+    bool insert = false;
+    const bool shown = ImGui::BeginPopup("wire_menu");
+    if (shown && !menuWire_) {  // vừa mở project khác
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+    } else if (shown) {
+        const Link link = *menuWire_;
+        const NodeId source = boxOf(graph_, placed_, link.from, false);
+        const NodeId target = boxOf(graph_, placed_, link.to, true);
+        insert = ImGui::MenuItem("Insert a node...");
+        const Node& from = *graph_.find(link.from);
+        if (ImGui::MenuItem("Inspect data", nullptr, false, !from.outputValue(link.fromPort).empty()))
+            openViewer({ViewerKind::Bytes, link.from, false, link.fromPort});
+        ImGui::Separator();
+        if (ImGui::MenuItem(("Go to " + titleOf(source)).c_str()))
+            goTo(source);
+        ImGui::PushID("target");  // hai node có thể trùng tên
+        if (ImGui::MenuItem(("Go to " + titleOf(target)).c_str()))
+            goTo(target);
+        ImGui::PopID();
+        ImGui::Separator();
+        if (ImGui::MenuItem("Disconnect"))
+            graph_.disconnect(link.to, link.toPort);
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
+    if (insert) {
+        addInto_ = menuWire_;
+        addPorts_.clear();
+        for (const NodeType& type : types_)
+            addPorts_.push_back(type.group.empty() || graph_.fittingPort(addInto_->to, addInto_->toPort, true, type.make()) < 0
+                                    ? -1
+                                    : graph_.fittingPort(addInto_->from, addInto_->fromPort, false, type.make()));
+        ImGui::OpenPopup("add_menu");
+    }
+    if (!ImGui::IsPopupOpen("wire_menu"))
+        menuWire_.reset();
 }
 
 // Một node trong menu thêm node; chọn thì thêm vào canvas.
@@ -43,9 +101,14 @@ bool Editor::addMenuItem(int type, const char* shortcut)
 void Editor::addFromMenu(int type)
 {
     addNode(type, addPos_);
+    Placed& added = placed_.back();
+    if (addInto_) {
+        const ImVec2 size = layoutNode(viewOf(added), theme_, ImVec2(0, 0), 1.0f).frame.max;
+        added.pos = offset(added.pos, -size.x * 0.5f, -size.y * 0.5f);
+        insertInto(added.id, *addInto_);
+    }
     if (!addWire_)
         return;
-    Placed& added = placed_.back();
     const int port = addPorts_[static_cast<std::size_t>(type)];
     const ImVec2 at = portPos(layoutNode(viewOf(added), theme_, ImVec2(0, 0), 1.0f), !addWire_->fromInput, port);
     added.pos = offset(added.pos, -at.x, -at.y);
@@ -71,10 +134,10 @@ void Editor::drawAddMenu()
             ImGui::CloseCurrentPopup();
 
         const auto offered = [this](int type) {
-            return !types_[type].group.empty() && (!addWire_ || addPorts_[static_cast<std::size_t>(type)] >= 0);
+            return !types_[type].group.empty() && ((!addWire_ && !addInto_) || addPorts_[static_cast<std::size_t>(type)] >= 0);
         };
         if (addSearch_.empty()) {
-            if (addWire_)
+            if (addWire_ || addInto_)
                 ImGui::TextDisabled("Add a node to this wire");
             for (const std::string group : nodeGroups) {
                 bool any = false;
@@ -87,7 +150,7 @@ void Editor::drawAddMenu()
                         addMenuItem(i, nullptr);
                 ImGui::EndMenu();
             }
-            if (!addWire_) {
+            if (!addWire_ && !addInto_) {
                 ImGui::Separator();
                 if (ImGui::MenuItem("Arrange all", nullptr, false, graph_.nodes().size() > 1)) {
                     selection_.clear();
@@ -120,6 +183,7 @@ void Editor::drawAddMenu()
         ImGui::EndPopup();
     } else {
         addWire_.reset();
+        addInto_.reset();
     }
     ImGui::PopStyleVar();
 }

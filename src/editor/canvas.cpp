@@ -240,6 +240,7 @@ void Editor::drawCanvas()
 
     // Dây sẽ nhận node đang kéo, hoặc dây nằm dưới chuột.
     std::optional<Link> lit;
+    wireUnder_.reset();
     const ImVec2 dragged = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
     const bool moving = settings_.insertOnWire && dragNode_ != 0 && selection_.size() == 1 && (dragged.x != 0 || dragged.y != 0);
     if (!settings_.insertOnWire || !layouts.contains(dropped_) || isNote(dropped_))
@@ -256,15 +257,13 @@ void Editor::drawCanvas()
         lit = linkNear(ends, mousePos, 6.0f * scale_);
         if (lit)
             drawLinkTooltip(*lit);
+        wireUnder_ = lit;
+    } else {
+        lit = menuWire_ ? menuWire_ : addInto_;
     }
     drawLinks(ends, lit);
     if (const NodeId id = std::exchange(dropped_, 0); id != 0 && lit) {
-        const NodeView& view = views.at(id);
-        const auto [input, output] = *insertPorts(id, *lit);
-        // Nối đầu ra không được thì trả lại như cũ.
-        if (graph_.connect(lit->from, lit->fromPort, view.inputId, input)
-            && !graph_.connect(view.outputId, output, lit->to, lit->toPort))
-            graph_.disconnect(view.inputId, input);
+        insertInto(id, *lit);
     }
 
     // Phần ngoài màn hình không cần vẽ; lề chừa cho bóng và port.
@@ -388,6 +387,7 @@ void Editor::drawCanvas()
 
     // Các menu ở sau cùng, vì có thể thêm, xóa hoặc thay toàn bộ node.
     drawContextMenu();
+    drawWireMenu();
     drawAddMenu();
 }
 

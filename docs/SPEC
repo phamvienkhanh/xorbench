@@ -845,3 +845,8 @@ Chi tiết đã chốt:
 - phím mũi tên dịch các node đang chọn 10 đơn vị, `Shift`+mũi tên dịch 1. Ghi chú mang theo các node nằm trong nó. Giữ phím bao lâu cũng chỉ là một bước hoàn tác.
 - `Ctrl+D` nhân bản các node đang chọn.
 - `F1` mở trang `Shortcuts` trong Settings, liệt kê mọi phím tắt; cũng có trong bảng lệnh.
+
+## Bước 77: Menu của dây
+Chi tiết đã chốt:
+- click phải vào một dây để mở menu: `Insert a node...` (chỉ liệt kê node nối được cả hai đầu), `Inspect data`, tới node ở mỗi đầu, `Disconnect`. Dây sáng lên trong lúc menu mở.
+- dùng được cả khi đã tắt chèn node bằng cách kéo.
