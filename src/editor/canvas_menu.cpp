@@ -89,6 +89,11 @@ void Editor::drawAddMenu()
             }
             if (!addWire_) {
                 ImGui::Separator();
+                if (ImGui::MenuItem("Arrange all", nullptr, false, graph_.nodes().size() > 1)) {
+                    selection_.clear();
+                    arrangeNodes();
+                }
+                ImGui::Separator();
                 if (ImGui::MenuItem("Undo", "Ctrl+Z", false, history_.canUndo()))
                     undo();
                 if (ImGui::MenuItem("Redo", "Ctrl+Shift+Z", false, history_.canRedo()))
@@ -146,6 +151,21 @@ void Editor::drawContextMenu()
             duplicateSelected();
         if (ImGui::MenuItem("Disconnect all", nullptr, false, linked))
             disconnectSelected();
+        if (selection_.size() > 1) {
+            ImGui::Separator();
+            if (ImGui::MenuItem("Arrange", "Ctrl+L"))
+                arrangeNodes();
+            if (ImGui::BeginMenu("Align")) {
+                constexpr std::pair<const char*, Align> ways[] = {
+                    {"Left edges", Align::Left},           {"Right edges", Align::Right},
+                    {"Top edges", Align::Top},             {"Bottom edges", Align::Bottom},
+                    {"Space evenly across", Align::SpaceAcross}, {"Space evenly down", Align::SpaceDown}};
+                for (const auto& [name, way] : ways)
+                    if (ImGui::MenuItem(name))
+                        alignSelected(way);
+                ImGui::EndMenu();
+            }
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Delete", "Del", false, removable))
             removeSelected();

@@ -256,6 +256,16 @@ private:
     std::vector<NodeId> groupPath() const;
     void drawGroupPath(ImVec2 canvasMin);
     bool overGroupPath(ImVec2 canvasMin, ImVec2 mouse) const;
+    enum class Align {
+        Left,
+        Right,
+        Top,
+        Bottom,
+        SpaceAcross,
+        SpaceDown,
+    };
+    void alignSelected(Align how);
+    void arrangeNodes();
     void groupSelected();
     void ungroupSelected();
     bool canGroup() const;

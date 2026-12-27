@@ -27,6 +27,7 @@
 #include "editor/hex_edit.h"
 #include "editor/wire.h"
 #include "nodes/nodes.h"
+#include "project/arrange.h"
 #include "project/drafts.h"
 #include "project/group.h"
 #include "project/history.h"
@@ -2283,6 +2284,76 @@ void testWireGap()
     const std::vector<WirePoint> path = {{0, 0}, {10, 0}, {10, 10}};
     CHECK(wireGap(path, {5, 3}) == 3 && wireGap(path, {13, 14}) == 5 && wireGap(path, {-3, -4}) == 5 && wireGap(path, {10, 5}) == 0);
     CHECK(wireGap({{1, 1}, {1, 1}}, {4, 5}) == 5);
+}
+
+void testArrange()
+{
+    const auto overlaps = [](const std::vector<ArrangeNode>& nodes) {
+        for (std::size_t i = 0; i < nodes.size(); ++i)
+            for (std::size_t j = 0; j < i; ++j)
+                if (nodes[i].x < nodes[j].x + nodes[j].width && nodes[j].x < nodes[i].x + nodes[i].width
+                    && nodes[i].y < nodes[j].y + nodes[j].height && nodes[j].y < nodes[i].y + nodes[i].height)
+                    return true;
+        return false;
+    };
+    std::vector<ArrangeNode> none;
+    arrange(none, {});
+    std::vector<ArrangeNode> one = {{5, 7, 200, 100}};
+    arrange(one, {});
+    CHECK(one[0].x == 5 && one[0].y == 7);
+
+    // Chuỗi ba node cùng cỡ: thẳng hàng, dây đi ngang.
+    std::vector<ArrangeNode> chain = {{900, 40, 200, 100}, {100, 300, 200, 100}, {500, 20, 200, 100}};
+    arrange(chain, {{0, 1, 40, 40}, {1, 2, 40, 40}});
+    CHECK(chain[0].x == 100 && chain[0].x < chain[1].x && chain[1].x < chain[2].x);
+    CHECK(std::abs(chain[0].y - chain[1].y) < 1 && std::abs(chain[1].y - chain[2].y) < 1 && std::abs(chain[0].y - 20) < 1);
+
+    // Hai nguồn vào một node: nguồn đứng ngay trước, giữ thứ tự trên dưới. Dây dài không bị node ở giữa đè lên.
+    std::vector<ArrangeNode> join = {{0, 0, 200, 100}, {0, 500, 200, 100}, {300, 0, 200, 100}, {600, 0, 200, 100}};
+    arrange(join, {{0, 2, 40, 40}, {2, 3, 40, 40}, {0, 3, 60, 60}, {1, 3, 40, 80}});
+    CHECK(join[1].x == join[2].x && join[1].y > join[2].y && !overlaps(join));
+
+    // Sơ đồ ngẫu nhiên, kể cả có vòng: không chồng nhau, dây đi sang phải khi không có vòng, làm lại lần nữa vẫn đúng.
+    std::mt19937 random(9);
+    for (int round = 0; round < 300; ++round) {
+        const int count = 1 + static_cast<int>(random() % 40);
+        const bool loops = round % 3 == 0;
+        std::vector<ArrangeNode> nodes;
+        for (int i = 0; i < count; ++i)
+            nodes.push_back({static_cast<float>(random() % 2000), static_cast<float>(random() % 2000), 200.0f + static_cast<float>(random() % 200), 60.0f + static_cast<float>(random() % 300)});
+        std::vector<ArrangeLink> links;
+        for (unsigned i = 0; i < random() % 60; ++i) {
+            const int a = static_cast<int>(random() % static_cast<unsigned>(count));
+            const int b = static_cast<int>(random() % static_cast<unsigned>(count));
+            if (loops || a != b)
+                links.push_back({loops ? a : std::min(a, b), loops ? b : std::max(a, b), 40, 40});
+        }
+        float left = nodes[0].x;
+        float top = nodes[0].y;
+        for (const ArrangeNode& node : nodes) {
+            left = std::min(left, node.x);
+            top = std::min(top, node.y);
+        }
+        for (int again = 0; again < 2; ++again) {
+            arrange(nodes, links);
+            CHECK(!overlaps(nodes));
+            for (const ArrangeLink& l : links)
+                CHECK(loops || nodes[static_cast<std::size_t>(l.from)].x < nodes[static_cast<std::size_t>(l.to)].x);
+            const auto leftmost = std::min_element(nodes.begin(), nodes.end(), [](const auto& a, const auto& b) { return a.x < b.x; });
+            const auto highest = std::min_element(nodes.begin(), nodes.end(), [](const auto& a, const auto& b) { return a.y < b.y; });
+            CHECK(leftmost->x == left && std::abs(highest->y - top) < 0.5f);
+        }
+    }
+    // Sơ đồ lớn vẫn nhanh.
+    std::vector<ArrangeNode> many(2000, {0, 0, 200, 100});
+    std::vector<ArrangeLink> chainLinks;
+    for (int i = 0; i + 40 < 2000; ++i)
+        chainLinks.push_back({i, i + 40, 40, 40});
+    const auto start = std::chrono::steady_clock::now();
+    arrange(many, chainLinks);
+    const double seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    if (seconds > 0.5)
+        std::printf("arrange 2000 nodes: %.2f s\n", seconds);
 }
 
 void testDetect()
@@ -4606,6 +4677,7 @@ int main()
     testLongData();
     testFittingPort();
     testWireGap();
+    testArrange();
     testDetect();
     testRandomness();
     testStatistics();

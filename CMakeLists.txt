@@ -88,6 +88,7 @@ target_compile_options(xorbench_nodes PRIVATE ${WARNINGS})
 add_library(xorbench_project STATIC
     src/project/project.cpp
     src/project/history.cpp
+    src/project/arrange.cpp
     src/project/group.cpp
     src/project/repeat.cpp
     src/project/library.cpp

@@ -739,3 +739,9 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - rê chuột vào dây thì dây sáng lên và hiện tên hai đầu, số byte, cùng đoạn đầu của dữ liệu.
 - kéo một node chưa có dây nào, từ canvas hoặc từ thư viện, thả lên một dây hợp kiểu thì node được chèn vào giữa. Khi kéo trên canvas, dây sẽ nhận node sáng lên trước khi thả. `Ctrl+Z` một lần bỏ cả việc di chuyển lẫn chèn.
+
+## Bước 60: Tự sắp xếp và căn hàng
+Chi tiết đã chốt:
+- `Ctrl+L`, hoặc `Arrange` trong menu click phải, xếp node thành các cột từ trái sang phải theo chiều dữ liệu đi, giữ thứ tự trên dưới khi có thể và cố để dây thẳng. Dây dài có chỗ riêng ở mỗi cột nó đi qua. Các phần không nối với nhau được xếp chồng.
+- chọn từ hai node trở lên thì chỉ xếp các node đó, không thì xếp mọi node đang thấy rồi đưa tất cả vào tầm nhìn. Ghi chú đứng yên.
+- `Align` căn theo cạnh trái, phải, trên, dưới, hoặc chia đều khoảng trống theo chiều ngang, dọc.

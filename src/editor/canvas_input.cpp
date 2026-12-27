@@ -1,9 +1,12 @@
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <utility>
 
 #include "editor/node_view.h"
 #include "editor/widgets.h"
+#include "project/arrange.h"
+#include "project/group.h"
 
 // Click và kéo chuột trên canvas.
 
@@ -177,6 +180,82 @@ void Editor::offerNodes(ImVec2 origin)
         addPorts_.push_back(type.group.empty() ? -1 : graph_.fittingPort(addWire_->node, addWire_->port, addWire_->fromInput, type.make()));
     addPos_ = ImVec2((mouse.x - origin.x) / worldScale(), (mouse.y - origin.y) / worldScale());
     ImGui::OpenPopup("add_menu");
+}
+
+// Tự sắp xếp các node đang chọn, hoặc mọi node đang thấy nếu chọn chưa tới hai node. Ghi chú đứng yên.
+void Editor::arrangeNodes()
+{
+    std::vector<Placed*> chosen;
+    for (Placed& p : placed_)
+        if (shown(p) && !isNote(p.id) && selection_.contains(p.id))
+            chosen.push_back(&p);
+    const bool everything = chosen.size() < 2;
+    if (everything) {
+        chosen.clear();
+        for (Placed& p : placed_)
+            if (shown(p) && !isNote(p.id))
+                chosen.push_back(&p);
+    }
+    std::vector<ArrangeNode> nodes;
+    std::vector<NodeLayout> layouts;
+    std::map<NodeId, int> index;
+    for (const Placed* p : chosen) {
+        index[p->id] = static_cast<int>(nodes.size());
+        layouts.push_back(layoutNode(viewOf(*p), theme_, ImVec2(0, 0), 1.0f));
+        const ImVec2 size = layouts.back().frame.max;
+        nodes.push_back({p->pos.x, p->pos.y, size.x, size.y});
+    }
+    std::vector<ArrangeLink> links;
+    for (const Link& l : graph_.links()) {
+        const auto from = index.find(boxOf(graph_, placed_, l.from, false));
+        const auto to = index.find(boxOf(graph_, placed_, l.to, true));
+        if (from != index.end() && to != index.end())
+            links.push_back({from->second, to->second, layouts[static_cast<std::size_t>(from->second)].outputY[static_cast<std::size_t>(l.fromPort)],
+                             layouts[static_cast<std::size_t>(to->second)].inputY[static_cast<std::size_t>(l.toPort)]});
+    }
+    arrange(nodes, links);
+    for (std::size_t i = 0; i < chosen.size(); ++i)
+        chosen[i]->pos = ImVec2(std::round(nodes[i].x), std::round(nodes[i].y));
+    if (everything)
+        fitView();
+}
+
+// Căn các node đang chọn theo một cạnh, hoặc chia đều khoảng trống giữa chúng.
+void Editor::alignSelected(Align how)
+{
+    struct Item {
+        Placed* placed;
+        ImVec2 size;
+    };
+    std::vector<Item> items;
+    for (Placed& p : placed_)
+        if (shown(p) && selection_.contains(p.id))
+            items.push_back({&p, layoutNode(viewOf(p), theme_, ImVec2(0, 0), 1.0f).frame.max});
+    if (items.size() < 2)
+        return;
+    const bool across = how == Align::Left || how == Align::Right || how == Align::SpaceAcross;
+    const auto start = [across](const Item& item) -> float& { return across ? item.placed->pos.x : item.placed->pos.y; };
+    const auto length = [across](const Item& item) { return across ? item.size.x : item.size.y; };
+    std::stable_sort(items.begin(), items.end(), [&](const Item& a, const Item& b) { return start(a) < start(b); });
+    float end = start(items[0]) + length(items[0]);
+    float total = 0;
+    for (const Item& item : items) {
+        end = std::max(end, start(item) + length(item));
+        total += length(item);
+    }
+    const float first = start(items[0]);
+    // Không đủ chỗ thì để cách nhau một chút thay vì chồng lên nhau.
+    const float gap = std::max((end - first - total) / static_cast<float>(items.size() - 1), 10.0f);
+    float next = first;
+    for (const Item& item : items) {
+        if (how == Align::Right || how == Align::Bottom)
+            start(item) = end - length(item);
+        else if (how == Align::Left || how == Align::Top)
+            start(item) = first;
+        else
+            start(item) = std::round(next);
+        next += length(item) + gap;
+    }
 }
 
 // Dây gần một điểm nhất, trong khoảng radius pixel.

@@ -579,6 +579,8 @@ void Editor::handleKeys()
                 fitView();
         } else if (ImGui::IsKeyPressed(ImGuiKey_A, false)) {
             selectAll();
+        } else if (ImGui::IsKeyPressed(ImGuiKey_L, false)) {
+            arrangeNodes();
         } else if (ImGui::IsKeyPressed(ImGuiKey_C, false) && canGroup()) {
             copySelected();
         } else if (ImGui::IsKeyPressed(ImGuiKey_X, false) && canGroup()) {
