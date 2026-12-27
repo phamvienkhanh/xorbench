@@ -1163,3 +1163,11 @@ Chi tiết đã chốt:
 
 Chi tiết đã chốt:
 - phần trăm được tính trong 1 MB đầu. Việc giống hệt hay không thì xét toàn bộ dữ liệu.
+
+## Bước 123: So phân bố byte của hai dữ liệu
+- cửa sổ so hai dữ liệu (`Side by side` của node Compare, và cửa sổ xem dữ liệu trước và sau khi đổi) có thêm trang `Byte counts`.
+- trang này vẽ hai đường chồng lên nhau, cho biết mỗi giá trị byte từ 00 tới FF chiếm bao nhiêu phần trăm mỗi dữ liệu. Rê chuột để xem số của từng byte.
+- dòng trên cùng ghi hai phân bố giống nhau bao nhiêu phần trăm: 100% khi hai bên có cùng các byte dù khác thứ tự, 0% khi không có giá trị byte nào chung.
+
+Chi tiết đã chốt:
+- dùng phần trăm thay vì số lần, nên so được hai dữ liệu khác độ dài.

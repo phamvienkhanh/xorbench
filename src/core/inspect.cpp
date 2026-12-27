@@ -218,6 +218,25 @@ double bitsDiffer(const Bytes& a, const Bytes& b, std::size_t limit)
     return static_cast<double>(different) / static_cast<double>(size * 8);
 }
 
+std::array<double, 256> byteShares(const Bytes& data)
+{
+    std::array<std::size_t, 256> counts{};
+    for (const std::uint8_t byte : data)
+        ++counts[byte];
+    std::array<double, 256> shares{};
+    for (std::size_t i = 0; i < shares.size() && !data.empty(); ++i)
+        shares[i] = static_cast<double>(counts[i]) / static_cast<double>(data.size());
+    return shares;
+}
+
+double overlap(const std::array<double, 256>& a, const std::array<double, 256>& b)
+{
+    double common = 0;
+    for (std::size_t i = 0; i < a.size(); ++i)
+        common += std::min(a[i], b[i]);
+    return common;
+}
+
 std::string differentBits(const Bytes& a, const Bytes& b)
 {
     std::size_t different = 0;

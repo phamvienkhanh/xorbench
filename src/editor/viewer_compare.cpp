@@ -110,7 +110,7 @@ void Editor::drawCompare()
         }
         ImGui::EndTable();
     }
-    ImGui::TextDisabled("Darker cells are more alike, or more opposite, than chance");
+    ImGui::TextDisabled("Colored cells are more alike, or more opposite, than chance");
     if (chosen)
         comparePorts(compared_.ports[chosen->first], compared_.ports[chosen->second]);
 }

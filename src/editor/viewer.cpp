@@ -152,6 +152,8 @@ void Editor::drawDiffViewer()
         bytes_.seen = seen;
         bytes_.lines = byPosition(a, b, maxDifferences);
         bytes_.linedUp = false;
+        bytes_.sharesA = byteShares(a);
+        bytes_.sharesB = byteShares(b);
         bytes_.bits = a.size() == b.size() ? ", " + differentBits(a, b) : "";
         // Chỉ chừa chỗ khi nhờ vậy mà khớp hơn hẳn, nếu không thì so theo vị trí dễ hiểu hơn.
         if (bytes_.lineUp && bytes_.lines.different.bytes > 0) {
@@ -164,6 +166,18 @@ void Editor::drawDiffViewer()
         bytes_.at = 0;
         if (first && !bytes_.lines.different.ranges.empty())
             show(0);
+    }
+    if (ImGui::BeginTabBar("pages")) {
+        if (ImGui::BeginTabItem("Bytes"))
+            ImGui::EndTabItem();
+        const bool shares = ImGui::BeginTabItem("Byte counts");
+        if (shares) {
+            drawSharesPage(nameA, nameB);
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+        if (shares)
+            return;
     }
     const std::size_t length = bytes_.lines.length;
     bytes_.anchor = std::min(bytes_.anchor, length - 1);

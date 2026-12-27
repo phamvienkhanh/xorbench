@@ -130,6 +130,56 @@ void Editor::drawStatisticsPage(const Bytes& data)
     ImGui::TextDisabled("Peaks at multiples of a number suggest a repeating XOR key or records of that length");
 }
 
+// Mỗi giá trị byte xuất hiện nhiều hay ít trong hai dữ liệu đang so, vẽ chồng lên nhau.
+void Editor::drawSharesPage(const char* nameA, const char* nameB)
+{
+    const std::array<double, 256>* const shares[] = {&bytes_.sharesA, &bytes_.sharesB};
+    const char* const names[] = {nameA, nameB};
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const float size = ImGui::GetTextLineHeight();
+    for (int i = 0; i < 2; ++i) {
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        draw->AddRectFilled(ImVec2(at.x, at.y + size * 0.35f), ImVec2(at.x + size, at.y + size * 0.65f), hueOf(theme_, i));
+        ImGui::Dummy(ImVec2(size, size));
+        ImGui::SameLine();
+        ImGui::TextUnformatted(names[i]);
+        ImGui::SameLine(0, size * 1.5f);
+    }
+    ImGui::TextDisabled("%.1f%% in common", overlap(bytes_.sharesA, bytes_.sharesB) * 100);
+    ImGui::SetItemTooltip("100%% when both hold the same bytes in any order, 0%% when they have no byte value in common");
+
+    const double most = std::max(*std::max_element(bytes_.sharesA.begin(), bytes_.sharesA.end()),
+                                 *std::max_element(bytes_.sharesB.begin(), bytes_.sharesB.end()));
+    char top[16];
+    std::snprintf(top, sizeof top, "%.1f%%", most * 100);
+    const auto [area, hovered] = drawPlotFrame(theme_, "shares", "How often each byte value appears", top, "00", "FF",
+                                               ImGui::GetContentRegionAvail().y - ImGui::GetTextLineHeightWithSpacing() * 3);
+    // Mỗi giá trị một bậc, để nhìn ra đúng byte nào.
+    const float step = area.GetWidth() / 256.0f;
+    for (int i = 0; i < 2; ++i) {
+        std::vector<ImVec2> path;
+        for (std::size_t byte = 0; byte < 256; ++byte) {
+            const float x = area.Min.x + step * static_cast<float>(byte);
+            const float y = area.Max.y - static_cast<float>((*shares[i])[byte] / most) * (area.GetHeight() - 4.0f * scale_);
+            path.push_back(ImVec2(x, y));
+            path.push_back(ImVec2(x + step, y));
+        }
+        draw->AddPolyline(path.data(), static_cast<int>(path.size()), hueOf(theme_, i), 2.0f * scale_);
+    }
+    if (hovered) {
+        const int byte = std::clamp(static_cast<int>((ImGui::GetMousePos().x - area.Min.x) / step), 0, 255);
+        const float x = area.Min.x + step * (static_cast<float>(byte) + 0.5f);
+        draw->AddLine(ImVec2(x, area.Min.y), ImVec2(x, area.Max.y), withAlpha(theme_.titleText, 90));
+        const auto at = static_cast<std::size_t>(byte);
+        char name[8] = "";
+        if (byte >= 0x20 && byte < 0x7F)
+            std::snprintf(name, sizeof name, "  '%c'", byte);
+        ImGui::SetTooltip("Byte %02X%s\n%s: %.2f%%\n%s: %.2f%%",
+                          static_cast<unsigned>(byte), name, nameA, bytes_.sharesA[at] * 100, nameB, bytes_.sharesB[at] * 100);
+    }
+    ImGui::TextDisabled("Encrypted data is nearly flat. The same peaks in other places suggest each byte was replaced by another");
+}
+
 // Dữ liệu dạng text, có số dòng; dòng dài thì tự xuống hàng.
 void Editor::drawTextPage(const Bytes& data)
 {

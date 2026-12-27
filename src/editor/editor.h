@@ -185,6 +185,8 @@ private:
         bool linedUp = false;   // lines đang chừa chỗ, thay vì so theo vị trí
         std::size_t at = 0;     // đoạn khác nhau đang xem
         std::string bits;       // số bit khác nhau, khi hai dữ liệu dài bằng nhau
+        std::array<double, 256> sharesA{};  // tỉ lệ từng giá trị byte của hai dữ liệu đang so
+        std::array<double, 256> sharesB{};
         int searchKind = 0;   // 0 = text, 1 = hex
         std::string search;
         std::string go;
@@ -345,6 +347,7 @@ private:
     void drawTextPage(const Bytes& data);
     SharedBytes keepViewed(const Bytes& data) const;
     void drawDiffViewer();
+    void drawSharesPage(const char* nameA, const char* nameB);
     std::vector<PortRef> comparable() const;
     void openCompare();
     void drawCompare();

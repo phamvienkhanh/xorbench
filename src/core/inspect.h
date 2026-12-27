@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -51,6 +52,12 @@ std::string differentBits(const Bytes& a, const Bytes& b);
 
 // Tỉ lệ bit khác nhau, từ 0 tới 1, tính trong `limit` byte đầu. Hai bên dài bằng nhau và không rỗng.
 double bitsDiffer(const Bytes& a, const Bytes& b, std::size_t limit);
+
+// Mỗi giá trị byte chiếm bao nhiêu phần dữ liệu, từ 0 tới 1. Dữ liệu rỗng thì toàn 0.
+std::array<double, 256> byteShares(const Bytes& data);
+
+// Phần chung của hai phân bố: 1 khi tỉ lệ các byte y hệt nhau, 0 khi không có byte nào chung.
+double overlap(const std::array<double, 256>& a, const std::array<double, 256>& b);
 
 std::string hexText(const Bytes& bytes, const char* separator = "");
 
