@@ -57,7 +57,7 @@ std::string MathNode::compute(const std::vector<bool>&, std::vector<Bytes>& out)
 }
 
 ShiftNode::ShiftNode()
-    : Node("Shift", BodyKind::Preview, {{"a", ValueType::Number, InputKind::Line}, {"b", ValueType::Number, InputKind::Line}},
+    : Node("Shift / Rotate", BodyKind::Preview, {{"a", ValueType::Number, InputKind::Line}, {"b", ValueType::Number, InputKind::Line}},
            {{"result", ValueType::Number}}, {},
            {{"Operation", {"a << b", "a >> b", "a rotate left b", "a rotate right b"}}, bitsChoice(true)})
 {

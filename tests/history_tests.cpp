@@ -148,7 +148,7 @@ void testHistory()
 void testHistoryDelete()
 {
     Bench bench;
-    const NodeId random = bench.add("Random", 5);
+    const NodeId random = bench.add("Random Bytes", 5);
     const NodeId hash = bench.add("Hash", 7);
     const NodeId view = bench.add("Hex");
     CHECK(bench.graph.connect(random, 0, hash, 0));
@@ -179,7 +179,7 @@ void testHistoryDelete()
     bench.placed = {{1, typeNamed("Text"), 0, 0}};
     bench.record();
     bench.undo();
-    CHECK(bench.graph.nodes().size() == 3 && bench.graph.find(1)->title() == "Random");
+    CHECK(bench.graph.nodes().size() == 3 && bench.graph.find(1)->title() == "Random Bytes");
     CHECK(bench.graph.find(view)->outputValue(0) == digest);
     bench.redo();
     CHECK(bench.graph.nodes().size() == 1 && bench.graph.find(1)->title() == "Text");

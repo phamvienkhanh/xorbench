@@ -22,7 +22,7 @@ std::string fixed(double value, int digits)
 }  // namespace
 
 AnalyzeNode::AnalyzeNode()
-    : Node("Analyze", BodyKind::Chart, {{"data", ValueType::Bytes, InputKind::Hex}},
+    : Node("Byte Statistics", BodyKind::Chart, {{"data", ValueType::Bytes, InputKind::Hex}},
            {{"entropy", ValueType::Text}, {"repeated blocks", ValueType::Number}}, {},
            {{"Block size", {"8 bytes", "16 bytes", "32 bytes"}, 1}})
 {

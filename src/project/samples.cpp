@@ -956,7 +956,7 @@ const std::vector<Sample>& samples()
       "numbers": {},
       "stored": "",
       "toggles": {},
-      "type": "Analyze",
+      "type": "Byte Statistics",
       "x": 580.0,
       "y": 62.0
     },
@@ -974,7 +974,7 @@ const std::vector<Sample>& samples()
       "numbers": {},
       "stored": "",
       "toggles": {},
-      "type": "Analyze",
+      "type": "Byte Statistics",
       "x": 580.0,
       "y": 306.0
     }

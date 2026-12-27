@@ -131,7 +131,7 @@ inline Theme darkTheme()
                     IM_COL32(240, 150, 225, 255), IM_COL32(205, 175, 240, 255),
                     // Compare
                     IM_COL32(160, 215, 160, 255),
-                    // Branch, Select, Check
+                    // Branch, Select, Test Data
                     IM_COL32(245, 125, 150, 255), IM_COL32(120, 190, 200, 255), IM_COL32(215, 200, 120, 255),
                     // AND, OR, XOR, NOT
                     IM_COL32(175, 155, 235, 255), IM_COL32(110, 195, 235, 255), IM_COL32(170, 130, 250, 255),
@@ -158,29 +158,24 @@ inline Theme darkTheme()
                     IM_COL32(170, 185, 235, 255), IM_COL32(215, 160, 200, 255),
                     // Note
                     IM_COL32(235, 205, 110, 255),
-                    // Analyze
+                    // Byte Statistics
                     IM_COL32(90, 200, 220, 255),
-                    // XOR Crack
-                    IM_COL32(245, 120, 150, 255),
-                    // Flip Bits
-                    IM_COL32(200, 185, 95, 255),
-                    // Previous Round
-                    IM_COL32(150, 170, 250, 255),
-                    // Round Number
-                    IM_COL32(120, 205, 175, 255),
-                    // Math
-                    IM_COL32(240, 160, 90, 255),
-                    // Shift
-                    IM_COL32(225, 190, 110, 255),
-                    // Number to Text
-                    IM_COL32(175, 195, 220, 255),
-                    // Find, Strings
-                    IM_COL32(255, 185, 110, 255), IM_COL32(145, 215, 215, 255),
-                    // Detect, Randomness
-                    IM_COL32(215, 165, 235, 255), IM_COL32(165, 220, 150, 255),
-                    IM_COL32(105, 200, 125, 255), IM_COL32(240, 140, 85, 255),
+                    // XOR Crack, Crib Drag
+                    IM_COL32(245, 120, 150, 255), IM_COL32(200, 185, 95, 255),
+                    // Flip Bits, Patch
+                    IM_COL32(150, 170, 250, 255), IM_COL32(120, 205, 175, 255),
                     // State, Function
-                    IM_COL32(245, 125, 175, 255), IM_COL32(250, 215, 100, 255)},
+                    IM_COL32(245, 125, 175, 255), IM_COL32(250, 215, 100, 255),
+                    // Math, Shift / Rotate
+                    IM_COL32(175, 195, 220, 255), IM_COL32(255, 185, 110, 255),
+                    // Number to Text
+                    IM_COL32(145, 215, 215, 255),
+                    // Find Pattern, Strings
+                    IM_COL32(215, 165, 235, 255), IM_COL32(165, 220, 150, 255),
+                    // Detect Format, Randomness Test
+                    IM_COL32(105, 200, 125, 255), IM_COL32(240, 140, 85, 255),
+                    // Previous Round, Round Number
+                    IM_COL32(240, 160, 90, 255), IM_COL32(225, 190, 110, 255)},
 
         .nodeWidth = 200.0f,
         .rounding = 8.0f,

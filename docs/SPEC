@@ -1376,3 +1376,36 @@ Tiêu chí hoàn thành:
 - lưu một node Function vào thư viện mà không phải gom nhóm.
 - bảng test vector cho nhóm, tự tạo chiều giải mã.
 - mật mã khóa công khai.
+
+## Bước 133: nhóm công cụ và tên node
+Việc cần làm:
+- 14 nhóm còn 11, theo thứ tự:
+  + `Data`: Read File, Write File, Hex, Text, Random Bytes.
+  + `Cipher Design`: State, Function, Previous Round, Round Number.
+  + `Bits & Math`: AND, OR, XOR, NOT, Math, Shift / Rotate.
+  + `Bytes`: Concat, Slice, Pack, Unpack, Pad, Unpad, Length, Patch, Flip Bits.
+  + `Convert`: Encode, Decode, Number to Bytes, Bytes to Number, Number to Text.
+  + `Conditions`: Compare, Test Data, Branch, Select.
+  + `Symmetric Ciphers`: AES, ChaCha20.
+  + `Hash & Key Derivation`: Hash, HMAC, KDF.
+  + `Public Key`: RSA, ECC, Curve25519.
+  + `Analysis`: Byte Statistics, Randomness Test, Find Pattern, XOR Crack, Crib Drag.
+  + `Misc`: Strings, Detect Format, Note.
+- đổi tên bảy node: Shift thành `Shift / Rotate`, Check thành `Test Data`, Analyze thành `Byte Statistics`, Randomness thành `Randomness Test`, Random thành `Random Bytes`, Find thành `Find Pattern`, Detect thành `Detect Format`.
+- giữ nguyên tên: Pad, Unpad, Pack, Unpack, Encode, Decode, KDF, ECDH, X25519 Derive.
+- không chuyển đổi file cũ: project và nhóm trong thư viện có node bị đổi tên thì không mở được.
+
+Tiêu chí hoàn thành:
+- unit test: mọi nhóm đều có node, tìm `ecc`, `curve25519` vẫn ra các node của chúng.
+
+## Bước 134: sắp xếp lại panel bên phải
+Việc cần làm:
+- mọi node theo cùng một thứ tự: tên, lỗi hoặc trạng thái cùng nút chính, phần riêng của node, `SETTINGS`, `INPUTS`, `OUTPUTS`.
+- lỗi và nút chính (`Generate`, `Stop`, `Allow`...) nằm ngay dưới tên, không phải cuộn mới thấy.
+- `SETTINGS` gom lựa chọn, số và công tắc vào một chỗ.
+- input đã nối thu gọn còn một dòng, ví dụ `connected, 16 bytes`; click để mở. Phần trống dành cho input đang gõ và output.
+- `SETTINGS`, `INPUTS`, `OUTPUTS` đóng mở được, app nhớ lựa chọn.
+- phần riêng của node: ô code của Function, `REPEAT` và `ACTIONS` của nhóm.
+
+Tiêu chí hoàn thành:
+- build không warning, mọi unit test và mô phỏng đạt. Giao diện tôi sẽ đánh giá.

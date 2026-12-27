@@ -114,11 +114,11 @@ void testGroupTypes()
     const NodeId out = endOf(graph, bench.placed, inner, GroupRole::Outputs);
     CHECK(addPort(*graph.find(out)));
     const NodeId wait = bench.add("Branch");
-    const NodeId flag = bench.add("Check");
+    const NodeId flag = bench.add("Test Data");
     bench.placed.back().group = inner;
     CHECK(graph.connect(flag, 0, out, 0) && graph.connect(out, 0, wait, 0));
     evaluate(graph);
-    const NodeId random = bench.add("Random");
+    const NodeId random = bench.add("Random Bytes");
     CHECK(graph.connect(random, 0, out, 0));
     evaluate(graph);
     CHECK(graph.find(out)->outputs()[0].type == ValueType::Bytes && graph.linkTo(wait, 0) == nullptr);
@@ -131,8 +131,8 @@ void testGroupTypes()
 void testGroupRandom()
 {
     const auto& types = builtinNodes();
-    const char* names[] = {"Text", "Hex", "Hash", "Concat", "Branch", "Compare", "Select", "Slice", "AND", "Check",
-                           "Number to Bytes", "Bytes to Number", "XOR", "Unpack", "NOT", "OR", "Shift", "AND", "Find", "Strings", "Detect", "Randomness"};
+    const char* names[] = {"Text", "Hex", "Hash", "Concat", "Branch", "Compare", "Select", "Slice", "AND", "Test Data",
+                           "Number to Bytes", "Bytes to Number", "XOR", "Unpack", "NOT", "OR", "Shift / Rotate", "AND", "Find Pattern", "Strings", "Detect Format", "Randomness Test"};
     std::mt19937 random(7);
     const auto pick = [&](std::size_t count) { return static_cast<int>(random() % count); };
     int grouped = 0;
@@ -253,9 +253,9 @@ void testGroupActions()
     // Thêm Write File trước để id không tình cờ trùng với thứ tự cần chạy.
     const NodeId write = bench.add("Write File");
     const NodeId keygen = bench.add("RSA Keygen");
-    const NodeId random = bench.add("Random");
+    const NodeId random = bench.add("Random Bytes");
     const NodeId hash = bench.add("Hash");
-    const NodeId alone = bench.add("Random");
+    const NodeId alone = bench.add("Random Bytes");
     graph.find(write)->setLocal(1, toBytes(file.string()));
     CHECK(graph.connect(keygen, 0, write, 0) && graph.connect(random, 0, hash, 0));
     const NodeId inner = makeGroup(graph, bench.placed, {keygen, write}, builtinNodes()).id;

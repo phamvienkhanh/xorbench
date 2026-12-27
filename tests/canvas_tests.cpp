@@ -94,7 +94,7 @@ void testPurpose()
 {
     Bench bench;
     Graph& graph = bench.graph;
-    const NodeId random = bench.add("Random");
+    const NodeId random = bench.add("Random Bytes");
     const NodeId aes = bench.add("AES Encrypt");
     const NodeId hash = bench.add("Hash");
     const NodeId hmac = bench.add("HMAC");

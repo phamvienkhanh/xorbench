@@ -79,7 +79,7 @@ enum CheckKind { IsEmpty, Contains, StartsWith, LengthIs, LengthAtLeast, LengthA
 }  // namespace
 
 CheckNode::CheckNode()
-    : Node("Check", BodyKind::Preview,
+    : Node("Test Data", BodyKind::Preview,
            {{"data", ValueType::Bytes, InputKind::Hex},
             {"value", ValueType::Bytes, InputKind::Hex, {}, false},
             {"length", ValueType::Text, InputKind::Line, {}, false}},
@@ -101,7 +101,7 @@ void CheckNode::choiceChanged()
 
 std::string CheckNode::label() const
 {
-    return "Check: " + choices()[0].value();
+    return "Test: " + choices()[0].value();
 }
 
 std::string CheckNode::compute(const std::vector<bool>& connected, std::vector<Bytes>& out)

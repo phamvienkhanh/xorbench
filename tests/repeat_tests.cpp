@@ -424,7 +424,7 @@ void testRepeatStop()
     // Lặp theo khối cũng dừng được: ghép tới hết khối có "!".
     Bench blocks;
     const NodeId data = blocks.add("Text");
-    const NodeId check = blocks.add("Check");
+    const NodeId check = blocks.add("Test Data");
     const NodeId pass = blocks.add("Text");
     const NodeId view = blocks.add("Text");
     blocks.graph.find(data)->setLocal(0, toBytes("abcd!efg"));
@@ -624,7 +624,7 @@ void testRepeatParallel()
     // Mỗi dòng một vòng: ghép đúng thứ tự, dừng ở dòng đạt điều kiện đầu tiên, báo lỗi của dòng hỏng đầu tiên.
     Bench bench;
     Graph& graph = bench.graph;
-    const NodeId list = bench.add("Text"), decode = bench.add("Decode"), check = bench.add("Check"), view = bench.add("Text");
+    const NodeId list = bench.add("Text"), decode = bench.add("Decode"), check = bench.add("Test Data"), view = bench.add("Text");
     CHECK(graph.connect(list, 0, decode, 0) && graph.connect(decode, 0, check, 0) && graph.connect(decode, 0, view, 0));
     graph.find(decode)->setChoice(0, 2);
     graph.find(check)->setChoice(0, 1);
@@ -795,7 +795,7 @@ void testRepeatRounds()
     const auto& types = builtinNodes();
     const NodeId toNumber = bench.add("Number to Bytes");
     const NodeId concat = bench.add("Concat");
-    const NodeId random = bench.add("Random");
+    const NodeId random = bench.add("Random Bytes");
     const NodeId start = bench.add("Hex");
     const NodeId view = bench.add("Hex");
     graph.find(random)->runAction();

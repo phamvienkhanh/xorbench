@@ -98,10 +98,10 @@ void testNodeSearch()
         return hit ? hit->optionText() : "none";
     };
     CHECK(names("").size() == types.size() && names("zzzz").empty() && names("hash")[0] == "Hash" && names("aes")[0] == "AES Encrypt");
-    CHECK(finds("sha-256", "Hash") && finds("SHA256", "HMAC") && !finds("sha256", "Text") && finds("base64", "Encode") && finds("entropy", "Analyze"));
+    CHECK(finds("sha-256", "Hash") && finds("SHA256", "HMAC") && !finds("sha256", "Text") && finds("base64", "Encode") && finds("entropy", "Byte Statistics"));
     CHECK(option("sha512", "Hash") == "SHA-512" && option("gcm", "AES Encrypt") == "GCM" && option("aes ctr", "AES Decrypt") == "CTR");
     CHECK(option("pbkdf2 sha512", "KDF") == "PBKDF2, SHA-512" && option("argon", "KDF") == "Argon2id" && option("hash", "Hash").empty());
-    CHECK(!finds("aes sha512", "AES Encrypt") && !finds("q", "Hash") && finds("curve25519", "Ed25519 Sign"));
+    CHECK(!finds("aes sha512", "AES Encrypt") && !finds("q", "Hash") && finds("curve25519", "Ed25519 Sign") && finds("ecc", "ECDH"));
 
     const auto node = types[static_cast<std::size_t>(typeNamed("KDF"))].make();
     applyOptions(*node, finder.find(typeNamed("KDF"), "scrypt")->options);
@@ -259,7 +259,7 @@ void testFittingPort()
     // Đi từ input: input của Math là number nên chỉ nhận node có output number.
     CHECK(fit(hash, 0, true, "Hex") == 0 && fit(hash, 0, true, "Note") == -1);
     const NodeId math = add<MathNode>(graph);
-    CHECK(fit(math, 0, true, "Hex") == -1 && fit(math, 0, true, "Find") == 1);
+    CHECK(fit(math, 0, true, "Hex") == -1 && fit(math, 0, true, "Find Pattern") == 1);
     CHECK(graph.nodes().size() == nodes + 2 && graph.links().empty());
     CHECK(graph.connect(text, 0, hash, 0) && add<TextNode>(graph) == math + 1);
 }
@@ -320,7 +320,7 @@ void testChangeType()
     Graph& graph = bench.graph;
     const auto& types = builtinNodes();
     const NodeId data = bench.add("Text");
-    const NodeId key = bench.add("Random");
+    const NodeId key = bench.add("Random Bytes");
     const NodeId encrypt = bench.add("AES Encrypt", 300);
     const NodeId hash = bench.add("Hash", 600);
     graph.find(data)->setLocal(0, toBytes("secret text"));
@@ -498,7 +498,7 @@ void testBypass()
     const NodeId hash = other.add("Hash");
     const NodeId file = other.add("Read File");
     const NodeId compare = other.add("Compare");
-    const NodeId random = other.add("Random");
+    const NodeId random = other.add("Random Bytes");
     Node& node = *other.graph.find(hash);
     node.setLocal(0, toBytes("abc"));
     evaluate(other.graph);
@@ -557,7 +557,7 @@ void testRemoveAndReconnect()
 
     // Compare không có input nào hợp với output: chỉ xóa. Nhóm thì xóa cả những gì bên trong.
     const NodeId compare = bench.add("Compare");
-    const NodeId check = bench.add("Check");
+    const NodeId check = bench.add("Test Data");
     CHECK(graph.connect(text, 0, compare, 0));
     const NodeId group = makeGroup(graph, bench.placed, {view, check}, builtinNodes()).id;
     removeAndReconnect(graph, bench.placed, {compare, group});

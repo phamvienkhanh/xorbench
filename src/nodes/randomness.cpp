@@ -89,7 +89,7 @@ std::vector<Test> runTests(const Bytes& data)
 }  // namespace
 
 RandomnessNode::RandomnessNode()
-    : Node("Randomness", BodyKind::Preview, {{"data", ValueType::Bytes, InputKind::Hex}},
+    : Node("Randomness Test", BodyKind::Preview, {{"data", ValueType::Bytes, InputKind::Hex}},
            {{"looks random", ValueType::Bool}, {"tests", ValueType::Text}})
 {
 }

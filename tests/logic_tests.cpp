@@ -253,7 +253,7 @@ void testCheck()
     CHECK(result() == "false");
 
     node.setChoice(0, Contains);
-    CHECK(node.label() == "Check: Contains" && node.inputs()[1].visible && !node.inputs()[2].visible);
+    CHECK(node.label() == "Test: Contains" && node.inputs()[1].visible && !node.inputs()[2].visible);
     CHECK(result().empty());  // chưa có giá trị để tìm: không coi là true
     node.setLocal(1, {2, 3});
     CHECK(result() == "true" && node.status() == "Found at byte 1");

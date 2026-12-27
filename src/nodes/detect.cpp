@@ -210,7 +210,7 @@ std::vector<std::string> guessFormats(const Bytes& data)
 }  // namespace
 
 DetectNode::DetectNode()
-    : Node("Detect", BodyKind::Preview, {{"data", ValueType::Bytes, InputKind::Hex}},
+    : Node("Detect Format", BodyKind::Preview, {{"data", ValueType::Bytes, InputKind::Hex}},
            {{"format", ValueType::Text}, {"all guesses", ValueType::Text}})
 {
 }

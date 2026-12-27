@@ -142,7 +142,7 @@ void testProjectBranch()
             }
         return 0;
     };
-    const NodeId check = place("Check");
+    const NodeId check = place("Test Data");
     const NodeId logic = place("NOT");
     const NodeId branch = place("Branch");
     const NodeId view = place("Hex");
@@ -373,7 +373,7 @@ void testSamples()
         }
         for (const auto& [id, node] : project.graph.nodes()) {
             CHECK(node->error().empty());
-            if (node->title() == "Text" || node->title() == "Analyze")
+            if (node->title() == "Text" || node->title() == "Byte Statistics")
                 texts[sample.name].push_back(toString(node->outputValue(node->title() == "Text" ? 0 : 1)));
         }
     }
@@ -466,9 +466,9 @@ void testProjectChoices()
 {
     const auto& types = builtinNodes();
     Project project;
-    const NodeId random = project.graph.add(types[typeNamed("Random")].make());
+    const NodeId random = project.graph.add(types[typeNamed("Random Bytes")].make());
     const NodeId hash = project.graph.add(types[typeNamed("Hash")].make());
-    project.nodes = {{random, typeNamed("Random"), 0, 0}, {hash, typeNamed("Hash"), 0, 0}};
+    project.nodes = {{random, typeNamed("Random Bytes"), 0, 0}, {hash, typeNamed("Hash"), 0, 0}};
     choose(*project.graph.find(random), "24 bytes");
     project.graph.find(random)->runAction();
     choose(*project.graph.find(hash), "SHA3-512");

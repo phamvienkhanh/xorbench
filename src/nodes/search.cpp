@@ -59,7 +59,7 @@ Found scan(std::size_t size, std::size_t length, Matches matches)
 }  // namespace
 
 FindNode::FindNode()
-    : Node("Find", BodyKind::Preview,
+    : Node("Find Pattern", BodyKind::Preview,
            {{"data", ValueType::Bytes, InputKind::Hex}, {"pattern", ValueType::Bytes, InputKind::Hex}},
            {{"found", ValueType::Bool}, {"count", ValueType::Number}, {"first", ValueType::Number}, {"positions", ValueType::Text}}, {},
            {{"Pattern", {"Bytes", "Text", "Hex with ??"}}})

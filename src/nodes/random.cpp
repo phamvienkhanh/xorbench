@@ -17,7 +17,7 @@ std::size_t chosenSize(const Choice& choice)
 }  // namespace
 
 RandomNode::RandomNode()
-    : Node("Random", BodyKind::Preview, {}, {{"data", ValueType::Bytes}}, {},
+    : Node("Random Bytes", BodyKind::Preview, {}, {{"data", ValueType::Bytes}}, {},
            {{"Length",
              {"16 bytes", "8 bytes", "12 bytes", "24 bytes", "32 bytes", "48 bytes", "64 bytes", "128 bytes",
               "256 bytes"}}})
