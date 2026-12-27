@@ -62,6 +62,8 @@ public:
 
     // Gọi một lần mỗi frame, giữa ImGui::NewFrame() và ImGui::Render().
     void frame(float scale);
+    // Cỡ giao diện người dùng chọn, nhân với cỡ của màn hình trước khi gọi frame().
+    float interfaceSize() const { return static_cast<float>(settings_.size) / 100.0f; }
 
     // Người dùng muốn đóng cửa sổ. closed() thành true khi không còn gì để hỏi.
     void requestClose() { command_ = ProjectCommand::Quit; }

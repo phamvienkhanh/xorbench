@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <iterator>
 
@@ -359,6 +360,17 @@ inline void applyStyle()
     style.ScrollbarRounding = 5.0f;
     style.ScrollbarSize = 10.0f;
     style.FrameBorderSize = 1.0f;
+}
+
+// Cỡ chữ và mọi khoảng cách của widget ImGui. Gọi giữa hai frame; màu giữ nguyên.
+inline void applyScale(float scale)
+{
+    ImGuiStyle fresh;
+    std::copy(std::begin(ImGui::GetStyle().Colors), std::end(ImGui::GetStyle().Colors), std::begin(fresh.Colors));
+    ImGui::GetStyle() = fresh;
+    applyStyle();
+    ImGui::GetStyle().ScaleAllSizes(scale);
+    ImGui::GetStyle().FontScaleDpi = scale;
 }
 
 // Màu của các widget ImGui. Gọi lại mỗi khi đổi theme.

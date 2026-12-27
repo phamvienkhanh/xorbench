@@ -861,3 +861,7 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - chép phần đang chọn theo dạng: hex, hex có dấu cách, Base64, mảng C, bytes của Python, text. `Ctrl+C` dùng dạng đang chọn; dạng này được nhớ tới khi tắt app.
 - `Save...` ghi phần đang chọn hoặc toàn bộ dữ liệu ra file, không cần thêm node Write File.
+
+## Bước 80: Cỡ giao diện
+Chi tiết đã chốt:
+- Settings, trang Display chọn cỡ chữ và mọi thứ trên màn hình từ 75% tới 200%, nhân thêm với cỡ của màn hình. Đổi ngay, và được lưu cùng các setting khác.

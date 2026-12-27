@@ -381,6 +381,17 @@ void Editor::drawSettings()
             changed |= toggleSwitch("Insert a node dropped on a wire", &settings_.insertOnWire);
             changed |= toggleSwitch("Snap to line up with other nodes", &settings_.snapNodes);
         } else if (settingsPage_ == 2) {
+            ImGui::TextDisabled("INTERFACE SIZE");
+            ImGui::SetNextItemWidth(120.0f * scale_);
+            if (ImGui::BeginCombo("##size", (std::to_string(settings_.size) + "%").c_str())) {
+                for (const int size : interfaceSizes)
+                    if (ImGui::Selectable((std::to_string(size) + "%").c_str(), size == settings_.size)) {
+                        settings_.size = size;
+                        changed = true;
+                    }
+                ImGui::EndCombo();
+            }
+            ImGui::Spacing();
             ImGui::TextDisabled("FOOTER");
             changed |= toggleSwitch("Show FPS", &settings_.showFps);
         } else {

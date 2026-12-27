@@ -57,9 +57,7 @@ int main()
     ImGui::CreateContext();
     ImGui::GetIO().IniFilename = nullptr;
     ImGui::StyleColorsDark();
-    applyStyle();
-    ImGui::GetStyle().ScaleAllSizes(scale);
-    ImGui::GetStyle().FontScaleDpi = scale;
+    applyScale(scale);
     loadFonts();
 
     ImGui_ImplGlfw_InitForOpenGL(window, true);
@@ -74,6 +72,7 @@ int main()
 
         std::string title;
         double lastEvent = 0;
+        float applied = scale;
         while (!editor.closed()) {
             // Không có gì thay đổi thì ngủ tới khi có phím, chuột hoặc tới lúc Editor cần. Sau mỗi lần như vậy
             // vẽ liên tục thêm một lúc, vì ImGui cần vài frame và chú thích hiện trễ.
@@ -97,11 +96,15 @@ int main()
                 continue;
             }
 
+            if (const float wanted = scale * editor.interfaceSize(); wanted != applied) {
+                applyScale(wanted);
+                applied = wanted;
+            }
             ImGui_ImplOpenGL3_NewFrame();
             ImGui_ImplGlfw_NewFrame();
             ImGui::NewFrame();
 
-            editor.frame(scale);
+            editor.frame(applied);
             if (editor.windowTitle() != title) {
                 title = editor.windowTitle();
                 glfwSetWindowTitle(window, title.c_str());

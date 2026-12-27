@@ -38,7 +38,10 @@ struct Settings {
     std::vector<std::string> recent{};  // project mở gần đây, mới nhất trước
     bool insertOnWire = true;  // thả node lên dây thì chèn nó vào giữa
     bool snapNodes = true;     // kéo node thì tự hút cho thẳng với node khác
+    int size = 100;            // cỡ giao diện, phần trăm so với cỡ của màn hình
 };
+
+inline constexpr int interfaceSizes[] = {75, 90, 100, 110, 125, 150, 175, 200};
 
 // Đưa path lên đầu danh sách gần đây.
 void addRecent(Settings& settings, const std::filesystem::path& path);

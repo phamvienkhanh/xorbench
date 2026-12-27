@@ -4852,7 +4852,11 @@ void testSettings()
     recent.insertOnWire = false;
     CHECK(saveSettings(path, recent) && !loadSettings(path).insertOnWire && loadSettings(path).snapNodes);
     recent.snapNodes = false;
-    CHECK(saveSettings(path, recent) && !loadSettings(path).snapNodes);
+    CHECK(saveSettings(path, recent) && !loadSettings(path).snapNodes && loadSettings(path).size == 100);
+    recent.size = 150;
+    CHECK(saveSettings(path, recent) && loadSettings(path).size == 150);
+    recent.size = 100000;
+    CHECK(saveSettings(path, recent) && loadSettings(path).size == 200);
     writeFile(path, "{\"flow\": 2, \"showFps\": false}");  // file của bản cũ
     CHECK(loadSettings(path).insertOnWire);
     writeFile(path, "broken");
