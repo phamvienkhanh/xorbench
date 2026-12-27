@@ -326,14 +326,14 @@ void Editor::drawSelectionSummary()
             (isNote(id) ? graph_.find(id)->label() : titleOf(id)).c_str());
     }
     ImGui::Separator();
-    drawCommonChoices();
+    drawCommonSettings();
     ImGui::TextDisabled("Delete removes them all");
     if (only)
         selection_ = {*only};
 }
 
-// Các lựa chọn mà mọi node đang chọn đều có, đổi một lần cho tất cả.
-void Editor::drawCommonChoices()
+// Các lựa chọn và công tắc mà mọi node đang chọn đều có, đổi một lần cho tất cả.
+void Editor::drawCommonSettings()
 {
     if (selection_.empty())
         return;
@@ -371,6 +371,31 @@ void Editor::drawCommonChoices()
         }
         ImGui::PopID();
         ImGui::Spacing();
+    }
+    const auto findToggle = [](const Node& node, const Toggle& wanted) {
+        const auto& all = node.toggles();
+        const auto found = std::find_if(all.begin(), all.end(), [&](const Toggle& t) { return t.visible && t.label == wanted.label; });
+        return found == all.end() ? -1 : static_cast<int>(found - all.begin());
+    };
+    const std::vector<Toggle> toggles = graph_.find(*selection_.begin())->toggles();
+    for (const Toggle& toggle : toggles) {
+        const auto count = [&](bool on) {
+            return std::count_if(selection_.begin(), selection_.end(), [&](NodeId id) {
+                const Node& node = *graph_.find(id);
+                const int index = findToggle(node, toggle);
+                return index >= 0 && node.toggles()[static_cast<std::size_t>(index)].on == on;
+            });
+        };
+        const auto on = static_cast<std::size_t>(count(true));
+        const auto off = static_cast<std::size_t>(count(false));
+        if (!toggle.visible || on + off < selection_.size())
+            continue;
+        bool all = off == 0;
+        if (toggleSwitch((toggle.label + (on > 0 && off > 0 ? " (mixed)" : "")).c_str(), &all))
+            for (const NodeId id : selection_) {
+                Node& node = *graph_.find(id);
+                node.setToggle(findToggle(node, toggle), all);
+            }
     }
 }
 

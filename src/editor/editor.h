@@ -259,7 +259,7 @@ private:
     void drawLibrary();
     void drawProperties();
     void drawSelectionSummary();
-    void drawCommonChoices();
+    void drawCommonSettings();
     void drawPanelHeader(NodeId id, Node& node);
     std::string titleOf(NodeId id) const;
     bool renamable(NodeId id) const;
@@ -419,7 +419,8 @@ private:
     void collapseSelected();
     std::vector<Node*> bypassable();  // các node đang chọn có thể bỏ qua
     void bypassSelected();
-    void selectConnected(bool after);  // thêm mọi node phía trước hoặc phía sau vào lựa chọn
+    void selectConnected(bool after);
+    void selectSameType();  // thêm mọi node phía trước hoặc phía sau vào lựa chọn
     void keepValue(const PortRef& source);  // tạo node Hex hoặc Text giữ giá trị hiện tại của output
     bool isNote(NodeId id) const { return graph_.nodes().at(id)->body() == BodyKind::Note; }
     void runAction(NodeId id);

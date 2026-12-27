@@ -390,11 +390,13 @@ void Editor::drawContextMenu()
                 change = *selection_.begin();
             drawWatchMenu(*selection_.begin());
         }
-        if (ImGui::BeginMenu("Select connected", linked)) {
-            if (ImGui::MenuItem("Everything before"))
+        if (ImGui::BeginMenu("Select")) {
+            if (ImGui::MenuItem("Everything before", nullptr, false, linked))
                 selectConnected(false);
-            if (ImGui::MenuItem("Everything after"))
+            if (ImGui::MenuItem("Everything after", nullptr, false, linked))
                 selectConnected(true);
+            if (ImGui::MenuItem("Nodes of the same type"))
+                selectSameType();
             ImGui::EndMenu();
         }
         if (selection_.size() > 1) {

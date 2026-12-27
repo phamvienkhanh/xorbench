@@ -115,6 +115,16 @@ void Editor::selectConnected(bool after)
     }
 }
 
+void Editor::selectSameType()
+{
+    std::set<int> types;
+    for (const NodeId id : selection_)
+        types.insert(typeOf(id));
+    for (const Placed& p : placed_)
+        if (shown(p) && types.contains(p.type))
+            selection_.insert(p.id);
+}
+
 void Editor::keepValue(const PortRef& source)
 {
     const NodeView view = viewOf(placedOf(source.node));

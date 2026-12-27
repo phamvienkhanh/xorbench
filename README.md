@@ -67,7 +67,7 @@ ctest --preset debug
 - `Ctrl+P` hoặc `Ctrl+F` mở bảng lệnh: gõ tên để tới một node (kể cả trong nhóm), chạy lệnh, đổi theme hoặc thêm node. Mũi tên để chọn, `Enter` để chạy.
 - Menu project có `Open sample` với tám project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, phá XOR có khóa lặp, hiệu ứng lan truyền của mã băm, dùng lại nonce, sửa tin nhắn CBC.
 - Thả file từ ngoài vào cửa sổ để thêm node Read File; thả một file project thì mở nó.
-- Chọn nhiều node để đổi chung các lựa chọn giống nhau trong panel phải.
+- Chọn nhiều node để đổi chung các lựa chọn và công tắc giống nhau trong panel phải.
 - `Copy report` (menu project hoặc `Ctrl+P`) chép ra clipboard bản tóm tắt Markdown: lựa chọn, input, output và lỗi của từng node. Đang chọn node thì chỉ ghi các node đó.
 - Footbar hiện số node đang lỗi, kể cả trong nhóm; click vào đó để tới từng node.
 - Kéo từ port này sang port kia để nối; kéo đầu dây ra khỏi port input để ngắt. Thả dây ra chỗ trống thì chọn được node mới để nối luôn.
@@ -116,7 +116,7 @@ ctest --preset debug
 - Nhóm Analysis còn có Find (tìm mẫu byte, có thể dùng `??`), Strings (các chuỗi đọc được), Detect (đoán định dạng) và Randomness (dữ liệu có giống ngẫu nhiên không).
 - Click vào FPS ở footbar để xem 10 node tính lâu nhất; click vào một dòng để tới node đó.
 - `Delete`: xóa các node đang chọn; `Shift+Delete` xóa rồi nối thẳng dây vào với dây ra.
-- Menu click phải của node có `Select connected` để chọn mọi node phía trước hoặc phía sau; menu của output có `Keep this value in a new node` để giữ lại giá trị hiện tại.
+- Menu click phải của node có `Select` để chọn thêm mọi node phía trước, phía sau hoặc cùng loại; menu của output có `Keep this value in a new node` để giữ lại giá trị hiện tại.
 - `Ctrl+D` nhân bản. Phím mũi tên dịch các node đang chọn 10 đơn vị, thêm `Shift` thì dịch 1.
 - `F1` hiện danh sách phím tắt.
 - `Ctrl+Z` hoàn tác, `Ctrl+Shift+Z` hoặc `Ctrl+Y` làm lại; cũng có trong menu click phải vào nền canvas. `Ctrl+H` hiện danh sách các bước đã làm, click một bước để về thẳng đó.
