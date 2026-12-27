@@ -413,6 +413,8 @@ void Editor::drawContextMenu()
                         alignSelected(way);
                 ImGui::EndMenu();
             }
+            if (ImGui::MenuItem("Compare outputs...", nullptr, false, comparable().size() > 1))
+                openCompare();
         }
         ImGui::Separator();
         if (ImGui::MenuItem("Delete and reconnect", "Shift+Del", false, removable && !bypassable().empty()))

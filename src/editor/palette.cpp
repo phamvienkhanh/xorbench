@@ -69,6 +69,8 @@ void Editor::openPalette()
         command("Select nodes of the same type", "", [this] { selectSameType(); });
         command(allCollapsed() ? "Expand selected nodes" : "Collapse selected nodes", "", [this] { collapseSelected(); });
     }
+    if (comparable().size() > 1)
+        command("Compare the selected outputs", "", [this] { openCompare(); });
     command("Show or hide the node library", "", [this] { toggleLibrary(); });
     command("Show or hide the properties panel", "", [this] { propertiesCollapsed_ = !propertiesCollapsed_; });
     command(settings_.wireValues ? "Hide values on wires" : "Show values on wires", "", [this] {

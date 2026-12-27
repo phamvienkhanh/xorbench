@@ -209,6 +209,15 @@ std::string rowText(const Bytes& data, const TextRow& row)
     return text;
 }
 
+double bitsDiffer(const Bytes& a, const Bytes& b, std::size_t limit)
+{
+    const std::size_t size = std::min(a.size(), limit);
+    std::size_t different = 0;
+    for (std::size_t i = 0; i < size; ++i)
+        different += static_cast<std::size_t>(std::popcount(static_cast<unsigned>(a[i] ^ b[i])));
+    return static_cast<double>(different) / static_cast<double>(size * 8);
+}
+
 std::string differentBits(const Bytes& a, const Bytes& b)
 {
     std::size_t different = 0;

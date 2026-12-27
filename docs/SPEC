@@ -1153,3 +1153,13 @@ Chi tiết đã chốt:
 - phần đã đoán được lưu cùng project. Mọi thay đổi trong một lần mở cửa sổ là một bước hoàn tác.
 - ký tự không đọc được hiện dấu `?` màu đỏ, thường là dấu hiệu đoán sai.
 - gõ được chữ có dấu, nhưng mỗi ô là một byte nên chữ có dấu chiếm vài ô và hiện là `?`.
+
+## Bước 122: So nhiều output cùng lúc
+- chọn từ hai node trở lên, menu click phải (hoặc `Ctrl+P`) có `Compare outputs...`: mở bảng cho biết từng cặp khác nhau bao nhiêu phần trăm số bit.
+- mỗi node lấy output bytes hoặc text đầu tiên đang có dữ liệu, xếp từ trái sang phải, tối đa 24 output.
+- hai dữ liệu không liên quan khác nhau khoảng 50% số bit. Ô càng xa 50% thì nền càng đậm.
+- khác độ dài thì ô ghi `length`, giống hệt thì ghi `same`.
+- click một ô để thêm node Compare và xem hai dữ liệu đó cạnh nhau.
+
+Chi tiết đã chốt:
+- phần trăm được tính trong 1 MB đầu. Việc giống hệt hay không thì xét toàn bộ dữ liệu.

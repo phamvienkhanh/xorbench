@@ -151,6 +151,7 @@ private:
         Rounds,  // bảng kết quả từng vòng của nhóm
         Bytes,   // dữ liệu của một port
         Diff,    // hai input đầu của node, cạnh nhau
+        Compare,  // từng cặp trong các output đang chọn
         Crib,    // hai text đang đoán của node Crib Drag
         Changes,  // giá trị đã nhớ của một output và giá trị bây giờ, cạnh nhau
     };
@@ -212,6 +213,13 @@ private:
         std::pair<const std::uint8_t*, std::size_t> structured;  // dữ liệu của tree
         std::uint32_t lit = 0;      // nhóm khối đang được làm nổi
         std::vector<std::pair<const std::uint8_t*, std::size_t>> seen;  // dữ liệu đã tìm hoặc so, chỉ để biết đã đổi chưa
+    };
+
+    // Các output đang được so từng cặp.
+    struct ComparedShown {
+        std::vector<PortRef> ports;
+        std::vector<SharedBytes> data;  // dữ liệu của bits
+        std::vector<double> bits;  // bảng vuông, tỉ lệ bit khác nhau; -1 = độ dài khác nhau
     };
 
     // Trạng thái khi đoán hai text. Vị trí con trỏ nằm trong BytesShown::caret.
@@ -337,6 +345,9 @@ private:
     void drawTextPage(const Bytes& data);
     SharedBytes keepViewed(const Bytes& data) const;
     void drawDiffViewer();
+    std::vector<PortRef> comparable() const;
+    void openCompare();
+    void drawCompare();
     void drawCribViewer();
     void drawCribGuess(Node& node, const Bytes& data);
     void drawCribTexts(const Bytes& data, const CribNotes& notes, float height);
@@ -587,6 +598,7 @@ private:
     RoundsShown rounds_;
     BytesShown bytes_;
     CribShown crib_;
+    ComparedShown compared_;
     bool wantPicture_ = false;
     std::unique_ptr<Picture> picture_;
     std::string exported_;  // ảnh, bảng hoặc dữ liệu chờ người dùng chọn chỗ lưu

@@ -131,6 +131,7 @@ add_executable(xorbench
     src/editor/plot.cpp
     src/editor/viewer.cpp
     src/editor/viewer_bytes.cpp
+    src/editor/viewer_compare.cpp
     src/editor/viewer_crib.cpp
     src/editor/viewer_pages.cpp
     src/editor/viewer_rounds.cpp

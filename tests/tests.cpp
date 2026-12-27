@@ -2719,6 +2719,7 @@ void testColumns()
 void testDifferentBits()
 {
     CHECK(differentBits({0x00, 0xFF}, {0x01, 0x0F}) == "5 of 16 bits differ (31.2%)" && differentBits({7}, {7}) == "0 of 8 bits differ (0.0%)");
+    CHECK(bitsDiffer({0xff, 0x00}, {0x0f, 0x00}, 100) == 0.25 && bitsDiffer({0xff, 0x00}, {0x0f, 0x00}, 1) == 0.5 && bitsDiffer({1}, {1}, 9) == 0);
 }
 
 void testTextRows()

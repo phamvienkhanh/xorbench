@@ -49,6 +49,9 @@ std::string rowText(const Bytes& data, const TextRow& row);
 // Hai dữ liệu dài bằng nhau: "62 of 128 bits differ (48.4%)".
 std::string differentBits(const Bytes& a, const Bytes& b);
 
+// Tỉ lệ bit khác nhau, từ 0 tới 1, tính trong `limit` byte đầu. Hai bên dài bằng nhau và không rỗng.
+double bitsDiffer(const Bytes& a, const Bytes& b, std::size_t limit);
+
 std::string hexText(const Bytes& bytes, const char* separator = "");
 
 // Các dạng để chép dữ liệu ra ngoài. Dạng cuối chỉ có nghĩa khi dữ liệu là text.

@@ -45,6 +45,8 @@ void Editor::drawViewer()
             drawRounds();
         else if (alive && (viewer_->kind == ViewerKind::Diff || viewer_->kind == ViewerKind::Changes))
             drawDiffViewer();
+        else if (alive && viewer_->kind == ViewerKind::Compare)
+            drawCompare();
         else if (alive && viewer_->kind == ViewerKind::Crib)
             drawCribViewer();
         else if (alive)
@@ -57,6 +59,7 @@ void Editor::drawViewer()
         rounds_ = {};
         bytes_ = {};
         crib_ = {};
+        compared_ = {};
     }
     ImGui::PopStyleVar(2);
 }
@@ -65,6 +68,8 @@ std::string Editor::viewerTitle() const
 {
     const Node& node = *graph_.nodes().at(viewer_->node);
     const std::string name = titleOf(viewer_->node);
+    if (viewer_->kind == ViewerKind::Compare)
+        return "Compare " + std::to_string(compared_.ports.size()) + " outputs";
     if (viewer_->kind == ViewerKind::Rounds)
         return "Rounds of " + name;
     if (viewer_->kind == ViewerKind::Diff || viewer_->kind == ViewerKind::Crib)
