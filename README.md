@@ -65,7 +65,7 @@ ctest --preset debug
 - Ô tìm node tìm cả theo thuật toán và chế độ: gõ `sha512`, `gcm` hay `pbkdf2` thì node thêm vào được đặt sẵn lựa chọn đó.
 - Kéo node từ panel trái vào canvas; kéo node để di chuyển. Node tự hút cho thẳng dây hoặc thẳng mép với node khác; tắt được trong Settings, trang Wires.
 - `Ctrl+P` hoặc `Ctrl+F` mở bảng lệnh: gõ tên để tới một node (kể cả trong nhóm), chạy lệnh, đổi theme hoặc thêm node. Mũi tên để chọn, `Enter` để chạy.
-- Menu project có `Open sample` với tám project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, phá XOR có khóa lặp, hiệu ứng lan truyền của mã băm, dùng lại nonce, sửa tin nhắn CBC.
+- Menu project có `Open sample` với tám project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, phá XOR có khóa lặp, hiệu ứng lan truyền của mã băm, dùng lại nonce, sửa tin nhắn CBC, đoán từ trong hai tin nhắn.
 - Thả file từ ngoài vào cửa sổ để thêm node Read File; thả một file project thì mở nó.
 - Chọn nhiều node để đổi chung các lựa chọn và công tắc giống nhau trong panel phải.
 - `Copy report` (menu project hoặc `Ctrl+P`) chép ra clipboard bản tóm tắt Markdown: lựa chọn, input, output và lỗi của từng node. Đang chọn node thì chỉ ghi các node đó.
