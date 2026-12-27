@@ -479,6 +479,13 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.38f, 0.30f), at(0.50f, 0.42f));
         stroke(at(0.62f, 0.30f), at(0.50f, 0.42f));
         break;
+    case NodeIcon::Patch:
+        // Miếng băng dán chéo: hai đầu đặc, giữa rỗng.
+        draw->AddLine(at(0.18f, 0.82f), at(0.38f, 0.62f), ink, size * 0.34f);
+        draw->AddLine(at(0.62f, 0.38f), at(0.82f, 0.18f), ink, size * 0.34f);
+        stroke(at(0.28f, 0.50f), at(0.50f, 0.28f));
+        stroke(at(0.50f, 0.72f), at(0.72f, 0.50f));
+        break;
     case NodeIcon::XorCrack:
         // Kính lúp soi dấu XOR.
         draw->AddCircle(at(0.42f, 0.42f), size * 0.28f, ink, 0, line);

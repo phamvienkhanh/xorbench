@@ -121,9 +121,12 @@ void Editor::drawBytesPage(const Bytes& data)
     ImGui::BeginDisabled(!viewedOutput());
     if (ImGui::Button("Cut out with a Slice node", ImVec2(-FLT_MIN, 0)))
         sliceSelection(begin, count);
+    const bool overCut = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled);
+    if (ImGui::Button("Change with a Patch node", ImVec2(-FLT_MIN, 0)))
+        patchSelection(begin, selected);
     ImGui::EndDisabled();
-    if (!viewedOutput() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-        ImGui::SetTooltip("This data was typed into the node. Put it in a Hex or Text node to slice it.");
+    if (!viewedOutput() && (overCut || ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)))
+        ImGui::SetTooltip("This data was typed into the node. Put it in a Hex or Text node first.");
     ImGui::Spacing();
     if (viewer_->node != 0)  // vừa bấm nút ở trên thì cửa sổ đang đóng
         drawMarks(data, begin, count);
@@ -382,6 +385,19 @@ NodeId Editor::addBehind(const PortRef& source, const char* typeName)
         goTo(id);
     viewer_->node = 0;  // cửa sổ tự đóng ở lần vẽ tới
     return id;
+}
+
+// Node Patch ghi đè đúng đoạn đang chọn, điền sẵn các byte hiện có để sửa tiếp.
+void Editor::patchSelection(std::size_t begin, const Bytes& selected)
+{
+    constexpr std::size_t mostTyped = 4096;  // dài hơn thì không ai sửa bằng tay
+    const PortRef source = *viewedOutput();
+    const NodeId id = addBehind(source, "Patch");
+    Node& patch = *graph_.find(id);
+    patch.setLocal(1, toBytes(std::to_string(begin)));
+    if (selected.size() <= mostTyped)
+        patch.setLocal(2, selected);
+    graph_.connect(source.node, source.port, id, 0);
 }
 
 void Editor::sliceSelection(std::size_t begin, std::size_t size)

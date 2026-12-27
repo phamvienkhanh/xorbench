@@ -77,6 +77,7 @@ const std::vector<NodeType>& builtinNodes()
         {"XOR Crack", "Guess the key of XORed text", "Analysis", NodeIcon::XorCrack, make<XorCrackNode>},
         {"Crib Drag", "Try a word on two XORed texts", "Analysis", NodeIcon::CribDrag, make<CribDragNode>},
         {"Flip Bits", "Change one bit or byte", "Bytes", NodeIcon::FlipBits, make<FlipBitsNode>},
+        {"Patch", "Overwrite, insert, remove", "Bytes", NodeIcon::Patch, make<PatchNode>},
         {"Previous Round", "Keep a value for the next round", "Logic", NodeIcon::PreviousRound, make<PreviousRoundNode>},
         {"Round Number", "Count rounds: 0, 1, 2, ...", "Logic", NodeIcon::RoundNumber, make<RoundNumberNode>},
         {"Math", "Add, multiply, mod, ...", "Logic", NodeIcon::Math, make<MathNode>},

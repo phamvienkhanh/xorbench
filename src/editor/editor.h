@@ -331,6 +331,7 @@ private:
     std::optional<PortRef> viewedOutput() const;
     NodeId addBehind(const PortRef& source, const char* typeName);
     void sliceSelection(std::size_t begin, std::size_t size);
+    void patchSelection(std::size_t begin, const Bytes& selected);
     std::vector<Mark>* viewedMarks(bool create);
     void drawMarks(const Bytes& data, std::size_t begin, std::size_t size);
     void unpackMarks(const std::string& layout);

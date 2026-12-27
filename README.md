@@ -111,6 +111,7 @@ ctest --preset debug
 - `Mark the selected bytes` ở cùng chỗ đặt tên và tô màu một đoạn byte, ví dụ header, IV, tag. Đánh dấu được lưu trong project. `Split with an Unpack node` thêm node Unpack tách dữ liệu theo các đánh dấu.
 - Bảng kết quả các vòng của nhóm lặp có thêm trang `Chart`, vẽ một cột theo số thứ tự vòng.
 - Node Compare có nút `Side by side` để xem hai dữ liệu cạnh nhau, byte khác nhau tô đỏ. Chỗ một bên bị chèn hoặc mất byte thì bên kia để trống, nên phần sau vẫn khớp.
+- Patch (nhóm Bytes): ghi đè, chèn hoặc xóa byte ở một vị trí. Trong `Inspect`, chọn một đoạn rồi bấm `Change with a Patch node` để sửa đúng đoạn đó.
 - Crib Drag (nhóm Analysis): nối XOR của hai bản mã dùng chung khóa hoặc nonce, gõ một từ đoán được, node liệt kê những vị trí mà bản kia đọc được. Dùng output `other text` để đoán tiếp.
 - Nhóm Analysis còn có Find (tìm mẫu byte, có thể dùng `??`), Strings (các chuỗi đọc được), Detect (đoán định dạng) và Randomness (dữ liệu có giống ngẫu nhiên không).
 - Click vào FPS ở footbar để xem 10 node tính lâu nhất; click vào một dòng để tới node đó.

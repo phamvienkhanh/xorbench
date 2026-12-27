@@ -1121,3 +1121,10 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - kích thước được lưu lúc đóng app, theo cỡ 100% để dùng được trên màn hình có tỉ lệ khác.
 - không nhớ vị trí cửa sổ, vì Wayland không cho app tự đặt vị trí.
+
+## Bước 117: Node Patch
+- nhóm Bytes. Lựa chọn `Change`: `Overwrite` (ghi đè), `Insert` (chèn) hoặc `Remove` (xóa).
+- input `offset` là vị trí byte đầu tiên cần sửa, số âm đếm từ cuối. `new bytes` là các byte mới; khi xóa thì thay bằng `length`.
+- đoạn cần sửa vượt quá cuối dữ liệu thì báo lỗi, không tự cắt bớt.
+- trong `Inspect`, chọn một đoạn rồi bấm `Change with a Patch node`: node mới được nối sẵn, điền sẵn vị trí và các byte đang có (đoạn dài hơn 4096 byte thì để trống).
+- khác với `Flip Bits`: node đó chỉ đảo một bit hoặc một byte.

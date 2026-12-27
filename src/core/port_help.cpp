@@ -22,6 +22,7 @@ const char* portHelp(const std::string& name, bool input)
         {"memory KiB", "Memory Argon2 fills. Higher is harder to attack"},
         {"guess", "A word that may be in one of the two texts, spaces count"},
         {"min length", "Shorter runs of characters are left out"},
+        {"new bytes", "Bytes to write or insert at the offset"},
         {"next", "What this node gives in the next round"},
         {"nonce", "Number used once, 12 bytes. Never repeat it with the same key"},
         {"p", "Scrypt parallelism"},
@@ -38,6 +39,7 @@ const char* portHelp(const std::string& name, bool input)
         {"signature", "The signature to check"},
         {"start", "Value in the first round"},
         {"tag", "Proof from encryption that the data was not changed"},
+        {"offset", "Position of the first byte to change, from 0. Negative counts from the end"},
         {"xored", "Two ciphertexts made with the same key stream, XORed together"},
     };
     static const std::map<std::string, const char*> outputs = {

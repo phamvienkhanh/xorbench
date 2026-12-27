@@ -399,7 +399,7 @@ void testPortHelp()
     }
     for (const auto& [name, input] : names)
         found += portHelp(name, input) != nullptr ? 1 : 0;
-    CHECK(found == 55);  // số dòng trong bảng: tên gõ sai thì không khớp port nào
+    CHECK(found == 57);  // số dòng trong bảng: tên gõ sai thì không khớp port nào
     CHECK(portHelp("iv", true) != nullptr && portHelp("iv", false) == nullptr && portHelp("data", true) == nullptr);
     CHECK(std::string(portHelp("tag", true)) != portHelp("tag", false));
 }
@@ -3359,6 +3359,33 @@ void testMath()
     CHECK(test(2, "9", "x") == "b must be a whole number that fits in 64 bits");
 }
 
+void testPatch()
+{
+    Graph graph;
+    Node& node = *graph.find(add<PatchNode>(graph));
+    const auto patch = [&](int kind, const char* offset, const Bytes& added, const char* length = "1") {
+        node.setChoice(0, kind);
+        node.setLocal(1, toBytes(offset));
+        node.setLocal(2, added);
+        node.setLocal(3, toBytes(length));
+        evaluate(graph);
+        return node.error().empty() ? hex(node.outputValue(0)) : node.error();
+    };
+    CHECK(patch(0, "0", {1}).empty() && node.status() == "Enter data");
+    node.setLocal(0, {0x00, 0x11, 0x22, 0x33});
+    CHECK(patch(0, "1", {0xaa, 0xbb}) == "00aabb33" && node.status() == "Overwrote 2 bytes at 1");
+    CHECK(patch(0, "-1", {0xaa}) == "001122aa" && patch(0, "4", {}) == "00112233");
+    CHECK(patch(0, "3", {1, 2}) == "Cannot change 2 bytes from offset 3, the data ends at 4");
+    CHECK(patch(0, "5", {1}) == "Offset 5 is outside the data (4 bytes)" && patch(0, "-5", {1}).starts_with("Offset -5 is"));
+    CHECK(patch(0, "x", {1}) == "offset must be a whole number");
+    CHECK(patch(1, "0", {0xaa}) == "aa00112233" && patch(1, "4", {0xaa, 0xbb}) == "00112233aabb");
+    CHECK(node.inputs()[2].visible && !node.inputs()[3].visible);
+    CHECK(patch(2, "1", {}, "2") == "0033" && node.status() == "Removed 2 bytes at 1");
+    CHECK(!node.inputs()[2].visible && node.inputs()[3].visible);
+    CHECK(patch(2, "0", {}, "4").empty() && node.error().empty() && patch(2, "2", {}, "3").starts_with("Cannot change 3 bytes from offset 2"));
+    CHECK(patch(2, "0", {}, "-1") == "length must be 0 or more" && patch(2, "2", {}, "9223372036854775807").starts_with("Cannot change "));
+}
+
 void testFlipBits()
 {
     Graph graph;
@@ -5916,6 +5943,7 @@ int main()
     testReport();
     testCribDrag();
     testXorCrack();
+    testPatch();
     testFlipBits();
     testMath();
     testShift();

@@ -607,6 +607,15 @@ private:
 };
 
 // Đảo một bit hoặc cả một byte, để thử xem thuật toán phản ứng ra sao với dữ liệu bị sửa.
+class PatchNode : public Node {
+public:
+    PatchNode();
+
+private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<PatchNode>(); }
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    void choiceChanged() override;
+};
 class FlipBitsNode : public Node {
 public:
     FlipBitsNode();

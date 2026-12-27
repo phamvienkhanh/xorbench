@@ -54,6 +54,7 @@ enum class NodeIcon {
     Detect,
     Randomness,
     CribDrag,
+    Patch,
     Group,
     GroupInputs,
     GroupOutputs,
