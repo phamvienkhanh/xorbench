@@ -39,6 +39,12 @@ struct WireSettings {
     bool operator==(const WireSettings&) const = default;
 };
 
+// Một output được ghim, theo node hiện trên canvas (khung nhóm cho output của nhóm).
+struct WatchedPort {
+    NodeId node;
+    int port;
+};
+
 // Những gì được lưu vào file project. Thứ tự nodes là thứ tự vẽ.
 struct Project {
     Graph graph;
@@ -46,6 +52,7 @@ struct Project {
     float panX = 0;
     float panY = 0;
     float zoom = 1;
+    std::vector<WatchedPort> watched{};
     std::optional<WireSettings> wires;  // không có trong file lưu bởi bản cũ
 };
 

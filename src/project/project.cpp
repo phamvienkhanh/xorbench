@@ -184,6 +184,8 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
                  {"zoom", project.zoom},
                  {"nodes", nodes},
                  {"links", links}};
+    for (const WatchedPort& port : project.watched)
+        root["watched"].push_back({{"node", port.node}, {"port", port.port}});
     if (project.wires)
         root["settings"] = {{"wire", static_cast<int>(project.wires->style)},
                             {"flow", static_cast<int>(project.wires->flow)}};
@@ -293,6 +295,12 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
             indexOf(project.graph.find(to)->inputs(), item.at("input").get<std::string>(), &InputPort::name);
         if (project.graph.linkTo(to, input) != nullptr || !project.graph.connect(from, output, to, input))
             fail("invalid link");
+    }
+    for (const json& item : root.value("watched", json::array())) {
+        const int port = item.at("port").get<int>();
+        if (port < 0)  // số quá lớn thì chỉ không hiện, vì số port còn thay đổi theo node
+            fail("invalid watched output");
+        project.watched.push_back({ids.at(item.at("node").get<int>()), port});
     }
     return project;
 }

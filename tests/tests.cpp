@@ -3235,6 +3235,31 @@ NodeId addInside(Bench& bench, NodeId group, const std::string& name)
 }
 
 // Mọi project mẫu mở được, chạy không lỗi và cho đúng kết quả mà ghi chú trong đó nói.
+void testWatchedSaved()
+{
+    const auto& types = builtinNodes();
+    Project project;
+    const NodeId first = project.graph.add(types[typeNamed("Text")].make());
+    const NodeId hash = project.graph.add(types[typeNamed("Hash")].make());
+    project.graph.remove(first);  // id trong file khác id sau khi nạp
+    project.nodes = {{hash, typeNamed("Hash"), 0, 0}};
+    CHECK(importProject(exportProject(project, types), types).watched.empty());
+    project.watched = {{hash, 0}};
+    nlohmann::json root = nlohmann::json::parse(exportProject(project, types));
+    const Project loaded = importProject(root.dump(), types);
+    CHECK(loaded.watched.size() == 1 && loaded.watched[0].node == loaded.nodes[0].id && loaded.watched[0].port == 0);
+    const auto rejected = [&](int node, int port) {
+        root["watched"][0] = {{"node", node}, {"port", port}};
+        try {
+            importProject(root.dump(), types);
+        } catch (const std::exception&) {
+            return true;
+        }
+        return false;
+    };
+    CHECK(rejected(hash, -1) && rejected(99, 0) && !rejected(hash, 0));
+}
+
 // Dây nối hai nhóm khác nhau không vẽ được, nên file như vậy phải bị từ chối.
 void testLinkAcrossGroups()
 {
@@ -5054,6 +5079,7 @@ int main()
     testProject();
     testProjectChoices();
     testLinkAcrossGroups();
+    testWatchedSaved();
     testHash();
     testHmac();
     testRandom();

@@ -875,3 +875,8 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - app đo thời gian tính gần nhất của từng node, kể cả phần chạy nền. Từ 1 ms trở lên thì hiện ở góc phải tiêu đề của panel.
 - click vào FPS ở footbar, hoặc `Slowest nodes` trong bảng lệnh, để xem 10 node chậm nhất, kể cả node trong nhóm; click vào một dòng để tới node đó. Nhóm lặp: thời gian của mọi vòng nằm ở node Outputs của nhóm.
+
+## Bước 83: Lưu danh sách ghim
+Chi tiết đã chốt:
+- các output đã ghim được lưu trong file project và hiện lại khi mở (thay cho điều ghi ở Bước 73).
+- ghim hay bỏ ghim không tính là thay đổi chưa lưu, giống như vị trí xem và mức zoom.

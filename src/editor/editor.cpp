@@ -937,6 +937,8 @@ std::string Editor::projectText()
     evaluateAll();  // ngắt các dây ở port vừa bị ẩn
     // Project cần sở hữu graph, nên mượn graph hiện tại trong lúc xuất.
     Project project;
+    for (const PortRef& p : watchedNow())
+        project.watched.push_back({p.node, p.port});
     project.graph = std::move(graph_);
     const ViewPlace place = view_ == 0 ? ViewPlace{pan_, zoom_} : places_.at(0);
     project.panX = place.pan.x;
@@ -1104,6 +1106,8 @@ void Editor::applyProject(Project project)
     minimapDrag_.reset();
     flows_.clear();
     watched_.clear();
+    for (const WatchedPort& p : project.watched)
+        watched_.push_back({p.node, p.port});
     resizeNode_ = 0;
     resizeNote_ = 0;
     carried_.clear();
