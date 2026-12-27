@@ -751,3 +751,9 @@ Chi tiết đã chốt:
 - `Ctrl+P` hoặc `Ctrl+F` mở một ô tìm kiếm giữa màn hình, tìm chung trong: các node trên canvas (kể cả bên trong nhóm), các lệnh, theme, và các loại node để thêm.
 - gõ nhiều từ thì mục nào chứa đủ các từ mới hiện, tên bắt đầu đúng như đã gõ thì lên trước. Mũi tên và `Enter`, hoặc click.
 - chọn một node thì app mở nhóm chứa nó, chọn nó và đưa vào giữa canvas. Node thêm từ đây nằm ở giữa canvas.
+
+## Bước 62: Thu gọn và đổi độ rộng node
+Chi tiết đã chốt:
+- rê chuột vào node thì cuối thanh tiêu đề hiện mũi tên để thu gọn node còn một thanh; cũng có `Collapse` / `Expand` trong menu click phải cho nhiều node một lúc. Dây của node thu gọn dồn về giữa hai cạnh; muốn nối hay rút dây thì mở node ra.
+- kéo mép phải để đổi độ rộng, từ mặc định tới 900. Node rộng thì hiện được nhiều dữ liệu hơn. Kéo hết về bên trái thì trở lại mặc định.
+- cả hai được lưu trong project, đi theo khi chép node, và hoàn tác được.

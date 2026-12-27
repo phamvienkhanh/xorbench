@@ -42,22 +42,24 @@ int previewOutput(const Node& node)
     return 0;
 }
 
-std::string previewText(const Bytes& data, ValueType type)
+// wide: node rộng gấp mấy lần bình thường.
+std::string previewText(const Bytes& data, ValueType type, float wide)
 {
     if (data.empty())
         return "empty";
     if (type == ValueType::Text) {
         // Dòng đầu, đủ dài cho bề ngang của node.
-        const auto limit = data.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(data.size(), 64));
+        const auto limit = data.begin() + static_cast<std::ptrdiff_t>(std::min(data.size(), static_cast<std::size_t>(64 * wide)));
         return toUtf8(Bytes(data.begin(), std::find(data.begin(), limit, '\n')));
     }
     std::string text;
-    for (std::size_t i = 0; i < std::min<std::size_t>(data.size(), 6); ++i) {
+    const auto most = static_cast<std::size_t>(7 * wide - 1);
+    for (std::size_t i = 0; i < std::min(data.size(), most); ++i) {
         char hex[4];
         std::snprintf(hex, sizeof hex, "%02X ", static_cast<unsigned>(data[i]));
         text += hex;
     }
-    return data.size() > 6 ? text + "..." : text;
+    return data.size() > most ? text + "..." : text;
 }
 
 // Kích thước ghi chú, tọa độ world. File project có thể chứa số bất kỳ.
@@ -127,7 +129,7 @@ NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, floa
     if (node.body() == BodyKind::Note)
         return layoutNote(node, theme, min, scale);
     const float pad = theme.padding * scale;
-    const float width = theme.nodeWidth * scale;
+    const float width = std::max(theme.nodeWidth, view.shape.width) * scale;
     const float textSize = theme.textSize * scale;
     const float rowHeight = theme.rowHeight * scale;
     const float portTop = min.y + theme.headerHeight * scale + pad;
@@ -142,6 +144,15 @@ NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, floa
         return top;
     };
     NodeLayout layout;
+    const float header = theme.headerHeight * scale;
+    layout.toggle = {ImVec2(min.x + width - header, min.y), ImVec2(min.x + width, min.y + header)};
+    if (view.shape.collapsed) {
+        // Mọi dây dồn về giữa hai cạnh của thanh tiêu đề.
+        layout.inputY.assign(view.in.inputs().size(), min.y + header * 0.5f);
+        layout.outputY.assign(view.out.outputs().size(), min.y + header * 0.5f);
+        layout.frame = {min, ImVec2(min.x + width, min.y + header)};
+        return layout;
+    }
     const float inputBottom = placePorts(view.in.inputs(), layout.inputY);
     float y = std::max(inputBottom, placePorts(view.out.outputs(), layout.outputY));
 
@@ -191,6 +202,7 @@ NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, floa
     }
 
     layout.frame = {min, ImVec2(min.x + width, y)};
+    layout.edge = {ImVec2(min.x + width - 5.0f * scale, min.y + header), layout.frame.max};
     return layout;
 }
 
@@ -221,6 +233,8 @@ ValueType portType(const NodeView& view, bool isInput, int index)
 
 int portAt(const NodeView& view, const NodeLayout& layout, const Theme& theme, float scale, bool isInput, ImVec2 mouse)
 {
+    if (view.shape.collapsed)  // các port trùng chỗ nhau, không biết là port nào
+        return -1;
     const int count = portCount(view, isInput);
     const float radius = theme.portRadius * scale * 1.8f;
     for (int i = 0; i < count; ++i) {
@@ -322,7 +336,7 @@ void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
         }
         const std::string count = std::to_string(node.outputValue(shown).size()) + " bytes";
         draw->AddText(font, textSize, ImVec2(body.min.x, layout.countTop), theme.labelText, count.c_str());
-        const std::string text = previewText(node.outputValue(shown), type);
+        const std::string text = previewText(node.outputValue(shown), type, (layout.frame.max.x - layout.frame.min.x) / (theme.nodeWidth * scale));
         draw->AddText(font, textSize, offset(body.min, pad, (body.max.y - body.min.y - textSize) * 0.5f),
                       theme.previewText, text.c_str(), nullptr, 0.0f, &clip);
         break;
@@ -412,14 +426,15 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
     // Khung và title
     draw->AddRectFilled(min, max, theme.nodeBg, rounding);
     draw->AddRectFilled(min, ImVec2(max.x, min.y + headerHeight), withAlpha(state.accent, 60), rounding,
-                        ImDrawFlags_RoundCornersTop);
-    draw->AddLine(ImVec2(min.x, min.y + headerHeight), ImVec2(max.x, min.y + headerHeight),
+                        view.shape.collapsed ? ImDrawFlags_RoundCornersAll : ImDrawFlags_RoundCornersTop);
+    if (!view.shape.collapsed)
+        draw->AddLine(ImVec2(min.x, min.y + headerHeight), ImVec2(max.x, min.y + headerHeight),
                   withAlpha(state.accent, 160), scale);
     const float badge = 18.0f * scale;
     drawBadge(draw, theme, offset(min, pad, (headerHeight - badge) * 0.5f), badge, state.accent, state.icon);
 
     const float badgeRadius = 8.0f * scale;
-    const ImVec4 titleClip(min.x, min.y, max.x - pad - (failed ? badgeRadius * 2 + pad : 0), min.y + headerHeight);
+    const ImVec4 titleClip(min.x, min.y, max.x - pad - (view.shape.collapsed ? headerHeight - pad : 0) - (failed ? badgeRadius * 2 + pad : 0), min.y + headerHeight);
     // Tên dài (ví dụ "RSA-2048 PKCS1 Encrypt") thì thu nhỏ chữ cho vừa, tới 65% là cùng.
     const std::string title = node.label();
     const float titleX = min.x + pad * 2 + badge;
@@ -428,10 +443,21 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
     draw->AddText(font, fit, ImVec2(titleX, min.y + (headerHeight - fit) * 0.5f), theme.titleText, title.c_str(),
                   nullptr, 0.0f, &titleClip);
     if (failed) {
-        const ImVec2 c(max.x - pad - badgeRadius, min.y + headerHeight * 0.5f);
+        const bool arrow = state.hovered || view.shape.collapsed;
+        const ImVec2 c(max.x - (arrow ? headerHeight : pad) - badgeRadius, min.y + headerHeight * 0.5f);
         const ImVec2 mark = font->CalcTextSizeA(textSize, FLT_MAX, 0.0f, "!");
         draw->AddCircleFilled(c, badgeRadius, theme.error);
         draw->AddText(font, textSize, offset(c, -mark.x * 0.5f, -mark.y * 0.5f), theme.titleText, "!");
+    }
+
+    if (state.hovered || view.shape.collapsed) {
+        const ImVec2 c((layout.toggle.min.x + layout.toggle.max.x) * 0.5f, (layout.toggle.min.y + layout.toggle.max.y) * 0.5f);
+        const float h = 4.0f * scale;
+        const float side = headerHeight * 0.36f;
+        draw->AddRectFilled(offset(c, -side, -side), offset(c, side, side), theme.nodeBg, 4.0f * scale);
+        const ImVec2 right[] = {offset(c, -h * 0.5f, -h), offset(c, h * 0.5f, 0), offset(c, -h * 0.5f, h)};
+        const ImVec2 down[] = {offset(c, -h, -h * 0.5f), offset(c, 0, h * 0.5f), offset(c, h, -h * 0.5f)};
+        draw->AddPolyline(view.shape.collapsed ? right : down, 3, theme.titleText, 1.5f * scale);
     }
 
     // Viền
@@ -443,6 +469,23 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
     const float thickness = (state.selected ? theme.selectedThickness : theme.borderThickness) * scale;
     draw->AddRect(min, max, border, rounding, thickness);
 
+    if (view.shape.collapsed) {
+        for (const bool isInput : {true, false}) {
+            const int count = portCount(view, isInput);
+            const NodeId owner = isInput ? view.inputId : view.outputId;
+            int first = 0;
+            while (first < count && !portVisible(view, isInput, first))
+                ++first;
+            if (first == count)
+                continue;
+            const bool connected = std::any_of(graph.links().begin(), graph.links().end(),
+                                               [&](const Link& l) { return isInput ? l.to == owner : l.from == owner; });
+            drawPort(draw, theme, portPos(layout, isInput, first), portType(view, isInput, first), connected, scale);
+        }
+        if (view.inactive)
+            draw->AddRectFilled(min, max, withAlpha(theme.canvasBg, 150), rounding);
+        return;
+    }
     drawBody(draw, theme, graph, view, layout, state, scale);
 
     // Port và tên port
@@ -463,7 +506,7 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
             const ImVec2 c = portPos(layout, isInput, p);
             const float inset = theme.portRadius * scale + pad;
             // Tên người dùng đặt chỉ được dùng nửa bề ngang khi phía bên kia cũng có port ở hàng này.
-            const float room = theme.nodeWidth * scale * (row++ < otherRows ? 0.5f : 1.0f) - inset - pad * 0.5f;
+            const float room = (max.x - min.x) * (row++ < otherRows ? 0.5f : 1.0f) - inset - pad * 0.5f;
             const std::string name = ellipsizeEnd(
                 isInput ? view.in.inputs()[p].shownName() : view.out.outputs()[p].shownName(), textSize, room);
             const float width = font->CalcTextSizeA(textSize, FLT_MAX, 0.0f, name.c_str()).x;

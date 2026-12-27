@@ -265,7 +265,7 @@ std::set<NodeId> copyNodes(const Graph& source, std::vector<ProjectNode> from, c
         copyState(*source.nodes().at(p.id), *target.find(id));
         copies[p.id] = id;
         const float move = top.contains(p.id) ? shift : 0.0f;
-        to.push_back({id, p.type, p.x + move, p.y + move, p.group});
+        to.push_back({id, p.type, p.x + move, p.y + move, p.group, p.shape});
     }
     for (ProjectNode& p : to) {
         const auto original = std::find_if(copies.begin(), copies.end(), [&](const auto& c) { return c.second == p.id; });

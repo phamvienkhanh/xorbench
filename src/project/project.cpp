@@ -162,6 +162,10 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
                          {"stored", toHex(node.stored())}});
         if (placed.group != 0)
             nodes.back()["group"] = placed.group;
+        if (placed.shape.width > 0)
+            nodes.back()["width"] = placed.shape.width;
+        if (placed.shape.collapsed)
+            nodes.back()["collapsed"] = true;
         if (!node.name().empty())
             nodes.back()["name"] = node.name();
     }
@@ -215,6 +219,8 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
         if (!ids.emplace(item.at("id").get<int>(), id).second)
             fail("duplicate node id");
         project.nodes.push_back({id, type, loadCoordinate(item.at("x")), loadCoordinate(item.at("y"))});
+        project.nodes.back().shape = {item.contains("width") ? std::clamp(loadCoordinate(item.at("width")), 0.0f, maxNodeWidth) : 0.0f,
+                                      item.value("collapsed", false)};
 
         Node& node = *project.graph.find(id);
         // Lựa chọn quyết định kiểu của port nên phải nạp trước giá trị input.

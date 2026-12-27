@@ -55,6 +55,33 @@ void Editor::resizeNote(ImVec2 origin)
         resizeNote_ = 0;
 }
 
+// Kéo mép phải để đổi độ rộng node; kéo hết về bên trái thì trở lại độ rộng mặc định.
+void Editor::resizeNode(ImVec2 origin)
+{
+    const auto it = std::find_if(placed_.begin(), placed_.end(), [this](const Placed& p) { return p.id == resizeNode_; });
+    if (it != placed_.end()) {
+        const float width = (ImGui::GetMousePos().x - origin.x) / worldScale() + grab_.x - it->pos.x;
+        it->shape.width = width < theme_.nodeWidth + 4.0f ? 0.0f : std::min(std::round(width), maxNodeWidth);
+    }
+    if (it == placed_.end() || !ImGui::IsMouseDown(ImGuiMouseButton_Left))
+        resizeNode_ = 0;
+}
+
+bool Editor::allCollapsed() const
+{
+    return std::all_of(placed_.begin(), placed_.end(),
+                       [this](const Placed& p) { return !selection_.contains(p.id) || isNote(p.id) || p.shape.collapsed; });
+}
+
+// Thu gọn các node đang chọn, hoặc mở ra nếu mọi node đều đã thu gọn.
+void Editor::collapseSelected()
+{
+    const bool collapse = !allCollapsed();
+    for (Placed& p : placed_)
+        if (selection_.contains(p.id) && !isNote(p.id))
+            p.shape.collapsed = collapse;
+}
+
 // Click được xét từ node trên cùng xuống: port, rồi phần thân, rồi khung.
 void Editor::handleCanvasClick(ImVec2 origin)
 {
@@ -89,6 +116,11 @@ void Editor::handleCanvasClick(ImVec2 origin)
             }
         } else if (output >= 0) {
             wireDrag_ = WireDrag{view.outputId, output, false};
+        } else if (node.body() != BodyKind::Note && layout.toggle.contains(mouse)) {
+            placed_.back().shape.collapsed = !placed.shape.collapsed;
+        } else if (layout.edge.contains(mouse)) {
+            resizeNode_ = id;
+            grab_ = ImVec2((layout.frame.max.x - mouse.x) / worldScale(), 0);
         } else if (!view.action.empty() && layout.action.contains(mouse)) {
             if (view.canAct)
                 runAction(id);
@@ -149,7 +181,7 @@ std::optional<Editor::PortRef> Editor::wireTarget(ImVec2 origin) const
         const NodeId owner = isInput ? view.inputId : view.outputId;
         const NodeLayout layout =
             layoutNode(view, theme_, offset(origin, it->pos.x * worldScale(), it->pos.y * worldScale()), worldScale());
-        for (int i = 0; i < portCount(view, isInput); ++i) {
+        for (int i = 0; !view.shape.collapsed && i < portCount(view, isInput); ++i) {
             const float d = distance(portPos(layout, isInput, i), mouse);
             if (d < best && acceptsWire(owner, i)) {
                 best = d;

@@ -43,6 +43,7 @@ struct NodeView {
     std::string message;
     bool failed;
     bool inactive;
+    NodeShape shape{};
     std::string action{};  // chữ trên nút hành động, rỗng = không có nút
     bool canAct = false;
 };
@@ -70,6 +71,7 @@ private:
         int type;    // chỉ số trong types_
         ImVec2 pos;  // tọa độ world
         NodeId group = 0;  // nhóm chứa node, 0 = ngoài cùng
+        NodeShape shape{};
     };
 
     struct ViewPlace {
@@ -302,6 +304,9 @@ private:
     void moveSelected(ImVec2 origin);
     void startDrag(NodeId id);
     void resizeNote(ImVec2 origin);
+    void resizeNode(ImVec2 origin);
+    bool allCollapsed() const;
+    void collapseSelected();
     bool isNote(NodeId id) const { return graph_.nodes().at(id)->body() == BodyKind::Note; }
     void runAction(NodeId id);
     void evaluateAll();
@@ -370,6 +375,7 @@ private:
     bool propertiesCollapsed_ = false;  // người dùng đã đóng panel bằng nút
     bool propertiesShown_ = false;
 
+    NodeId resizeNode_ = 0;             // đang kéo mép phải của node này
     NodeId dropped_ = 0;                // node vừa được thả xuống, có thể trúng một dây
     std::optional<WireDrag> wireDrag_;
     NodeId dragNode_ = 0;

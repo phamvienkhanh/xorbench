@@ -49,6 +49,8 @@ void Editor::openPalette()
         command("Group selected nodes", "Ctrl+G", [this] { groupSelected(); });
         command("Duplicate selected nodes", "", [this] { duplicateSelected(); });
     }
+    if (!selection_.empty())
+        command(allCollapsed() ? "Expand selected nodes" : "Collapse selected nodes", "", [this] { collapseSelected(); });
     command("Show or hide the node library", "", [this] { toggleLibrary(); });
     command("Show or hide the properties panel", "", [this] { propertiesCollapsed_ = !propertiesCollapsed_; });
     command("Settings", "", [this] { openSettings_ = true; });

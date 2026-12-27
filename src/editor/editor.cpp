@@ -154,7 +154,7 @@ void Editor::updatePropertiesVisibility(float canvasWidth)
     if (selection_.size() == 1) {
         const auto it = std::find_if(placed_.begin(), placed_.end(),
                                      [this](const Placed& p) { return selection_.contains(p.id); });
-        const float hidden = it->pos.x + pan_.x + theme_.nodeWidth + 24.0f - canvasWidth;
+        const float hidden = it->pos.x + pan_.x + std::max(theme_.nodeWidth, it->shape.width) + 24.0f - canvasWidth;
         pan_.x -= std::max(hidden, 0.0f);
     }
 }
@@ -300,7 +300,7 @@ NodeView Editor::viewOf(const Placed& p) const
     bool canAct = node.canAct();
     const auto view = [&](NodeId input, NodeId output, std::string message, bool failed, bool inactive) {
         return NodeView{p.id,   input,  output,  node, *graph_.nodes().at(input), *graph_.nodes().at(output),
-                        std::move(message), failed, inactive, action, canAct};
+                        std::move(message), failed, inactive, p.shape, action, canAct};
     };
     if (node.groupRole() == GroupRole::Shell) {
         const NodeId in = endOf(graph_, placed_, p.id, GroupRole::Inputs);
@@ -490,7 +490,7 @@ std::vector<ProjectNode> Editor::projectNodes() const
 {
     std::vector<ProjectNode> nodes;
     for (const Placed& p : placed_)
-        nodes.push_back({p.id, p.type, p.pos.x, p.pos.y, p.group});
+        nodes.push_back({p.id, p.type, p.pos.x, p.pos.y, p.group, p.shape});
     return nodes;
 }
 
@@ -529,7 +529,7 @@ void Editor::restorePlaced(const std::vector<ProjectNode>& nodes)
     queue_.clear();  // các node vừa đổi, đừng chạy tiếp việc của trạng thái cũ
     placed_.clear();
     for (const ProjectNode& node : nodes)
-        placed_.push_back({node.id, node.type, ImVec2(node.x, node.y), node.group});
+        placed_.push_back({node.id, node.type, ImVec2(node.x, node.y), node.group, node.shape});
     // Nhóm đang mở có thể vừa biến mất.
     if (view_ != 0 && graph_.find(view_) == nullptr)
         showGroup(0);

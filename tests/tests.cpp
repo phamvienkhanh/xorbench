@@ -2356,6 +2356,31 @@ void testArrange()
         std::printf("arrange 2000 nodes: %.2f s\n", seconds);
 }
 
+void testNodeShape()
+{
+    Bench bench;
+    const NodeId id = bench.add("Text");
+    bench.record();
+    bench.placed[0].shape = {350, true};
+    bench.record();
+    bench.undo();
+    CHECK(bench.placed[0].shape == NodeShape{});
+    bench.redo();
+    CHECK((bench.placed[0].shape == NodeShape{350, true}));
+
+    Project project;
+    project.nodes.push_back({project.graph.add(builtinNodes()[static_cast<std::size_t>(bench.placed[0].type)].make()), bench.placed[0].type, 1, 2, 0, {350, true}});
+    const std::string text = exportProject(project, builtinNodes());
+    CHECK((importProject(text, builtinNodes()).nodes[0].shape == NodeShape{350, true}));
+    nlohmann::json json = nlohmann::json::parse(text);
+    json["nodes"][0]["width"] = 99999;
+    CHECK(importProject(json.dump(), builtinNodes()).nodes[0].shape.width == maxNodeWidth);
+    json["nodes"][0].erase("width");
+    json["nodes"][0].erase("collapsed");
+    CHECK(importProject(json.dump(), builtinNodes()).nodes[0].shape == NodeShape{});
+    CHECK(bench.graph.find(id) != nullptr);
+}
+
 void testDetect()
 {
     Graph graph;
@@ -4678,6 +4703,7 @@ int main()
     testFittingPort();
     testWireGap();
     testArrange();
+    testNodeShape();
     testDetect();
     testRandomness();
     testStatistics();

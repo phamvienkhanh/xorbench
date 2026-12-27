@@ -12,12 +12,23 @@
 inline constexpr float minZoom = 0.25f;
 inline constexpr float maxZoom = 3.0f;
 
+inline constexpr float maxNodeWidth = 900;
+
+// Hình dạng node do người dùng chỉnh.
+struct NodeShape {
+    float width = 0;  // 0 = độ rộng mặc định
+    bool collapsed = false;  // chỉ còn thanh tiêu đề
+
+    bool operator==(const NodeShape&) const = default;
+};
+
 struct ProjectNode {
     NodeId id;
     int type;  // chỉ số trong danh sách loại node
     float x;
     float y;
     NodeId group = 0;  // khung của nhóm chứa node, 0 = ngoài cùng
+    NodeShape shape{};
 };
 
 // Phần settings đi theo project: cách hiện dây.

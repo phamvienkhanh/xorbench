@@ -59,6 +59,7 @@ ctest --preset debug
 - Giữ `Space` và kéo chuột để di chuyển canvas; click hoặc kéo trên minimap để nhảy tới vùng khác.
 - Lăn chuột trên canvas để zoom quanh con trỏ; thanh `- 100% +` phía trên minimap cũng zoom được, click vào số phần trăm để về 100%.
 - Click phải vào node: nhân bản, ngắt mọi dây, xóa. Click phải vào nền canvas: thêm node, có ô tìm kiếm (gõ tên rồi `Enter` để thêm kết quả đầu tiên).
+- Mũi tên ở cuối thanh tiêu đề (hiện khi rê chuột vào node) thu gọn node chỉ còn tiêu đề; kéo mép phải của node để đổi độ rộng.
 - Chọn node thì các dây của node sáng lên, các dây khác mờ đi.
 - Panel thuộc tính hiện khi có node được chọn; nút mũi tên ở hai mép canvas để đóng/mở panel.
 - Click tên project ở footbar: New (`Ctrl+N`), Open (`Ctrl+O`), Save (`Ctrl+S`), Save As (`Ctrl+Shift+S`). Chấm tròn cạnh tên là có thay đổi chưa lưu.

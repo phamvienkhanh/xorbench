@@ -148,6 +148,8 @@ void Editor::drawCanvas()
     }
     if (resizeNote_ != 0)
         resizeNote(origin);
+    if (resizeNode_ != 0)
+        resizeNode(origin);
     if (wireDrag_ && !ImGui::IsMouseDown(ImGuiMouseButton_Left))
         finishWireDrag(origin);
 
@@ -253,12 +255,17 @@ void Editor::drawCanvas()
             types_[p.type].icon,
             selection_.contains(p.id),
             textEdit_ == p.id,
+            hovered && !ImGui::IsMouseDown(ImGuiMouseButton_Left) && layout.frame.contains(mousePos),
             hex_.node == p.id && graph_.linkTo(p.id, hex_.input) == nullptr ? &hex_.cursor : nullptr,
         };
         drawNode(draw, theme_, graph_, view, layout, state, worldScale());
 
+        if (resizeNode_ == p.id
+            || (state.hovered && layout.edge.contains(mousePos) && portAt(view, layout, theme_, worldScale(), false, mousePos) < 0))
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+
         // Port nhận được dây đang kéo sáng dần khi chuột lại gần, sáng nhất khi dây đã hút vào.
-        if (wireDrag_) {
+        if (wireDrag_ && !view.shape.collapsed) {
             const bool isInput = !wireDrag_->fromInput;
             const NodeId owner = isInput ? view.inputId : view.outputId;
             for (int i = 0; i < portCount(view, isInput); ++i) {
@@ -274,7 +281,7 @@ void Editor::drawCanvas()
 
         if (textEdit_ != p.id)
             continue;
-        if (graph_.linkTo(p.id, 0) != nullptr) {
+        if (graph_.linkTo(p.id, 0) != nullptr || view.shape.collapsed) {
             textEdit_ = 0;
             continue;
         }

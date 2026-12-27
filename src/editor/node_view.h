@@ -29,6 +29,8 @@ struct NodeLayout {
     float countTop = 0;  // nhãn số byte, phía trên lưới hex hoặc preview
     Box body{};          // nút đường dẫn, lưới hex, ô text hoặc preview
     Box action{};
+    Box toggle{};        // mũi tên thu gọn ở cuối thanh tiêu đề
+    Box edge{};          // mép phải, kéo để đổi độ rộng
     Box message{};       // lỗi, đang chờ hoặc trạng thái
 };
 
@@ -37,6 +39,7 @@ struct NodeState {
     NodeIcon icon;
     bool selected;
     bool editingText;
+    bool hovered;
     const HexCursor* hex;  // nullptr nếu không ô nào của node đang được nhập
 };
 

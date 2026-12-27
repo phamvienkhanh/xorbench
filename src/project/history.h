@@ -44,6 +44,7 @@ private:
         float x;
         float y;
         NodeId group;
+        NodeShape shape;
         std::string name;
         std::vector<int> choices;
         std::vector<Bytes> locals;
