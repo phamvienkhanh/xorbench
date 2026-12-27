@@ -217,13 +217,18 @@ void Editor::copySelected()
     ImGui::SetClipboardText(exportProject(copied, types_).c_str());
 }
 
-void Editor::copyReport()
+std::string Editor::reportText() const
 {
     std::set<NodeId> ids = selection_;
     if (ids.empty())
         for (const Placed& p : placed_)
             ids.insert(p.id);
-    ImGui::SetClipboardText(projectReport(graph_, projectNodes(), ids, projectName(), [this](NodeId id) { return titleOf(id); }).c_str());
+    return projectReport(graph_, projectNodes(), ids, projectName(), [this](NodeId id) { return titleOf(id); });
+}
+
+void Editor::copyReport()
+{
+    ImGui::SetClipboardText(reportText().c_str());
     notify(selection_.empty() ? "Report copied" : "Report of the selected nodes copied", false);
 }
 

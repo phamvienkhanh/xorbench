@@ -384,11 +384,14 @@ void Editor::drawProjectMenu(ImVec2 corner)
         if (ImGui::MenuItem("Save As...", "Ctrl+Shift+S"))
             command_ = ProjectCommand::SaveAs;
         if (ImGui::MenuItem("Export image..."))
-            wantPicture_ = true;
+            askPicture(false);
+        const char* const reported = selection_.empty() ? "every node" : "the selected nodes";
         if (ImGui::MenuItem("Copy report"))
             copyReport();
-        ImGui::SetItemTooltip("Markdown text with the settings and values of %s",
-                              selection_.empty() ? "every node" : "the selected nodes");
+        ImGui::SetItemTooltip("Markdown text with the settings and values of %s", reported);
+        if (ImGui::MenuItem("Save report..."))
+            askPicture(true);
+        ImGui::SetItemTooltip("A Markdown file about %s, with an image of the diagram next to it", reported);
         ImGui::EndPopup();
     }
     ImGui::PopStyleVar();

@@ -71,6 +71,10 @@ bool Editor::openProjectDialog(DialogPurpose purpose)
         saveFile_ = std::make_unique<pfd::save_file>("Export image", projectName() + ".png", std::vector<std::string>{"PNG image", "*.png", "All files", "*"});
         return true;
     }
+    if (purpose == DialogPurpose::SaveReport) {
+        saveFile_ = std::make_unique<pfd::save_file>("Save report", projectName() + ".md", std::vector<std::string>{"Markdown", "*.md", "All files", "*"});
+        return true;
+    }
     const std::vector<std::string> filters = {"XorBench project", "*.json", "All files", "*"};
     if (purpose == DialogPurpose::OpenProject)
         openFile_ = std::make_unique<pfd::open_file>("Open project", projectFile_.string(), filters);
@@ -78,6 +82,31 @@ bool Editor::openProjectDialog(DialogPurpose purpose)
         saveFile_ = std::make_unique<pfd::save_file>("Save project",
                                                      suggestedSavePath(projectFile_.string(), "project.json"), filters);
     return true;
+}
+
+// Hỏi chỗ lưu cho data.
+void Editor::saveExport(DialogPurpose purpose, std::string data)
+{
+    if (!openFile_ && !saveFile_) {  // không thì hộp thoại đang mở vẫn cần dữ liệu của nó
+        exported_ = std::move(data);
+        report_ = purpose == DialogPurpose::SaveReport ? reportText() : "";
+    }
+    openProjectDialog(purpose);
+}
+
+void Editor::saveReport(const std::string& path)
+{
+    const std::filesystem::path file(path);
+    const std::string picture = file.stem().string() + "-diagram.png";
+    bool saved = true;
+    if (!exported_.empty()) {
+        saved = replaceFile(file.parent_path() / picture, exported_);
+        report_.insert(report_.find('\n') + 1, "\n![Diagram](<" + picture + ">)\n");  // ngay dưới tên project
+    }
+    saved = saved && replaceFile(file, report_);
+    notify((!saved ? "Cannot write " : exported_.empty() ? "Saved without the diagram: " : "Saved ") + path, !saved);
+    exported_.clear();
+    report_.clear();
 }
 
 void Editor::pollDialog()
@@ -115,6 +144,9 @@ void Editor::finishDialog(const std::string& path)
         exported_.clear();
         break;
     }
+    case DialogPurpose::SaveReport:
+        saveReport(path);
+        break;
     case DialogPurpose::SaveProject: {
         const bool saved = saveTo(path);
         if (savingPending_)

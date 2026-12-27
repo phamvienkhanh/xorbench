@@ -113,8 +113,7 @@ void Editor::drawBytesPage(const Bytes& data)
         if (chosen || ImGui::MenuItem("All bytes")) {
             const std::ptrdiff_t size = static_cast<std::ptrdiff_t>(chosen ? count : data.size());
             const auto first = chosen ? from : data.begin();
-            exported_.assign(first, first + size);
-            openProjectDialog(DialogPurpose::SaveBytes);
+            saveExport(DialogPurpose::SaveBytes, std::string(first, first + size));
         }
         ImGui::EndPopup();
     }

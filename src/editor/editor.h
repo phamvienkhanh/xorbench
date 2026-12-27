@@ -267,6 +267,7 @@ private:
         SaveCsv,
         SaveBytes,
         SavePicture,
+        SaveReport,
     };
 
     enum class ProjectCommand {
@@ -470,7 +471,11 @@ private:
     bool openProjectDialog(DialogPurpose purpose);
     void finishDialog(const std::string& path);
     std::string projectName() const;
-    void copyReport();  // các node đang chọn, hoặc cả project
+    std::string reportText() const;  // các node đang chọn, hoặc cả project
+    void copyReport();
+    void saveReport(const std::string& path);  // kèm ảnh sơ đồ ở file bên cạnh
+    void askPicture(bool forReport) { wantPicture_ = true; wantReport_ = forReport; }
+    void saveExport(DialogPurpose purpose, std::string data);
     bool isModified() const { return !history_.isSaved(graph_, projectNodes()) || marked_ != savedMarks_; }
     void runCommand(ProjectCommand command);
     std::optional<Project> readProject(const std::filesystem::path& path);
@@ -604,8 +609,10 @@ private:
     CribShown crib_;
     ComparedShown compared_;
     bool wantPicture_ = false;
+    bool wantReport_ = false;  // ảnh sắp vẽ là của báo cáo
     std::unique_ptr<Picture> picture_;
     std::string exported_;  // ảnh, bảng hoặc dữ liệu chờ người dùng chọn chỗ lưu
+    std::string report_;    // báo cáo chờ lưu cùng ảnh trong exported_
     int copyFormat_ = 0;    // CopyFormat, giữ nguyên khi mở cửa sổ khác
     std::vector<std::string> droppedFiles_;
     bool redraw_ = false;  // canvas vừa đổi mà không có phím hay chuột, cần vẽ thêm một frame

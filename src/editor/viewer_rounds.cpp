@@ -33,8 +33,8 @@ void Editor::drawRounds()
     ImGui::SameLine();
     if (ImGui::Button("Export CSV...")) {
         // Đang ở trang biểu đồ thì các hàng của bảng có thể chưa được lọc lại.
-        exported_ = toCsv(table, rounds_.sorted ? rounds_.rows : pickRows(table, rounds_.filter, rounds_.hideFailed && failures, RoundColumn, false));
-        openProjectDialog(DialogPurpose::SaveCsv);
+        saveExport(DialogPurpose::SaveCsv,
+                   toCsv(table, rounds_.sorted ? rounds_.rows : pickRows(table, rounds_.filter, rounds_.hideFailed && failures, RoundColumn, false)));
     }
     ImGui::SameLine();
     ImGui::TextDisabled("%lld rounds%s", static_cast<long long>(result->ran), table.cut ? ", later rounds are not kept" : "");

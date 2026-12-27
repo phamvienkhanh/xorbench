@@ -139,7 +139,9 @@ void Editor::frame(float scale)
         runCommand(*std::exchange(command_, std::nullopt));
     if (std::exchange(wantPicture_, false)) {
         picture_ = makePicture();
-        if (!picture_)
+        if (!picture_ && wantReport_)
+            saveExport(DialogPurpose::SaveReport, "");  // vẫn lưu được phần chữ
+        else if (!picture_)
             notify(std::any_of(placed_.begin(), placed_.end(), [this](const Placed& p) { return shown(p); })
                        ? "The nodes are too far apart for one image"
                        : "There is nothing to export", true);

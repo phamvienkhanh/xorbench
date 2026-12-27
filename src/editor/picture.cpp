@@ -108,6 +108,5 @@ std::unique_ptr<Picture> Editor::makePicture() const
 void Editor::savePicture(const Bytes& rgb, int width, int height)
 {
     const Bytes png = encodePng(rgb, width, height);
-    exported_.assign(png.begin(), png.end());
-    openProjectDialog(DialogPurpose::SavePicture);
+    saveExport(wantReport_ ? DialogPurpose::SaveReport : DialogPurpose::SavePicture, std::string(png.begin(), png.end()));
 }

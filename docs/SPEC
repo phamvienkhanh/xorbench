@@ -1186,3 +1186,10 @@ Chi tiết đã chốt:
 
 Chi tiết đã chốt:
 - đi qua một nhóm thì chọn cả nhóm, không vào bên trong.
+
+## Bước 126: Lưu báo cáo ra file
+- menu project và `Ctrl+P` có `Save report...`: lưu nội dung của `Copy report` thành file `.md`, kèm ảnh sơ đồ.
+- ảnh nằm cùng thư mục, tên là tên báo cáo thêm `-diagram.png`, và được chèn ngay dưới tên project trong báo cáo.
+- ảnh là sơ đồ đang xem: đang ở trong một nhóm thì là sơ đồ của nhóm đó.
+- không vẽ được ảnh vì các node nằm quá xa nhau thì vẫn lưu phần chữ, và thông báo ghi rõ là không có sơ đồ.
+- sửa lỗi: đang mở một hộp thoại lưu mà bấm lưu thứ khác thì file đầu tiên nhận nhầm nội dung của lần sau.
