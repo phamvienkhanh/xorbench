@@ -569,6 +569,16 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
     }
 }
 
+std::string timeText(double milliseconds)
+{
+    char text[32];
+    if (milliseconds >= 1000)
+        std::snprintf(text, sizeof text, "%.1f s", milliseconds / 1000);
+    else
+        std::snprintf(text, sizeof text, milliseconds < 10 ? "%.1f ms" : "%.0f ms", milliseconds);
+    return text;
+}
+
 bool toggleSwitch(const char* label, bool* value)
 {
     const float height = ImGui::GetFrameHeight();

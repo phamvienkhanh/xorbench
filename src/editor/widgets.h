@@ -45,4 +45,5 @@ void drawByteChart(ImDrawList* draw, const Theme& theme, ImVec2 min, ImVec2 max,
 void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU32 color, NodeIcon icon);
 
 // Một hàng rộng hết panel: nhãn bên trái, công tắc bên phải.
+std::string timeText(double milliseconds);  // "0.4 ms", "12 ms", "1.5 s"
 bool toggleSwitch(const char* label, bool* value);

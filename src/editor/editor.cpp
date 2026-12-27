@@ -59,7 +59,7 @@ void Editor::applyTheme()
 
 double Editor::waitTime() const
 {
-    if (animating_ || redraw_ || !droppedFiles_.empty() || !queue_.empty() || command_ || openGroup_ || paletteRun_ || palette_.open || openSettings_ || ImGui::IsAnyMouseDown())
+    if (animating_ || redraw_ || !droppedFiles_.empty() || !queue_.empty() || command_ || openGroup_ || paletteRun_ || palette_.open || openSettings_ || openSlowNodes_ || ImGui::IsAnyMouseDown())
         return 0;
     const bool busy = std::any_of(graph_.nodes().begin(), graph_.nodes().end(), [](const auto& n) { return n.second->busy(); });
     if (busy || bytes_.studying.valid() || bytes_.mapping.valid() || openFile_ || saveFile_)

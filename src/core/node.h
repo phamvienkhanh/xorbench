@@ -152,6 +152,7 @@ public:
     unsigned revision() const { return revision_; }  // tăng mỗi khi output đổi
     std::uint64_t computed() const { return computed_; }  // mốc của lần tính gần nhất, lần sau luôn lớn hơn lần trước
     bool busy() const { return job_.valid(); }  // đang chạy nền
+    double took() const { return took_; }  // thời gian của lần tính gần nhất, mili giây, kể cả phần chạy nền
     bool waiting() const { return waiting_; }  // node phía trước đang lỗi
     bool inactive() const { return inactive_; }  // nằm ở nhánh không được chọn
     virtual bool canAct() const { return !waiting_ && !inactive_ && !busy(); }
@@ -294,7 +295,13 @@ protected:
     // Chạy work ở luồng khác. work không được đụng tới node, và nên dừng sớm khi được yêu cầu.
     void startJob(std::function<JobResult(std::stop_token)> work)
     {
-        job_ = std::async(std::launch::async, std::move(work), stop_.get_token());
+        jobTime_ = std::make_shared<double>(0.0);
+        job_ = std::async(std::launch::async, [work = std::move(work), time = jobTime_](std::stop_token stop) {
+            const auto start = std::chrono::steady_clock::now();
+            JobResult result = work(std::move(stop));
+            *time = millisecondsSince(start);
+            return result;
+        }, stop_.get_token());
     }
 
     // Được gọi khi việc chạy nền xong. Mặc định kết quả trở thành stored().
@@ -360,7 +367,11 @@ private:
     {
         std::unique_ptr<Node> twin = !away_ && !ready_ && !longInput() ? nullptr : makeTwin();
         if (twin == nullptr) {
+            const auto start = std::chrono::steady_clock::now();
             error_ = compute(connected, out);
+            // Ngay sau việc chạy nền, compute() chỉ đưa kết quả của việc đó ra.
+            if (!std::exchange(jobDelivers_, false) && !busy())
+                took_ = millisecondsSince(start);
             return;
         }
         Request wanted = request(connected);
@@ -374,6 +385,7 @@ private:
             // Phần lớn xong ngay, chờ một chút để giao diện không nháy.
             if (job_.wait_for(std::chrono::milliseconds(5)) == std::future_status::ready) {
                 job_.get();
+                took_ = *jobTime_;
                 ready_ = std::move(away_);
             }
             wanted = request(connected);
@@ -424,13 +436,20 @@ private:
         if (!job_.valid() || job_.wait_for(std::chrono::seconds(0)) != std::future_status::ready)
             return;
         JobResult result = job_.get();
+        took_ = *jobTime_;
         if (away_) {
             ready_ = std::move(away_);
             dirty_ = true;
             return;
         }
         status_.clear();
+        jobDelivers_ = true;
         jobDone(std::move(result));
+    }
+
+    static double millisecondsSince(std::chrono::steady_clock::time_point start)
+    {
+        return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     }
 
     // Giữ việc của node đã xóa tới khi nó xong; lúc thoát app thì chờ.
@@ -470,6 +489,9 @@ private:
 
     std::stop_source stop_;
     std::future<JobResult> job_;
+    std::shared_ptr<double> jobTime_;  // đọc được khi job_ đã xong
+    bool jobDelivers_ = false;
+    double took_ = 0;
     std::shared_ptr<Away> away_;   // đang tính ở nền
     std::shared_ptr<Away> ready_;  // đã tính xong, chờ evaluate() nhận
 };

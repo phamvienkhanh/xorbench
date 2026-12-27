@@ -4321,6 +4321,45 @@ void testLibrary()
 }
 
 // Bản sao của Write File không tự ghi file.
+// Thời gian tính gồm cả việc chạy nền, và không bị lần đưa kết quả ra ghi đè.
+void testTook()
+{
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId text = bench.add("Text");
+    const NodeId kdf = bench.add("KDF");
+    const NodeId hash = bench.add("Hash");
+    graph.find(text)->setLocal(0, toBytes("password"));
+    choose(*graph.find(kdf), "PBKDF2");
+    CHECK(graph.connect(text, 0, kdf, 0));
+    for (int i = 0; i < static_cast<int>(graph.find(kdf)->numbers().size()); ++i)
+        if (graph.find(kdf)->numbers()[i].label == "iterations")
+            graph.find(kdf)->setNumber(i, 300000);
+    for (int i = 0; i < static_cast<int>(graph.find(kdf)->inputs().size()); ++i)
+        if (graph.find(kdf)->inputs()[i].name == "salt")
+            graph.find(kdf)->setLocal(i, toBytes("salt salt"));
+    evaluate(graph);
+    for (int i = 0; i < 1000 && graph.find(kdf)->busy(); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        evaluate(graph);
+    }
+    CHECK(graph.find(kdf)->error().empty() && !graph.find(kdf)->outputValue(0).empty());
+    CHECK(graph.find(kdf)->took() > 5 && graph.find(text)->took() < 5);
+
+    // Dữ liệu dài được tính ở luồng khác.
+    CHECK(graph.connect(kdf, 0, hash, 0));
+    evaluate(graph);
+    CHECK(graph.find(hash)->took() < 5);
+    graph.find(hash)->setLocal(0, Bytes(std::size_t{64} << 20, 7));
+    graph.disconnect(hash, 0);
+    evaluate(graph);
+    for (int i = 0; i < 1000 && graph.find(hash)->busy(); ++i) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        evaluate(graph);
+    }
+    CHECK(!graph.find(hash)->outputValue(0).empty() && graph.find(hash)->took() > 5);
+}
+
 void testChangeType()
 {
     Bench bench;
@@ -5072,6 +5111,7 @@ int main()
     testGroupFiles();
     testCopyAutoWrite();
     testChangeType();
+    testTook();
     testLibrary();
     testDrafts();
     testAnalyze();

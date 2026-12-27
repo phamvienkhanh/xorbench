@@ -870,3 +870,8 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - cửa sổ `Inspect` có thêm trang `Picture`: mỗi byte là một điểm, chọn được số byte mỗi hàng, cỡ điểm, và tô theo giá trị (đen tới trắng) hoặc theo loại byte (00, text, điều khiển, từ 80, FF).
 - rê chuột để xem vị trí và giá trị, click để tới byte đó ở trang `Bytes`. Dữ liệu dài thì hiện 4 MB đầu.
+
+## Bước 82: Node nào chậm
+Chi tiết đã chốt:
+- app đo thời gian tính gần nhất của từng node, kể cả phần chạy nền. Từ 1 ms trở lên thì hiện ở góc phải tiêu đề của panel.
+- click vào FPS ở footbar, hoặc `Slowest nodes` trong bảng lệnh, để xem 10 node chậm nhất, kể cả node trong nhóm; click vào một dòng để tới node đó. Nhóm lặp: thời gian của mọi vòng nằm ở node Outputs của nhóm.

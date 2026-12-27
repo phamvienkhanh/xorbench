@@ -263,6 +263,7 @@ private:
     void drawFooter();
     void drawProjectMenu(ImVec2 corner);
     void drawSettings();
+    void drawSlowNodes(ImVec2 corner);
     void showShortcuts();
     void openPalette();
     void drawPalette();
@@ -491,6 +492,7 @@ private:
     Palette palette_;
     std::function<void()> paletteRun_;  // mục vừa chọn, chạy ở đầu frame sau
     bool openSettings_ = false;
+    bool openSlowNodes_ = false;
     RoundsShown rounds_;
     BytesShown bytes_;
     std::string exported_;  // bảng hoặc dữ liệu chờ người dùng chọn chỗ lưu

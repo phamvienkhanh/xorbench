@@ -272,8 +272,15 @@ void Editor::drawPanelHeader(NodeId id, Node& node)
     } else {
         draw->AddText(ImGui::GetFont(), 17.0f * scale_, ImVec2(textX, pos.y), theme_.titleText, node.label().c_str());
     }
+    const std::string& detail = named && !node.name().empty() ? node.label() : types_[type].description;
     draw->AddText(ImVec2(textX, pos.y + badge - ImGui::GetFontSize()), theme_.previewText,
-                  (named && !node.name().empty() ? node.label() : types_[type].description).c_str());
+                  detail.c_str());
+    // Thời gian tính, khi đáng kể và còn chỗ.
+    if (const std::string time = timeText(node.took()); node.took() >= 1) {
+        const float timeX = pos.x + ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize(time.c_str()).x;
+        if (timeX > textX + ImGui::CalcTextSize(detail.c_str()).x + 10.0f * scale_)
+            draw->AddText(ImVec2(timeX, pos.y + badge - ImGui::GetFontSize()), theme_.previewText, time.c_str());
+    }
     ImGui::Dummy(ImVec2(0, badge));
     ImGui::Separator();
 }

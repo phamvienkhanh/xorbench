@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "editor/editor.h"
+#include "editor/node_view.h"
 #include "editor/widgets.h"
 #include "project/samples.h"
 
@@ -251,6 +252,10 @@ void Editor::drawFooter()
             frameTime_ = frameTime_ == 0 ? last : frameTime_ * 0.95f + last * 0.05f;
         const float fps = frameTime_ > 0 ? 1.0f / frameTime_ : 0.0f;
         std::snprintf(text, sizeof text, "%.0f FPS  %.1f ms", fps, frameTime_ * 1000.0f);
+        const float width = ImGui::CalcTextSize(text).x + pad * 2;
+        if (button("##fps", right - width, width))
+            openSlowNodes_ = true;
+        ImGui::SetItemTooltip("Click to see the slowest nodes");
         label(text);
     }
     if (selection_.empty())
@@ -260,6 +265,7 @@ void Editor::drawFooter()
     label(text);
 
     drawProjectMenu(ImVec2(menuX, min.y));
+    drawSlowNodes(ImVec2(min.x + size.x, min.y));
     drawSettings();
     drawViewer();
     drawPalette();
@@ -305,6 +311,40 @@ void Editor::drawProjectMenu(ImVec2 corner)
             command_ = ProjectCommand::Save;
         if (ImGui::MenuItem("Save As...", "Ctrl+Shift+S"))
             command_ = ProjectCommand::SaveAs;
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar();
+}
+
+// Những node tốn nhiều thời gian nhất trong lần tính gần nhất của chúng, kể cả node trong nhóm.
+void Editor::drawSlowNodes(ImVec2 corner)
+{
+    if (std::exchange(openSlowNodes_, false))
+        ImGui::OpenPopup("slow_nodes");
+    ImGui::SetNextWindowPos(corner, ImGuiCond_Always, ImVec2(1.0f, 1.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10.0f * scale_, 10.0f * scale_));
+    if (ImGui::BeginPopup("slow_nodes")) {
+        std::vector<std::pair<double, NodeId>> slow;
+        for (const auto& [id, node] : graph_.nodes())
+            if (node->took() >= 0.1)
+                slow.emplace_back(node->took(), id);
+        std::sort(slow.rbegin(), slow.rend());
+        ImGui::TextDisabled("SLOWEST NODES");
+        if (slow.empty())
+            ImGui::TextUnformatted("Every node took less than 0.1 ms");
+        const float width = 300.0f * scale_;
+        for (std::size_t i = 0; i < std::min<std::size_t>(slow.size(), 10); ++i) {
+            const auto [took, id] = slow[i];
+            const std::string time = timeText(took);
+            const float timeWidth = ImGui::CalcTextSize(time.c_str()).x;
+            ImGui::PushID(id);
+            if (ImGui::Selectable(ellipsizeEnd(titleOf(id), ImGui::GetFontSize(), width - timeWidth - 16.0f * scale_).c_str(), false, 0,
+                                  ImVec2(width, 0)))
+                goTo(id);
+            ImGui::SameLine(ImGui::GetStyle().WindowPadding.x + width - timeWidth);
+            ImGui::TextDisabled("%s", time.c_str());
+            ImGui::PopID();
+        }
         ImGui::EndPopup();
     }
     ImGui::PopStyleVar();
