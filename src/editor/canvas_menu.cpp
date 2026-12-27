@@ -283,7 +283,7 @@ void Editor::drawAddMenu()
                 ImGui::TextDisabled("Change to");
             else if (addWire_ || addInto_)
                 ImGui::TextDisabled("Add a node to this wire");
-            for (const std::string group : nodeGroups) {
+            for (const std::string& group : nodeGroups) {
                 bool any = false;
                 for (int i = 0; i < static_cast<int>(types_.size()); ++i)
                     any = any || (types_[i].group == group && offered(i));

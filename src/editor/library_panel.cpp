@@ -80,7 +80,7 @@ void Editor::drawLibrary()
 
     drawSavedGroups();
     bool any = false;
-    for (const std::string group : nodeGroups) {
+    for (const std::string& group : nodeGroups) {
         std::vector<int> members;
         for (int i = 0; i < static_cast<int>(types_.size()); ++i)
             if (types_[i].group == group && finder_.find(i, search_))

@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "core/node.h"
 
@@ -62,11 +63,10 @@ enum class NodeIcon {
     GroupOutputs,
 };
 
-// Một loại node mà người dùng có thể thêm vào.
-// Thứ tự các nhóm trong thư viện.
-inline constexpr const char* nodeGroups[] = {"Data",              "Cipher Design",         "Bits & Math", "Bytes",    "Convert", "Conditions",
-                                             "Symmetric Ciphers", "Hash & Key Derivation", "Public Key",  "Analysis", "Misc"};
+// Thứ tự các nhóm trong thư viện, xem registry.cpp.
+extern const std::vector<std::string> nodeGroups;
 
+// Một loại node mà người dùng có thể thêm vào.
 struct NodeType {
     std::string name;
     std::string description;

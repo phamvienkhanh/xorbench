@@ -56,7 +56,8 @@ Sau đó XorBench có trong menu ứng dụng, và chạy được bằng lệnh
 ## Unit test
 
 ```sh
-ctest --preset debug
+ctest --preset debug -j6          # mọi nhóm test
+ctest --preset debug -R state     # chỉ nhóm có tên chứa "state"
 ```
 
 ## Thao tác

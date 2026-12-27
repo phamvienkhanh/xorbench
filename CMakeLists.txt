@@ -47,6 +47,7 @@ add_library(xorbench_core STATIC
     src/core/code_trust.cpp
     src/core/port_help.cpp
     src/core/node_search.cpp
+    src/core/registry.cpp
     src/core/round_table.cpp
     src/core/crib.cpp
     src/core/der.cpp
@@ -119,9 +120,8 @@ target_include_directories(xorbench_project SYSTEM PRIVATE ${JSON_DIR})
 target_link_libraries(xorbench_project PUBLIC xorbench_core)
 target_compile_options(xorbench_project PRIVATE ${WARNINGS})
 
-add_executable(xorbench
-    src/app/main.cpp
-    src/app/render_picture.cpp
+# Giao diện, tách khỏi app để công cụ khác dùng lại được mà không phải biên dịch lần nữa.
+add_library(xorbench_editor STATIC
     src/editor/editor.cpp
     src/editor/editor_edit.cpp
     src/editor/editor_files.cpp
@@ -140,6 +140,7 @@ add_executable(xorbench
     src/editor/panel_fields.cpp
     src/editor/panels.cpp
     src/editor/plot.cpp
+    src/editor/theme.cpp
     src/editor/viewer.cpp
     src/editor/viewer_bytes.cpp
     src/editor/viewer_compare.cpp
@@ -148,8 +149,15 @@ add_executable(xorbench
     src/editor/viewer_rounds.cpp
     src/editor/widgets.cpp
 )
-target_include_directories(xorbench SYSTEM PRIVATE ${PFD_DIR})
-target_link_libraries(xorbench PRIVATE xorbench_nodes xorbench_project imgui)
+target_include_directories(xorbench_editor SYSTEM PRIVATE ${PFD_DIR})
+target_link_libraries(xorbench_editor PUBLIC xorbench_project imgui)
+target_compile_options(xorbench_editor PRIVATE ${WARNINGS})
+
+add_executable(xorbench
+    src/app/main.cpp
+    src/app/render_picture.cpp
+)
+target_link_libraries(xorbench PRIVATE xorbench_editor xorbench_nodes)
 target_compile_options(xorbench PRIVATE ${WARNINGS})
 
 install(TARGETS xorbench RUNTIME DESTINATION bin)
@@ -178,5 +186,8 @@ if(BUILD_TESTING)
     target_include_directories(xorbench_tests SYSTEM PRIVATE ${JSON_DIR})
     target_link_libraries(xorbench_tests PRIVATE xorbench_nodes xorbench_project)
     target_compile_options(xorbench_tests PRIVATE ${WARNINGS})
-    add_test(NAME xorbench_tests COMMAND xorbench_tests)
+    # Mỗi nhóm là một test riêng: `ctest -j` chạy chúng song song, `ctest -R state` chạy một nhóm.
+    foreach(group core crypto bytes logic analysis group repeat project history canvas state function)
+        add_test(NAME ${group} COMMAND xorbench_tests ${group})
+    endforeach()
 endif()

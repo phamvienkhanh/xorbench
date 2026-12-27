@@ -1409,3 +1409,14 @@ Việc cần làm:
 
 Tiêu chí hoàn thành:
 - build không warning, mọi unit test và mô phỏng đạt. Giao diện tôi sẽ đánh giá.
+
+## Bước 135: build và kiểm tra nhanh hơn
+Việc cần làm:
+- danh sách nhóm và bảng màu chuyển từ header sang file `.cpp`, đổi chúng không còn kéo theo hàng chục file phải biên dịch lại.
+- phần giao diện thành thư viện `xorbench_editor`, để các bài mô phỏng dùng lại bản debug thay vì biên dịch `src` thêm lần nữa.
+- bản debug dùng `-Og`: biên dịch nhanh như trước, chạy nhanh hơn.
+- mỗi nhóm unit test là một test riêng của `ctest`, chạy song song được.
+- khi đang làm chỉ kiểm tra bản debug, unit test và các bài mô phỏng liên quan; trước khi commit mới kiểm tra đầy đủ một lần. Code không đổi từ lần đạt trước thì không chạy lại.
+
+Tiêu chí hoàn thành:
+- vẫn chạy đủ mọi unit test và bài mô phỏng trước khi commit.
