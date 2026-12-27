@@ -681,7 +681,7 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
         else if (isShort(input.type))
             shortLine(theme_, input.type, node.inputValue(i));
         else
-            ImGui::TextDisabled("%zu bytes", node.inputValue(i).size());
+            ImGui::TextDisabled("%s", byteCount(node.inputValue(i).size()).c_str());
         break;
     case InputKind::Hex:
         drawHexGrid(id, true, i, linked ? node.inputValue(i) : input.local, !linked, height);
@@ -880,7 +880,7 @@ void Editor::drawNodeFooter(NodeId id, Node& node)
 void Editor::drawHexGrid(NodeId id, bool input, int port, const Bytes& data, bool editable, float height)
 {
     const bool focused = editable && hex_.node == id && hex_.input == port;
-    ImGui::TextDisabled("%zu bytes", data.size());
+    ImGui::TextDisabled("%s", byteCount(data.size()).c_str());
     if (!data.empty()) {
         const char* label = "Inspect";
         ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(label).x);

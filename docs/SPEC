@@ -1084,3 +1084,10 @@ Chi tiết đã chốt:
 - chọn nhiều node thì panel phải hiện các lựa chọn mà mọi node đang chọn đều có (ví dụ thuật toán của ba node Hash). Đổi một lần là đổi cho tất cả, và một lần `Ctrl+Z` là về như cũ.
 - các node đang khác nhau thì ô đó ghi `Mixed`.
 - click một dòng trong danh sách để chỉ chọn node đó.
+
+## Bước 113: Soát giao diện các node phân tích
+- vẽ sáu node nhóm Analysis và các trang của `Inspect` (theme Light) ra ảnh trong bộ nhớ rồi xem lại.
+
+Đã sửa:
+- tên port không còn bị cắt khi phía đối diện còn trống, ví dụ `looks random`, `max key length`.
+- số lượng 1 ghi đúng là `1 byte` ở mọi nơi, trước đây có chỗ ghi `1 bytes`.

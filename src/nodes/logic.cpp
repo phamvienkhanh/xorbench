@@ -147,6 +147,6 @@ std::string CheckNode::compute(const std::vector<bool>& connected, std::vector<B
     out[0] = boolBytes(kind == LengthIs        ? data.size() == length
                        : kind == LengthAtLeast ? data.size() >= length
                                                : data.size() <= length);
-    setStatus("Data is " + std::to_string(data.size()) + " bytes");
+    setStatus("Data is " + byteCount(data.size()));
     return {};
 }

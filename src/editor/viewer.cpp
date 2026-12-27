@@ -69,7 +69,7 @@ std::string Editor::viewerTitle() const
     if (viewer_->kind == ViewerKind::Changes)
         return name + ", " + node.outputs()[viewer_->port].shownName() + ": before and now";
     return name + ", " + (viewer_->input ? node.inputs()[viewer_->port].shownName() : node.outputs()[viewer_->port].shownName())
-           + ": " + std::to_string(portData(viewer_->node, viewer_->input, viewer_->port).size()) + " bytes";
+           + ": " + byteCount(portData(viewer_->node, viewer_->input, viewer_->port).size());
 }
 
 // Dữ liệu của một input (nối dây thì lấy từ dây) hoặc một output.
@@ -185,7 +185,7 @@ void Editor::drawDiffViewer()
     const float line = ImGui::GetTextLineHeightWithSpacing();
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const ImVec2 half((room.x - ImGui::GetStyle().ItemSpacing.x) * 0.5f, room.y - line * 2);
-    ImGui::TextDisabled("%s, %zu bytes", nameA, a.size());
+    ImGui::TextDisabled("%s, %s", nameA, byteCount(a.size()).c_str());
     ImGui::SameLine(half.x + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().WindowPadding.x);
     ImGui::TextDisabled("%s, %zu bytes%s", nameB, b.size(), bytes_.bits.c_str());
     drawByteGrid("a", a, &b, false, half);

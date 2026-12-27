@@ -448,7 +448,7 @@ void Editor::drawValue(ValueType type, const Bytes& data, OutputState state)
     } else if (isShort(type)) {
         ImGui::TextUnformatted(shortText(type, data).c_str());
     } else {
-        ImGui::Text("%zu bytes", data.size());
+        ImGui::TextUnformatted(byteCount(data.size()).c_str());
         const std::size_t most = type == ValueType::Text ? 400 : 64;
         const Bytes first(data.begin(), data.begin() + static_cast<std::ptrdiff_t>(std::min(data.size(), most)));
         std::string shown;

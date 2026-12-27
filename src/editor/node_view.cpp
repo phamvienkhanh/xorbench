@@ -336,7 +336,7 @@ void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
                           shortColor(theme, type, node.outputValue(shown)), text.c_str());
             break;
         }
-        const std::string count = std::to_string(node.outputValue(shown).size()) + " bytes";
+        const std::string count = byteCount(node.outputValue(shown).size());
         draw->AddText(font, textSize, ImVec2(body.min.x, layout.countTop), theme.labelText, count.c_str());
         const std::string text = previewText(node.outputValue(shown), type, (layout.frame.max.x - layout.frame.min.x) / (theme.nodeWidth * scale));
         draw->AddText(font, textSize, offset(body.min, pad, (body.max.y - body.min.y - textSize) * 0.5f),
@@ -353,7 +353,7 @@ void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
     case BodyKind::Hex: {
         const bool linked = graph.linkTo(id, 0) != nullptr;
         const Bytes& data = linked ? node.inputValue(0) : node.inputs()[0].local;
-        const std::string count = std::to_string(data.size()) + " bytes";
+        const std::string count = byteCount(data.size());
         draw->AddText(font, textSize, ImVec2(body.min.x, layout.countTop), theme.labelText, count.c_str());
         drawHexRows(draw, theme, body.min, theme.hexCellWidth * scale, scale, data, 0, nodeHexRows, state.hex, !linked);
         break;
@@ -501,13 +501,18 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
     drawBody(draw, theme, graph, view, layout, state, scale);
 
     // Port và tên port
-    const auto rows = [](const auto& ports) {
-        return std::count_if(ports.begin(), ports.end(), [](const auto& port) { return port.visible; });
-    };
     for (const bool isInput : {true, false}) {
         const int count = portCount(view, isInput);
         const NodeId owner = isInput ? view.inputId : view.outputId;
-        const auto otherRows = isInput ? rows(view.out.outputs()) : rows(view.in.inputs());
+        const auto shownNames = [&](bool inputs) {
+            std::vector<std::string> names;
+            for (int p = 0; p < portCount(view, inputs); ++p)
+                if (portVisible(view, inputs, p))
+                    names.push_back(inputs ? view.in.inputs()[p].shownName() : view.out.outputs()[p].shownName());
+            return names;
+        };
+        const std::vector<std::string> names = shownNames(isInput);
+        const std::vector<std::string> others = shownNames(!isInput);
         int row = 0;
         for (int p = 0; p < count; ++p) {
             if (!portVisible(view, isInput, p))
@@ -517,10 +522,14 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
             });
             const ImVec2 c = portPos(layout, isInput, p);
             const float inset = theme.portRadius * scale + pad;
-            // Tên người dùng đặt chỉ được dùng nửa bề ngang khi phía bên kia cũng có port ở hàng này.
-            const float room = (max.x - min.x) * (row++ < otherRows ? 0.5f : 1.0f) - inset - pad * 0.5f;
-            const std::string name = ellipsizeEnd(
-                isInput ? view.in.inputs()[p].shownName() : view.out.outputs()[p].shownName(), textSize, room);
+            // Hai tên cùng hàng chia nhau bề ngang: mỗi bên ít nhất một nửa, bên kia ngắn thì được dùng thêm.
+            const float all = max.x - min.x;
+            float room = all - inset - pad * 0.5f;
+            if (static_cast<std::size_t>(row) < others.size()) {
+                const float other = font->CalcTextSizeA(textSize, FLT_MAX, 0.0f, others[static_cast<std::size_t>(row)].c_str()).x;
+                room = std::max(all * 0.5f - inset - pad * 0.5f, all - inset * 2 - pad - other);
+            }
+            const std::string name = ellipsizeEnd(names[static_cast<std::size_t>(row++)], textSize, room);
             const float width = font->CalcTextSizeA(textSize, FLT_MAX, 0.0f, name.c_str()).x;
             draw->AddText(font, textSize, offset(c, isInput ? inset : -inset - width, -textSize * 0.5f),
                           theme.labelText, name.c_str());

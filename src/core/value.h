@@ -75,6 +75,12 @@ inline SharedBytes convert(const SharedBytes& value, ValueType from, ValueType t
     return from == ValueType::Bool && to != ValueType::Bool ? share(toBytes(boolText(*value))) : value;
 }
 
+// "1 byte", "16 bytes".
+inline std::string byteCount(std::size_t n)
+{
+    return std::to_string(n) + (n == 1 ? " byte" : " bytes");
+}
+
 // Độ dài ký tự UTF-8 hợp lệ bắt đầu tại i, 0 nếu không hợp lệ.
 std::size_t charSize(const Bytes& bytes, std::size_t i);
 

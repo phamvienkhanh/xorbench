@@ -19,11 +19,6 @@ std::vector<OutputPort> unpackOutputs()
     return outputs;
 }
 
-std::string counted(std::size_t bytes)
-{
-    return std::to_string(bytes) + (bytes == 1 ? " byte" : " bytes");
-}
-
 }  // namespace
 
 UnpackNode::UnpackNode()
@@ -96,14 +91,14 @@ std::string UnpackNode::compute(const std::vector<bool>& connected, std::vector<
         // Số lớn hơn int64 thì chắc chắn dài hơn dữ liệu.
         if (size.value && *size.value >= 0 && static_cast<std::size_t>(*size.value) <= data.size())
             return static_cast<std::size_t>(*size.value);
-        error = field.name + ": " + name + " is " + toString(out[field.source]) + ", data has " + counted(data.size());
+        error = field.name + ": " + name + " is " + toString(out[field.source]) + ", data has " + byteCount(data.size());
         return 0;
     };
     const auto take = [&](std::size_t i, std::size_t size) {
         if (!error.empty())
             return;
         if (size > data.size() - position) {
-            error = fields[i].name + ": needs " + counted(size) + ", only " + std::to_string(data.size() - position) + " left";
+            error = fields[i].name + ": needs " + byteCount(size) + ", only " + std::to_string(data.size() - position) + " left";
             return;
         }
         const auto begin = data.begin() + static_cast<std::ptrdiff_t>(position);
@@ -121,7 +116,7 @@ std::string UnpackNode::compute(const std::vector<bool>& connected, std::vector<
         for (std::size_t i = rest + 1; i < fields.size() && error.empty(); ++i) {
             const std::size_t size = sizeOf(fields[i]);
             if (error.empty() && size > left - tail)
-                error = fields[i].name + ": needs " + counted(size) + ", only " + std::to_string(left - tail) + " left";
+                error = fields[i].name + ": needs " + byteCount(size) + ", only " + std::to_string(left - tail) + " left";
             else
                 tail += size;
         }
@@ -130,6 +125,6 @@ std::string UnpackNode::compute(const std::vector<bool>& connected, std::vector<
             take(i, sizeOf(fields[i]));
     }
     if (error.empty() && position < data.size())
-        error = counted(data.size() - position) + " left over; add a field with *";
+        error = byteCount(data.size() - position) + " left over; add a field with *";
     return error;
 }

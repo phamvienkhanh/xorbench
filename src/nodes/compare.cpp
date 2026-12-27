@@ -86,7 +86,7 @@ std::string CompareNode::compute(const std::vector<bool>& connected, std::vector
                          + (choices()[0].selected == 1 ? textPosition(index < a.size() ? a : b, index)
                                                        : "byte " + std::to_string(index));
     if (a.size() != b.size())
-        status += "\na: " + std::to_string(a.size()) + " bytes, b: " + std::to_string(b.size()) + " bytes";
+        status += "\na: " + byteCount(a.size()) + ", b: " + byteCount(b.size());
     else if (choices()[0].selected == 0)
         status += "\n" + differentBits(a, b);
     setStatus(status);

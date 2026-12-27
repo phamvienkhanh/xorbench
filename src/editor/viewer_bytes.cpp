@@ -91,7 +91,7 @@ void Editor::drawBytesPage(const Bytes& data)
     char at[64];
     std::snprintf(at, sizeof at, "%zu (0x%zX)", begin, begin);
     line("offset", at);
-    line("selected", std::to_string(count) + (count == 1 ? " byte" : " bytes"));
+    line("selected", byteCount(count));
     constexpr std::size_t most = 256;
     const auto from = data.begin() + static_cast<std::ptrdiff_t>(begin);
     for (const auto& [name, value] : describe(Bytes(from, from + static_cast<std::ptrdiff_t>(std::min(count, most)))))
@@ -267,7 +267,7 @@ void Editor::drawByteGrid(const char* name, const Bytes& data, const Bytes* othe
     }
     if (pointed >= 0 && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
         const Mark& mark = (*marks)[static_cast<std::size_t>(pointed)];
-        ImGui::SetTooltip("%s, %zu bytes", mark.name.c_str(), mark.size);
+        ImGui::SetTooltip("%s, %s", mark.name.c_str(), byteCount(mark.size).c_str());
     }
     if (rows > visible) {
         const ImRect box(ImVec2(origin.x + area.x, origin.y), ImVec2(origin.x + area.x + bar, origin.y + area.y));
@@ -321,7 +321,7 @@ void Editor::drawMarks(const Bytes& data, std::size_t begin, std::size_t size)
         if (ImGui::Button("x", ImVec2(swatch, 0)))
             removed = i;
         const std::string where = std::to_string(mark.begin) + " to " + std::to_string(mark.begin + mark.size - 1) + ", "
-                                  + std::to_string(mark.size) + (mark.size == 1 ? " byte" : " bytes");
+                                  + byteCount(mark.size);
         const bool outside = mark.begin >= data.size();
         ImGui::PushStyleColor(ImGuiCol_Text, outside ? theme_.errorText : theme_.previewText);
         if (ImGui::Selectable(where.c_str()) && !outside)

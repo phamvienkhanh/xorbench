@@ -108,7 +108,7 @@ std::string GateNode::compute(const std::vector<bool>& connected, std::vector<By
     }
     const Bytes& b = inputValue(1);
     if (a.size() != b.size() && !toggles()[0].on)
-        return "Lengths differ: a = " + std::to_string(a.size()) + " bytes, b = " + std::to_string(b.size()) + " bytes";
+        return "Lengths differ: a = " + byteCount(a.size()) + ", b = " + byteCount(b.size());
     out[0].resize(std::min(a.size(), b.size()));
     for (std::size_t i = 0; i < out[0].size(); ++i)
         out[0][i] = combine(gate_, a[i], b[i]);

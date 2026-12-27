@@ -99,7 +99,7 @@ std::string ReadFileNode::compute(const std::vector<bool>&, std::vector<Bytes>& 
     if (std::ferror(file.get()))
         return fileError("Cannot read", path);
 
-    setStatus("Read " + std::to_string(out[0].size()) + " bytes");
+    setStatus("Read " + byteCount(out[0].size()));
     // Đọc lại mà nội dung vẫn vậy. Lần trước lỗi hoặc đang chờ thì output đã rỗng, nên không nhầm được.
     if (!out[0].empty() && out[0] == outputValue(0))
         keepDependents();
@@ -157,6 +157,6 @@ std::string WriteFileNode::write()
     if (!written || !closed)
         return fileError("Cannot write", path);
 
-    setStatus("Written " + std::to_string(data.size()) + " bytes");
+    setStatus("Written " + byteCount(data.size()));
     return {};
 }

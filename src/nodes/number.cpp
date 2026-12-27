@@ -107,11 +107,11 @@ std::string BytesToNumberNode::compute(const std::vector<bool>& connected, std::
     const Bytes& bytes = inputValue(0);
     const Format format = formatOf(*this);
     if (bytes.empty() && !connected[0]) {
-        setStatus("Enter " + std::to_string(format.size) + (format.size == 1 ? " byte" : " bytes"));
+        setStatus("Enter " + byteCount(static_cast<std::size_t>(format.size)));
         return {};
     }
     if (bytes.size() != static_cast<std::size_t>(format.size))
-        return format.name() + " needs " + std::to_string(format.size) + (format.size == 1 ? " byte" : " bytes")
+        return format.name() + " needs " + byteCount(static_cast<std::size_t>(format.size))
                + ", have " + std::to_string(bytes.size());
     out[0] = toBytes(readNumber(bytes, format.bigEndian, format.isSigned));
     return {};

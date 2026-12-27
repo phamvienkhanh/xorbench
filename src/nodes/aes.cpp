@@ -81,11 +81,6 @@ struct Job {
     const Bytes& aad;
 };
 
-std::string bytesText(std::size_t n)
-{
-    return std::to_string(n) + (n == 1 ? " byte" : " bytes");
-}
-
 // Lỗi nhập liệu mà ta giải thích được rõ hơn OpenSSL.
 std::string checkInputs(const Job& job, const Bytes& tag)
 {
@@ -106,8 +101,8 @@ std::string checkInputs(const Job& job, const Bytes& tag)
     const std::size_t ivSize = job.iv.size();
     if (job.mode.maxIv != 0 && (ivSize < job.mode.minIv || ivSize > job.mode.maxIv)) {
         const std::string range = job.mode.minIv == job.mode.maxIv
-                                      ? bytesText(job.mode.minIv)
-                                      : std::to_string(job.mode.minIv) + " to " + bytesText(job.mode.maxIv);
+                                      ? byteCount(job.mode.minIv)
+                                      : std::to_string(job.mode.minIv) + " to " + byteCount(job.mode.maxIv);
         return name + " IV must be " + range + ", got " + std::to_string(ivSize);
     }
 
