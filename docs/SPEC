@@ -1113,3 +1113,11 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - mỗi giá trị bytes ghi tối đa 64 byte đầu dạng hex, text tối đa 400 byte, kèm độ dài thật.
 - khóa cũng được ghi như mọi giá trị khác.
+
+## Bước 116: Nhớ cửa sổ
+- mở lại app thì cửa sổ có kích thước như lúc đóng, kể cả khi đang phóng to.
+- panel trái đóng hay mở cũng được nhớ. Panel phải vẫn chỉ hiện khi có node được chọn.
+
+Chi tiết đã chốt:
+- kích thước được lưu lúc đóng app, theo cỡ 100% để dùng được trên màn hình có tỉ lệ khác.
+- không nhớ vị trí cửa sổ, vì Wayland không cho app tự đặt vị trí.

@@ -84,7 +84,7 @@ void Editor::frame(float scale)
     if (resizingLibrary_)  // mép trái canvas thay đổi: bù lại để các node đứng yên trên màn hình
         pan_.x -= (library - libraryPixels_) / worldScale();
     libraryPixels_ = library;
-    const float left = libraryCollapsed_ ? 0.0f : library;
+    const float left = settings_.libraryCollapsed ? 0.0f : library;
     const float fullRight = std::min(static_cast<float>(settings_.propertiesWidth) * scale, std::max(size.x * 0.6f, minPropertiesWidth * scale));
     constexpr ImGuiWindowFlags flags = ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove
                                        | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoBringToFrontOnFocus;
@@ -102,7 +102,7 @@ void Editor::frame(float scale)
         ImGui::End();
     }
 
-    if (!libraryCollapsed_) {
+    if (!settings_.libraryCollapsed) {
         ImGui::SetNextWindowPos(pos);
         ImGui::SetNextWindowSize(ImVec2(left, size.y));
         ImGui::Begin("Library", nullptr, panelFlags | ImGuiWindowFlags_NoFocusOnAppearing);
@@ -119,7 +119,7 @@ void Editor::frame(float scale)
     drawCanvas();
     ImGui::End();
 
-    if (!libraryCollapsed_)
+    if (!settings_.libraryCollapsed)
         drawPanelEdge("Left edge", ImVec2(pos.x + left, pos.y), size.y, true);
     if (propertiesShown_)
         drawPanelEdge("Right edge", ImVec2(pos.x + size.x - right, pos.y), size.y, false);
@@ -205,10 +205,21 @@ void Editor::drawPanelEdge(const char* name, ImVec2 corner, float height, bool l
 
 void Editor::toggleLibrary()
 {
-    libraryCollapsed_ = !libraryCollapsed_;
+    settings_.libraryCollapsed = !settings_.libraryCollapsed;
     // Mép trái canvas thay đổi: bù lại để các node đứng yên trên màn hình.
     const float width = libraryPixels_ / worldScale();
-    pan_.x += libraryCollapsed_ ? width : -width;
+    pan_.x += settings_.libraryCollapsed ? width : -width;
+    storeSettings();
+}
+
+void Editor::rememberWindow(float width, float height, bool maximized)
+{
+    if (width > 0 && height > 0) {
+        settings_.windowWidth = static_cast<int>(std::lround(width));
+        settings_.windowHeight = static_cast<int>(std::lround(height));
+    }
+    settings_.maximized = maximized;
+    storeSettings();
 }
 
 // anchor: điểm đứng yên khi zoom, tính bằng pixel từ góc canvas.

@@ -44,6 +44,10 @@ Settings loadSettings(const std::filesystem::path& path)
         settings.libraryWidth = std::clamp(root.value("libraryWidth", settings.libraryWidth), minLibraryWidth, maxLibraryWidth);
         settings.propertiesWidth = std::clamp(root.value("propertiesWidth", settings.propertiesWidth), minPropertiesWidth, maxPropertiesWidth);
         settings.size = std::clamp(root.value("size", 100), std::begin(interfaceSizes)[0], std::end(interfaceSizes)[-1]);
+        settings.libraryCollapsed = root.value("libraryCollapsed", false);
+        settings.windowWidth = std::clamp(root.value("windowWidth", settings.windowWidth), 400, 10'000);
+        settings.windowHeight = std::clamp(root.value("windowHeight", settings.windowHeight), 300, 10'000);
+        settings.maximized = root.value("maximized", false);
         return settings;
     } catch (const json::exception&) {
         return {};
@@ -66,7 +70,11 @@ bool saveSettings(const std::filesystem::path& path, const Settings& settings)
                 {"wireValues", settings.wireValues},
                 {"libraryWidth", settings.libraryWidth},
                 {"propertiesWidth", settings.propertiesWidth},
-                {"size", settings.size}}
+                {"size", settings.size},
+                {"libraryCollapsed", settings.libraryCollapsed},
+                {"windowWidth", settings.windowWidth},
+                {"windowHeight", settings.windowHeight},
+                {"maximized", settings.maximized}}
                .dump(2)
         << '\n';
     out.close();

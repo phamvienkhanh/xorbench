@@ -69,6 +69,9 @@ public:
     // Cỡ giao diện người dùng chọn, nhân với cỡ của màn hình trước khi gọi frame().
     float interfaceSize() const { return static_cast<float>(settings_.size) / 100.0f; }
 
+    // Gọi lúc đóng app: cỡ cửa sổ khi không phóng to, pixel ở cỡ 100%. Bằng 0 = không biết, giữ cỡ cũ.
+    void rememberWindow(float width, float height, bool maximized);
+
     // Người dùng muốn đóng cửa sổ. closed() thành true khi không còn gì để hỏi.
     void requestClose() { command_ = ProjectCommand::Quit; }
     // Các file vừa được thả vào cửa sổ, xử lý ở frame sau khi đã biết vị trí chuột.
@@ -492,7 +495,6 @@ private:
     std::vector<int> addPorts_;        // với addWire_, addInto_ và changing_: port nối được của từng loại node, -1 = không có
     ImVec2 addPos_;                      // chỗ đặt node chọn từ menu trên nền canvas, tọa độ world
 
-    bool libraryCollapsed_ = false;
     bool propertiesCollapsed_ = false;  // người dùng đã đóng panel bằng nút
     bool propertiesShown_ = false;
     float libraryPixels_ = 0;           // bề rộng panel trái ở frame này, kể cả khi đang đóng

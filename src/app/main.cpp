@@ -1,3 +1,4 @@
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
@@ -74,7 +75,10 @@ int main(int argc, char** argv)
     glfwWindowHintString(GLFW_X11_INSTANCE_NAME, "xorbench");
 
     const float scale = ImGui_ImplGlfw_GetContentScaleForMonitor(glfwGetPrimaryMonitor());
-    GLFWwindow* window = glfwCreateWindow(static_cast<int>(1280 * scale), static_cast<int>(800 * scale),
+    const Settings stored = loadSettings(settingsPath());
+    glfwWindowHint(GLFW_MAXIMIZED, stored.maximized ? GLFW_TRUE : GLFW_FALSE);
+    GLFWwindow* window = glfwCreateWindow(static_cast<int>(std::lround(static_cast<float>(stored.windowWidth) * scale)),
+                                          static_cast<int>(std::lround(static_cast<float>(stored.windowHeight) * scale)),
                                           "XorBench", nullptr, nullptr);
     if (window == nullptr) {
         glfwTerminate();
@@ -105,6 +109,8 @@ int main(int argc, char** argv)
         std::string title;
         double lastEvent = 0;
         float applied = scale;
+        int windowWidth = 0;  // cỡ gần nhất khi không phóng to
+        int windowHeight = 0;
         while (!editor.closed()) {
             // Không có gì thay đổi thì ngủ tới khi có phím, chuột hoặc tới lúc Editor cần. Sau mỗi lần như vậy
             // vẽ liên tục thêm một lúc, vì ImGui cần vài frame và chú thích hiện trễ.
@@ -127,6 +133,8 @@ int main(int argc, char** argv)
                 ImGui_ImplGlfw_Sleep(10);
                 continue;
             }
+            if (glfwGetWindowAttrib(window, GLFW_MAXIMIZED) == 0)
+                glfwGetWindowSize(window, &windowWidth, &windowHeight);
 
             if (const float wanted = scale * editor.interfaceSize(); wanted != applied) {
                 applyScale(wanted);
@@ -153,6 +161,8 @@ int main(int argc, char** argv)
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
             glfwSwapBuffers(window);
         }
+        editor.rememberWindow(static_cast<float>(windowWidth) / scale, static_cast<float>(windowHeight) / scale,
+                              glfwGetWindowAttrib(window, GLFW_MAXIMIZED) != 0);
     }
 
     ImGui_ImplOpenGL3_Shutdown();

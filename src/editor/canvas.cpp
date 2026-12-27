@@ -351,7 +351,7 @@ void Editor::drawCanvas()
     }
     if (!selection_.empty())
         drawPanelButton(draw, theme_, panelButton, false, !propertiesCollapsed_, scale_);
-    drawPanelButton(draw, theme_, libraryButton, true, !libraryCollapsed_, scale_);
+    drawPanelButton(draw, theme_, libraryButton, true, !settings_.libraryCollapsed, scale_);
     drawZoomBar(draw, theme_, zoomBar, zoom_, scale_);
 
     drawGroupPath(canvasMin);

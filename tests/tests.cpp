@@ -5519,6 +5519,12 @@ void testSettings()
     CHECK(saveSettings(path, recent) && loadSettings(path).size == 150);
     recent.size = 100000;
     CHECK(saveSettings(path, recent) && loadSettings(path).size == 200);
+    CHECK(loadSettings(path).windowWidth == 1280 && !loadSettings(path).maximized && !loadSettings(path).libraryCollapsed);
+    recent.windowWidth = 1900;
+    recent.windowHeight = 5;
+    recent.maximized = recent.libraryCollapsed = true;
+    CHECK(saveSettings(path, recent) && loadSettings(path).windowWidth == 1900 && loadSettings(path).windowHeight == 300);
+    CHECK(loadSettings(path).maximized && loadSettings(path).libraryCollapsed);
     writeFile(path, "{\"flow\": 2, \"showFps\": false}");  // file của bản cũ
     CHECK(loadSettings(path).insertOnWire);
     writeFile(path, "broken");

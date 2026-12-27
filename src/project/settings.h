@@ -43,6 +43,10 @@ struct Settings {
     int libraryWidth = 230;     // bề rộng hai panel, pixel ở cỡ 100%
     int propertiesWidth = 330;
     int size = 100;            // cỡ giao diện, phần trăm so với cỡ của màn hình
+    bool libraryCollapsed = false;
+    int windowWidth = 1280;    // cửa sổ khi không phóng to, pixel ở cỡ 100%
+    int windowHeight = 800;
+    bool maximized = false;
 };
 
 // Bề rộng nhỏ nhất và lớn nhất của hai panel.
