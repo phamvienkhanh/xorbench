@@ -3263,6 +3263,26 @@ NodeId addInside(Bench& bench, NodeId group, const std::string& name)
 
 // Mọi project mẫu mở được, chạy không lỗi và cho đúng kết quả mà ghi chú trong đó nói.
 // File app đã lưu thì phải mở lại được, kể cả khi node bị đẩy đi rất xa.
+void testManyPaths()
+{
+    // Mỗi node nhận cả hai input từ node trước: số đường đi gấp đôi sau mỗi node, nên không được đi hết từng đường.
+    for (const char* name : {"XOR", "Concat"}) {
+        Bench bench;
+        Graph& graph = bench.graph;
+        const NodeId text = bench.add("Text");
+        graph.find(text)->setLocal(0, toBytes("a"));
+        std::vector<NodeId> chain;
+        for (int i = 0; i < 60; ++i) {
+            chain.push_back(bench.add(name));
+            // Concat nhân đôi dữ liệu sau mỗi node, nên chỉ xét việc nối dây.
+            for (int port = 0; i > 0 && port < 2; ++port)
+                CHECK(graph.connect(chain[static_cast<std::size_t>(i) - 1], 0, chain.back(), port));
+        }
+        CHECK(!graph.canConnect(chain.back(), 0, chain.front(), 0) && graph.connect(text, 0, chain.front(), 0));
+        CHECK(graph.links().size() == 119);
+    }
+}
+
 void testFarNodesSaved()
 {
     const auto& types = builtinNodes();
@@ -5123,6 +5143,7 @@ int main()
     testLinkAcrossGroups();
     testWatchedSaved();
     testFarNodesSaved();
+    testManyPaths();
     testHash();
     testHmac();
     testRandom();

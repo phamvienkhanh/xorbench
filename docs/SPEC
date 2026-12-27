@@ -897,3 +897,7 @@ Chi tiết đã chốt:
 - ô tìm trong thư viện, menu thêm node và bảng lệnh tìm cả trong mô tả, nhóm và các lựa chọn của node: `sha512` ra Hash và HMAC, `gcm` ra AES, `pbkdf2` ra KDF. Không cần gõ dấu gạch.
 - node thêm vào từ kết quả đó được đặt sẵn lựa chọn đã gõ. Loại khớp theo tên đứng trước.
 - rê chuột vào thẻ trong thư viện để xem mô tả và tên các port.
+
+## Bước 87: App đứng khi nối dây
+Chi tiết đã chốt:
+- sửa lỗi: khi nhiều node nối tiếp và mỗi node nhận cả hai input từ node trước nó, nối một dây có thể làm app đứng nhiều giây (24 node XOR: khoảng 10 giây, thêm mỗi node lại gấp đôi). Giờ mỗi node chỉ được xét một lần, cùng sơ đồ đó mất khoảng 2 ms.

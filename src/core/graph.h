@@ -55,10 +55,12 @@ private:
     };
     Origin origin(NodeId id, int port) const;
     bool undecided(NodeId id) const;
+    bool undecided(NodeId id, std::set<NodeId>& seen) const;
     bool suits(NodeId id, int port, ValueType from, std::set<NodeId>& changing) const;
     void updateAdaptedTypes();
     bool reaches(NodeId from, NodeId target) const;
     ValueType sourceType(NodeId id, int port) const;
+    ValueType sourceType(NodeId id, int port, std::set<NodeId>& seen) const;
     ValueType shortTarget(NodeId id, int port) const;
     bool compatible(const Link& link) const;
     void updateGroupTypes();

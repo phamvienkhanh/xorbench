@@ -119,20 +119,36 @@ Graph::Origin Graph::origin(NodeId id, int port) const
 // Kiểu của output thật ở đầu chuỗi các node chuyển tiếp, None nếu chưa có hoặc còn đổi được.
 ValueType Graph::sourceType(NodeId id, int port) const
 {
+    std::set<NodeId> seen;
+    return sourceType(id, port, seen);
+}
+
+ValueType Graph::sourceType(NodeId id, int port, std::set<NodeId>& seen) const
+{
     const Origin source = origin(id, port);
     const Node& node = *nodes_.at(source.id);
-    return node.forwards() || undecided(source.id) ? ValueType::None : node.outputs()[source.port].type;
+    return node.forwards() || undecided(source.id, seen) ? ValueType::None : node.outputs()[source.port].type;
 }
 
 // Node adaptsType() chưa có dữ liệu nào nên kiểu của nó còn đổi được.
 bool Graph::undecided(NodeId id) const
 {
+    std::set<NodeId> seen;
+    return undecided(id, seen);
+}
+
+// seen: các node đã xét. Gặp một node đã có kiểu là cả chuỗi phía sau nó có kiểu và việc tìm dừng ngay,
+// nên node gặp lại lần nữa chắc chắn chưa có kiểu. Không nhớ thì số đường đi có thể tăng gấp đôi sau mỗi node.
+bool Graph::undecided(NodeId id, std::set<NodeId>& seen) const
+{
     const Node& node = *nodes_.at(id);
     if (!node.adaptsType())
         return false;
+    if (!seen.insert(id).second)
+        return true;
     for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
         const Link* link = linkTo(id, i);
-        if (link == nullptr ? !node.inputs()[i].local.empty() : sourceType(link->from, link->fromPort) != ValueType::None)
+        if (link == nullptr ? !node.inputs()[i].local.empty() : sourceType(link->from, link->fromPort, seen) != ValueType::None)
             return false;
     }
     return true;
@@ -375,10 +391,16 @@ const Link* Graph::linkTo(NodeId to, int toPort) const
 // Có đường đi theo chiều dây từ `from` tới `target` không (kể cả from == target).
 bool Graph::reaches(NodeId from, NodeId target) const
 {
-    if (from == target)
-        return true;
-    return std::any_of(links_.begin(), links_.end(),
-                       [&](const Link& l) {
-                           return l.from == from && !nodes_.at(l.to)->inputs()[l.toPort].nextRound && reaches(l.to, target);
-                       });
+    std::set<NodeId> seen{from};
+    std::vector<NodeId> next{from};
+    while (!next.empty()) {
+        const NodeId id = next.back();
+        next.pop_back();
+        if (id == target)
+            return true;
+        for (const Link& l : links_)
+            if (l.from == id && !nodes_.at(l.to)->inputs()[l.toPort].nextRound && seen.insert(l.to).second)
+                next.push_back(l.to);
+    }
+    return false;
 }
