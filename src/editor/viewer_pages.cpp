@@ -547,7 +547,7 @@ void Editor::drawStructurePage(const Bytes& data)
             ImGui::SetCursorPosX(ImGui::GetCursorPosX() + letter * 2 * static_cast<float>(item.depth));
             ImGui::TextUnformatted(item.type.c_str());
             ImGui::TableNextColumn();
-            ImGui::TextUnformatted(item.value.c_str());
+            ImGui::TextUnformatted(ellipsizeEnd(item.value, ImGui::GetFontSize(), ImGui::GetContentRegionAvail().x).c_str());
         }
     ImGui::EndTable();
 }

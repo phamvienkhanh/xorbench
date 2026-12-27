@@ -206,6 +206,10 @@ private:
         const std::size_t skip = tag == 3 ? 1 : 0;
         if (kind != 0 || (tag != 3 && tag != 4) || size < skip + 2 || (skip == 1 && data_[at] != 0))
             return false;
+        // Dữ liệu ngẫu nhiên cũng có lúc giống DER, ví dụ điểm trên đường cong bắt đầu bằng 04.
+        const std::uint8_t first = data_[at + skip];
+        if (first != 0x30 && (tag == 3 || (first != 0x03 && first != 0x04)))
+            return false;
         const std::size_t before = tree.items.size();
         const std::string error = tree.error;
         if (read(at + skip, at + size, depth + 1, true))

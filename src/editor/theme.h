@@ -393,6 +393,17 @@ inline void applyColors(const Theme& theme)
     set(ImGuiCol_Separator, theme.border);
     set(ImGuiCol_InputTextCursor, theme.titleText);
     set(ImGuiCol_NavCursor, theme.borderSelected);
+    set(ImGuiCol_Tab, theme.nodeBg);
+    set(ImGuiCol_TabHovered, theme.headerBg);
+    set(ImGuiCol_TabSelected, theme.headerBg);
+    set(ImGuiCol_TabSelectedOverline, theme.borderSelected);
+    set(ImGuiCol_TableHeaderBg, theme.headerBg);
+    set(ImGuiCol_TableBorderStrong, theme.border);
+    set(ImGuiCol_TableBorderLight, theme.border);
+    set(ImGuiCol_TableRowBgAlt, withAlpha(theme.previewBg, 130));
+    set(ImGuiCol_SliderGrab, theme.borderSelected);
+    set(ImGuiCol_SliderGrabActive, theme.borderSelected);
+    set(ImGuiCol_TextLink, theme.borderSelected);
     set(ImGuiCol_ModalWindowDimBg, IM_COL32(0, 0, 0, 110));
     set(ImGuiCol_CheckMark, theme.borderSelected);
     set(ImGuiCol_CheckboxSelectedBg, theme.previewBg);

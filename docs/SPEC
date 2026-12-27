@@ -1063,3 +1063,13 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - dây được nối lại theo đúng quy tắc của `Bypass`: input đầu tiên cùng loại với output đầu tiên. Node không hợp thì chỉ xóa.
 - node giữ giá trị được đặt ngay dưới node gốc và có tên kèm chữ `kept`. Chỉ dùng cho bytes và text, tối đa 16 MB.
+
+## Bước 110: Soát giao diện
+- vẽ cả cửa sổ app ra ảnh trong bộ nhớ (`local/tools/screens.sh`, không mở app) rồi xem từng màn hình.
+
+Đã sửa:
+- theme Light: đầu bảng bị đen, không đọc được chữ. Tab, bảng và thanh kéo giờ theo màu của theme.
+- tên node ở đầu panel phải bị viền cắt mất đuôi chữ. Viền giờ chỉ hiện khi rê chuột vào hoặc đang sửa.
+- mô tả dài trong thư viện node bị cắt ngang, giờ có dấu `...`.
+- trang `Structure`: khóa EC công khai có lúc bị hiểu nhầm là chứa một phần tử khác.
+- xuất ảnh khi các node nằm quá xa nhau làm app dừng, giờ chỉ báo lỗi. Lỗi này do thử ngẫu nhiên tìm ra.

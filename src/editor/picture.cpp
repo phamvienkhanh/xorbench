@@ -15,6 +15,7 @@ std::unique_ptr<Picture> Editor::makePicture() const
     constexpr float margin = 40.0f;
     constexpr float mostPixels = 40e6f;
     constexpr float mostSide = 16000.0f;
+    constexpr float leastScale = 0.05f;  // nhỏ hơn thì cả node chỉ còn vài điểm
     float scale = 2.0f;
     ImVec2 origin(0, 0);
     ImVec2 size(0, 0);
@@ -56,6 +57,8 @@ std::unique_ptr<Picture> Editor::makePicture() const
     const float shrink = std::min({1.0f, mostSide / std::max(size.x, size.y), std::sqrt(mostPixels / (size.x * size.y))});
     if (shrink < 1.0f) {
         scale *= shrink;
+        if (scale < leastScale)
+            return nullptr;
         origin = ImVec2(0, 0);
         place();
         measure();

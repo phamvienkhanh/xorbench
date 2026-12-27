@@ -5,6 +5,7 @@
 
 #include "core/parse.h"
 #include "editor/editor.h"
+#include "editor/node_view.h"
 #include "editor/widgets.h"
 #include "misc/cpp/imgui_stdlib.h"
 #include "project/group.h"
@@ -140,7 +141,8 @@ void libraryCard(const Theme& theme, const std::string& name, const std::string&
     const float textY = min.y + (height - line * 2 - 3.0f * scale) * 0.5f;
     draw->PushClipRect(min, ImVec2(max.x - pad * 0.5f, max.y), true);
     draw->AddText(ImVec2(textX, textY), theme.titleText, name.c_str());
-    draw->AddText(ImVec2(textX, textY + line + 3.0f * scale), theme.previewText, description.c_str());
+    draw->AddText(ImVec2(textX, textY + line + 3.0f * scale), theme.previewText,
+                  ellipsizeEnd(description, line, max.x - pad - textX).c_str());
     draw->PopClipRect();
 }
 
@@ -271,15 +273,19 @@ void Editor::drawPanelHeader(NodeId id, Node& node)
         std::string name = node.name();
         const float inset = 4.0f * scale_;
         ImGui::PushFont(nullptr, 17.0f);
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(inset, 0));
+        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(inset, 1.0f * scale_));
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
         ImGui::PushStyleColor(ImGuiCol_FrameBg, IM_COL32(0, 0, 0, 0));
         ImGui::PushStyleColor(ImGuiCol_TextDisabled, theme_.titleText);
-        ImGui::SetCursorScreenPos(ImVec2(textX - inset, pos.y));
+        ImGui::SetCursorScreenPos(ImVec2(textX - inset, pos.y - 1.0f * scale_));
         ImGui::SetNextItemWidth(-FLT_MIN);
         if (ImGui::InputTextWithHint("##name", usual.c_str(), &name))
             node.setName(name);
+        // Chỉ hiện khung khi dùng tới, để lúc khác nó là một tiêu đề bình thường.
+        if (ImGui::IsItemHovered() || ImGui::IsItemActive())
+            draw->AddRect(offset(ImGui::GetItemRectMin(), 0, -1.0f * scale_), offset(ImGui::GetItemRectMax(), 0, 1.0f * scale_), theme_.border, 4.0f * scale_);
         ImGui::PopStyleColor(2);
-        ImGui::PopStyleVar();
+        ImGui::PopStyleVar(2);
         ImGui::PopFont();
         ImGui::SetItemTooltip("Click to name this node");
         ImGui::SetCursorScreenPos(pos);

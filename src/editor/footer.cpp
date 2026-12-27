@@ -285,7 +285,7 @@ void Editor::drawWelcome(ImVec2 canvasMin, ImVec2 size)
 {
     constexpr std::size_t mostRecent = 7;
     const ImVec2 pad(20.0f * scale_, 16.0f * scale_);
-    const float column = 300.0f * scale_;
+    const float column = 350.0f * scale_;
     const float line = ImGui::GetTextLineHeight();
     const float row = line * 2 + 12.0f * scale_;
     const float spacing = ImGui::GetStyle().ItemSpacing.y;
@@ -339,6 +339,8 @@ void Editor::drawWelcome(ImVec2 canvasMin, ImVec2 size)
             ImGui::SetItemTooltip("%s", sample.description.c_str());
     }
     ImGui::EndGroup();
+    // Click phải ở đây cũng mở menu thêm node như phần còn lại của canvas.
+    contextClick_ = contextClick_ || (ImGui::IsWindowHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Right));
     ImGui::EndChild();
 }
 

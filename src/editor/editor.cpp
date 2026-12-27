@@ -139,7 +139,9 @@ void Editor::frame(float scale)
     if (std::exchange(wantPicture_, false)) {
         picture_ = makePicture();
         if (!picture_)
-            notify("There is nothing to export", true);
+            notify(std::any_of(placed_.begin(), placed_.end(), [this](const Placed& p) { return shown(p); })
+                       ? "The nodes are too far apart for one image"
+                       : "There is nothing to export", true);
     }
     updateDraft();
 }

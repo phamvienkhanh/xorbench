@@ -95,7 +95,7 @@ void Editor::drawByteViewer()
         ImGui::TextDisabled("No data");
         return;
     }
-    if (!ImGui::BeginTabBar("pages"))
+    if (!ImGui::BeginTabBar("pages", ImGuiTabBarFlags_DrawSelectedOverline))
         return;
     const std::optional<BytesPage> go = std::exchange(bytes_.page, std::nullopt);
     const auto page = [&](const char* name, BytesPage which, void (Editor::*content)(const Bytes&)) {

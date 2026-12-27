@@ -3521,6 +3521,10 @@ void testDer()
     const DerTree flat = readDer(values);
     CHECK(flat.items.size() == 5 && flat.items[0].value == "-1" && flat.items[1].value == "256" && flat.items[2].value == "true");
     CHECK(flat.items[3].value == "hi" && flat.items[4].type == "[0]" && flat.items[4].value == "ab");
+    // Điểm trên đường cong tình cờ giống một OCTET STRING thì vẫn là các byte thường.
+    Bytes point = {0x03, 0x42, 0x00, 0x04, 0x3F};
+    point.resize(68, 0x55);
+    CHECK(readDer(point).items.size() == 1 && readDer(point).error.empty());
     Bytes deep;
     for (int i = 0; i < 100'000; ++i)
         deep.insert(deep.end(), {0x30, 0x80});
