@@ -186,8 +186,11 @@ private:
     struct RoundsShown {
         std::shared_ptr<const RepeatResult> result;
         std::vector<int> rows;
+        bool sorted = false;  // rows đúng với bộ lọc và cách sắp xếp hiện tại
         std::string filter;
         bool hideFailed = false;
+        int charted = 0;      // cột đang vẽ
+        std::optional<RoundSeries> series;  // tính lại khi bộ lọc hoặc cột đổi
     };
 
     struct PaletteItem {
@@ -259,7 +262,10 @@ private:
     void openViewer(Viewer viewer, BytesPage page = BytesPage::Bytes);
     void drawViewer();
     std::string viewerTitle() const;
-    void drawRoundTable();
+    void drawRounds();
+    void drawRoundTable(GroupEndNode& end, bool failures);
+    void drawRoundChart(GroupEndNode& end, bool failures);
+    void showRound(GroupEndNode& end, std::int64_t round);
     void drawByteViewer();
     void drawBytesPage(const Bytes& data);
     void drawStatisticsPage(const Bytes& data);

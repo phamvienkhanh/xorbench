@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
+#include <cmath>
 #include <numeric>
+#include <optional>
 #include <utility>
 
 #include "core/parse.h"
@@ -130,4 +133,40 @@ std::string toCsv(const RoundTable& table, const std::vector<int>& rows)
         csv += "," + quoted(row.error) + "\r\n";
     }
     return csv;
+}
+
+RoundSeries seriesOf(const RoundTable& table, std::vector<int> rows, int column)
+{
+    std::sort(rows.begin(), rows.end());  // các hàng của bảng nằm theo thứ tự vòng
+    const ValueType type = table.columns[static_cast<std::size_t>(column)].type;
+    const auto numberIn = [type](const RoundTable::Cell& cell) -> std::optional<double> {
+        if (type == ValueType::Bool)
+            return cell.value.empty() ? std::nullopt : std::optional(cell.value[0] != 0 ? 1.0 : 0.0);
+        const std::string text = toString(cell.value);
+        double value = 0;
+        const auto parsed = std::from_chars(text.data(), text.data() + text.size(), value);
+        const bool whole = parsed.ec == std::errc{} && parsed.ptr == text.data() + text.size() && std::isfinite(value);
+        return whole ? std::optional(value) : std::nullopt;
+    };
+    RoundSeries series;
+    const auto fill = [&] {
+        for (const int row : rows) {
+            const RoundTable::Cell& cell = table.rows[static_cast<std::size_t>(row)].cells[static_cast<std::size_t>(column)];
+            if (!cell.present || !table.rows[static_cast<std::size_t>(row)].error.empty())
+                continue;
+            const std::optional<double> value = series.lengths ? static_cast<double>(cell.size) : numberIn(cell);
+            if (value)
+                series.points.push_back({table.rows[static_cast<std::size_t>(row)].round, *value, row});
+            else if (type == ValueType::Text)
+                return false;
+        }
+        return true;
+    };
+    series.lengths = type == ValueType::Bytes || type == ValueType::None;
+    if (!fill()) {
+        series.points.clear();
+        series.lengths = true;
+        fill();
+    }
+    return series;
 }

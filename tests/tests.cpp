@@ -3255,6 +3255,34 @@ void testSamples()
     CHECK(count("Crack repeating XOR", "tiger") == 1);
 }
 
+void testRoundSeries()
+{
+    RoundTable table;
+    table.columns = {{"n", ValueType::Number}, {"ok", ValueType::Bool}, {"entropy", ValueType::Text}, {"word", ValueType::Text}, {"data", ValueType::Bytes}};
+    const auto row = [&](std::int64_t round, const char* n, bool ok, const char* entropy, const char* word) {
+        table.add({round, {RoundTable::cell(toBytes(n)), RoundTable::cell(boolBytes(ok)), RoundTable::cell(toBytes(entropy)),
+                           RoundTable::cell(toBytes(word)), RoundTable::cell(Bytes(static_cast<std::size_t>(round) * 2000))}});
+    };
+    row(0, "-5", true, "7.25", "12");
+    row(1, "9", false, "0", "abc");
+    row(2, "3", true, "1e1", "");
+    table.rows[1].cells[0].present = false;
+    const auto values = [&](int column, std::vector<int> rows) {
+        std::vector<double> out;
+        for (const RoundSeries::Point& point : seriesOf(table, std::move(rows), column).points)
+            out.push_back(point.value);
+        return out;
+    };
+    CHECK((values(0, {2, 0, 1}) == std::vector<double>{-5, 3}));  // thứ tự vòng, bỏ ô trống
+    CHECK((values(1, {0, 1, 2}) == std::vector<double>{1, 0, 1}));
+    CHECK((values(2, {0, 1, 2}) == std::vector<double>{7.25, 0, 10}) && !seriesOf(table, {0, 1, 2}, 2).lengths);
+    CHECK((values(3, {0, 1, 2}) == std::vector<double>{2, 3, 0}) && seriesOf(table, {0, 1}, 3).lengths);
+    CHECK((values(4, {1, 2}) == std::vector<double>{2000, 4000}));  // độ dài thật, dù chỉ giữ phần đầu
+    table.rows[2].error = "failed";
+    CHECK((values(4, {0, 1, 2}) == std::vector<double>{0, 2000}));
+    CHECK(seriesOf(table, {}, 0).points.empty());
+}
+
 void testLineUp()
 {
     const auto lined = [](const char* a, const char* b) { return *lineUp(toBytes(a), toBytes(b), 100); };
@@ -4940,6 +4968,7 @@ int main()
     testMath();
     testShift();
     testGroupActions();
+    testRoundSeries();
     testLineUp();
     testRepeat();
     testRepeatText();

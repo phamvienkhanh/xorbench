@@ -46,5 +46,18 @@ enum SpecialColumn { RoundColumn = -1, ErrorColumn = -2 };
 // Chỉ số các hàng có chứa `filter` (không phân biệt hoa thường) ở một ô nào đó, đã sắp xếp theo cột.
 std::vector<int> pickRows(const RoundTable& table, const std::string& filter, bool hideFailed, int sortColumn, bool descending);
 
+// Một cột đổi thành số để vẽ biểu đồ, theo thứ tự vòng. Bool thành 0 và 1; text mà ô nào cũng là số thì lấy số đó;
+// text khác và bytes thì lấy độ dài. Vòng lỗi và ô không có giá trị thì bỏ qua.
+struct RoundSeries {
+    struct Point {
+        std::int64_t round;
+        double value;
+        int row;  // chỉ số trong RoundTable::rows
+    };
+    bool lengths = false;  // giá trị là độ dài
+    std::vector<Point> points{};
+};
+RoundSeries seriesOf(const RoundTable& table, std::vector<int> rows, int column);
+
 // CSV theo RFC 4180, dòng đầu là tên cột.
 std::string toCsv(const RoundTable& table, const std::vector<int>& rows);

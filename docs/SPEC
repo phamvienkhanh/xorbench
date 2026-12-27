@@ -813,3 +813,10 @@ Chi tiết đã chốt:
 - app chỉ chừa chỗ khi nhờ vậy số byte khác giảm ít nhất một nửa; hai ciphertext khác nhau hoàn toàn thì vẫn so theo vị trí. Dòng trạng thái ghi rõ đang so kiểu nào (`lined up` hoặc `by position`).
 - ô `Line up inserted bytes` tắt được để luôn so theo vị trí.
 - tối đa 2000 byte thêm và bớt; nhiều hơn thì so theo vị trí. 50 MB có hai chỗ sửa mất khoảng 25 ms.
+
+## Bước 72: Biểu đồ của các vòng lặp
+Chi tiết đã chốt:
+- cửa sổ kết quả các vòng có hai trang `Table` và `Chart`, dùng chung bộ lọc.
+- biểu đồ vẽ một cột theo số thứ tự vòng, chọn cột ở trên. Number vẽ theo giá trị, bool là 0 và 1, text mà ô nào cũng là số (như entropy) thì vẽ số đó. Bytes và text khác thì vẽ độ dài, tiêu đề có ghi.
+- trục đứng đi từ giá trị thấp nhất tới cao nhất, không luôn bắt đầu từ 0. Kèm thấp nhất, cao nhất và trung bình.
+- vòng không có giá trị hoặc bị lọc thì đường đứt ở đó. Rê chuột để xem giá trị, click để mở nhóm ở vòng đó như khi click vào bảng.
