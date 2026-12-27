@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/align.h"
 #include "core/graph.h"
 #include "core/group_end.h"
 #include "core/inspect.h"
@@ -158,7 +159,9 @@ private:
         bool follow = false;  // cuộn tới vùng chọn
         ImS64 top = 0;        // hàng đầu tiên đang thấy
         ImS64 visible = 1;    // số hàng thấy được ở frame trước
-        Differences different;  // khi xem hai dữ liệu cạnh nhau
+        Alignment lines;        // khi xem hai dữ liệu cạnh nhau
+        bool lineUp = true;     // chừa chỗ cho byte bị chèn hoặc mất
+        bool linedUp = false;   // lines đang chừa chỗ, thay vì so theo vị trí
         std::size_t at = 0;     // đoạn khác nhau đang xem
         int searchKind = 0;   // 0 = text, 1 = hex
         std::string search;
@@ -264,8 +267,8 @@ private:
     SharedBytes keepViewed(const Bytes& data) const;
     void drawDiffViewer();
     void moveByteCaret(std::size_t length);
-    // other: dữ liệu bên cạnh, để tô màu những chỗ khác nhau; nullptr = không so.
-    void drawByteGrid(const char* name, const Bytes& data, const Bytes* other, ImVec2 size);
+    // other: dữ liệu bên cạnh, xếp theo bytes_.lines; second: data là bên thứ hai. nullptr = không so.
+    void drawByteGrid(const char* name, const Bytes& data, const Bytes* other, bool second, ImVec2 size);
     const Bytes& portData(NodeId id, bool input, int port) const;
     void jumpTo(std::size_t begin, std::size_t size);
     void applyTheme();

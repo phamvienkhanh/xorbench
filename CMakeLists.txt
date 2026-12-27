@@ -42,6 +42,7 @@ add_library(xorbench_core STATIC
     src/core/port_help.cpp
     src/core/round_table.cpp
     src/core/inspect.cpp
+    src/core/align.cpp
     src/core/statistics.cpp
 )
 target_include_directories(xorbench_core PUBLIC src)

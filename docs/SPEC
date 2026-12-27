@@ -806,3 +806,10 @@ Chi tiết đã chốt:
 - menu project có `Open sample` với bốn mẫu: `Find a PIN`, `Try a password list`, `See patterns in ECB`, `Crack repeating XOR`. Bảng lệnh cũng mở được chúng. Mỗi mẫu có ghi chú nói nó làm gì và nên thử đổi gì.
 - mẫu nằm sẵn trong app, không cần file nào đi kèm. Mở mẫu cũng hỏi nếu đang có thay đổi chưa lưu, mở ra là project chưa đặt tên nên `Ctrl+S` không ghi đè lên đâu cả, và không đổi setting của dây.
 - unit test mở và chạy cả bốn mẫu, để chúng không hỏng khi node thay đổi.
+
+## Bước 71: So sánh nhận ra byte bị chèn hoặc mất
+Chi tiết đã chốt:
+- `Side by side` chừa chỗ trống (gạch ngang) ở nơi một bên có thêm byte, nên phần sau vẫn nằm cạnh nhau thay vì khác hết. Số ở đầu hàng là vị trí thật trong từng bên, dòng dưới cùng ghi vị trí của byte đang chọn ở cả hai bên.
+- app chỉ chừa chỗ khi nhờ vậy số byte khác giảm ít nhất một nửa; hai ciphertext khác nhau hoàn toàn thì vẫn so theo vị trí. Dòng trạng thái ghi rõ đang so kiểu nào (`lined up` hoặc `by position`).
+- ô `Line up inserted bytes` tắt được để luôn so theo vị trí.
+- tối đa 2000 byte thêm và bớt; nhiều hơn thì so theo vị trí. 50 MB có hai chỗ sửa mất khoảng 25 ms.

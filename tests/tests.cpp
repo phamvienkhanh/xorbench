@@ -22,6 +22,7 @@
 
 #include "core/evaluator.h"
 #include "core/inspect.h"
+#include "core/align.h"
 #include "core/port_help.h"
 #include "core/round.h"
 #include "core/statistics.h"
@@ -3254,6 +3255,60 @@ void testSamples()
     CHECK(count("Crack repeating XOR", "tiger") == 1);
 }
 
+void testLineUp()
+{
+    const auto lined = [](const char* a, const char* b) { return *lineUp(toBytes(a), toBytes(b), 100); };
+    Alignment one = lined("the quick fox", "the very quick fox");
+    CHECK(one.length == 18 && one.different.bytes == 5 && one.different.ranges.size() == 1);
+    CHECK(one.source(17, false) == 12u && one.source(17, true) == 17u);  // chữ x cuối vẫn cạnh nhau
+    const std::size_t hole = one.different.ranges[0].first;
+    CHECK(!one.source(hole, false) && one.source(hole, true) == hole && one.sourceFrom(hole, false) == hole);
+    CHECK(!one.source(18, false) && one.sourceFrom(18, true) == 18);
+    one = lined("abcdef", "abXdef");  // thay một byte thì không cần chỗ trống
+    CHECK(one.length == 6 && one.different.ranges == (std::vector<std::pair<std::size_t, std::size_t>>{{2, 3}}));
+    CHECK(lined("same", "same").different.bytes == 0 && lined("", "ab").length == 2 && lined("ab", "").different.bytes == 2);
+
+    const Alignment plain = byPosition(toBytes("abcd"), toBytes("abX"), 100);
+    CHECK(plain.length == 4 && plain.different.bytes == 2 && plain.source(3, false) == 3u && !plain.source(3, true));
+
+    // Chèn và xóa ngẫu nhiên: mọi byte của hai bên đều có mặt đúng thứ tự, và số chỗ khác đếm đúng.
+    std::mt19937 random(7);
+    for (int round = 0; round < 3000; ++round) {
+        const unsigned letters = round % 2 == 0 ? 3 : 256;
+        Bytes a(random() % 50);
+        for (std::uint8_t& byte : a)
+            byte = static_cast<std::uint8_t>(random() % letters);
+        Bytes b = a;
+        for (unsigned i = random() % 6; i > 0; --i) {
+            const auto at = b.begin() + static_cast<std::ptrdiff_t>(random() % (b.size() + 1));
+            if (random() % 2 == 0 || at == b.end())
+                b.insert(at, static_cast<std::uint8_t>(random() % letters));
+            else
+                b.erase(at);
+        }
+        const Alignment result = *lineUp(a, b, 1000);
+        Bytes fromA;
+        Bytes fromB;
+        std::size_t different = 0;
+        for (std::size_t i = 0; i < result.length; ++i) {
+            const auto x = result.source(i, false);
+            const auto y = result.source(i, true);
+            if (x)
+                fromA.push_back(a[*x]);
+            if (y)
+                fromB.push_back(b[*y]);
+            different += !x || !y || a[*x] != b[*y] ? 1 : 0;
+        }
+        CHECK(fromA == a && fromB == b && different == result.different.bytes);
+    }
+    // Quá khác nhau thì bỏ cuộc thay vì tính mãi.
+    Bytes noise[2] = {Bytes(200000), Bytes(200000)};
+    for (Bytes& data : noise)
+        for (std::uint8_t& byte : data)
+            byte = static_cast<std::uint8_t>(random());
+    CHECK(!lineUp(noise[0], noise[1], 100));
+}
+
 void testRepeat()
 {
     Bench bench;
@@ -4885,6 +4940,7 @@ int main()
     testMath();
     testShift();
     testGroupActions();
+    testLineUp();
     testRepeat();
     testRepeatText();
     testRepeatStop();

@@ -532,7 +532,7 @@ void Editor::drawBytesPage(const Bytes& data)
     const float side = 250.0f * scale_;
     const ImVec2 room = ImGui::GetContentRegionAvail();
     moveByteCaret(data.size());
-    drawByteGrid("bytes", data, nullptr, ImVec2(room.x - side - ImGui::GetStyle().ItemSpacing.x, room.y));
+    drawByteGrid("bytes", data, nullptr, false, ImVec2(room.x - side - ImGui::GetStyle().ItemSpacing.x, room.y));
     ImGui::SameLine();
     ImGui::BeginChild("selection", ImVec2(side, room.y));
     const std::size_t begin = std::min(bytes_.anchor, bytes_.caret);
@@ -599,9 +599,9 @@ void Editor::moveByteCaret(std::size_t length)
 }
 
 // Tự cuộn theo số hàng: dữ liệu dài thì chiều cao tính bằng pixel vượt quá độ chính xác của float.
-void Editor::drawByteGrid(const char* name, const Bytes& data, const Bytes* other, ImVec2 size)
+void Editor::drawByteGrid(const char* name, const Bytes& data, const Bytes* other, bool second, ImVec2 size)
 {
-    const std::size_t length = std::max(data.size(), other != nullptr ? other->size() : 0);
+    const std::size_t length = other != nullptr ? bytes_.lines.length : data.size();
     ImGui::PushStyleColor(ImGuiCol_ChildBg, theme_.nodeBg);
     ImGui::BeginChild(name, size, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleColor();
@@ -653,15 +653,17 @@ void Editor::drawByteGrid(const char* name, const Bytes& data, const Bytes* othe
         const float y = origin.y + static_cast<float>(row - bytes_.top) * rowHeight;
         const auto first = static_cast<std::size_t>(row) * viewerColumns;
         char offset[24];
-        std::snprintf(offset, sizeof offset, "%08zX", first);
+        std::snprintf(offset, sizeof offset, "%08zX", other != nullptr ? bytes_.lines.sourceFrom(first, second) : first);
         const float inset = (rowHeight - text) * 0.5f;
         draw->AddText(font, text, ImVec2(origin.x, y + inset), theme_.previewText, offset);
-        for (std::size_t i = first; i < std::min(data.size(), first + viewerColumns); ++i) {
+        for (std::size_t i = first; i < std::min(length, first + viewerColumns); ++i) {
             const auto column = static_cast<float>(i - first);
             const ImVec2 hex(origin.x + offsetWidth + column * cell, y);
             const ImVec2 character(origin.x + textLeft + column * letter, y);
             const bool chosen = i >= begin && i <= end;
-            const bool differs = other != nullptr && (i >= other->size() || (*other)[i] != data[i]);
+            const std::optional<std::size_t> here = other != nullptr ? bytes_.lines.source(i, second) : i;
+            const std::optional<std::size_t> beside = other != nullptr ? bytes_.lines.source(i, !second) : std::nullopt;
+            const bool differs = other != nullptr && here && (!beside || (*other)[*beside] != data[*here]);
             if (chosen || differs || matched(i)) {
                 const ImU32 color = differs  ? withAlpha(theme_.error, chosen ? 190 : 110)
                                     : chosen ? withAlpha(theme_.borderSelected, 110)
@@ -669,12 +671,18 @@ void Editor::drawByteGrid(const char* name, const Bytes& data, const Bytes* othe
                 draw->AddRectFilled(hex, moved(hex, cell, rowHeight), color);
                 draw->AddRectFilled(character, moved(character, letter, rowHeight), color);
             }
+            if (!here) {  // chỉ bên kia có byte này
+                const float middle = y + rowHeight * 0.5f;
+                draw->AddLine(ImVec2(hex.x, middle), ImVec2(hex.x + cell, middle), withAlpha(theme_.error, 90), scale_);
+                continue;
+            }
+            const std::uint8_t byte = data[*here];
             char value[4];
-            std::snprintf(value, sizeof value, "%02X", static_cast<unsigned>(data[i]));
+            std::snprintf(value, sizeof value, "%02X", static_cast<unsigned>(byte));
             draw->AddText(font, text, moved(hex, (cell - letter * 2) * 0.5f, inset),
-                          data[i] == 0 ? theme_.previewText : theme_.titleText, value);
-            const bool printable = data[i] >= 0x20 && data[i] < 0x7F;
-            const char shown[2] = {printable ? static_cast<char>(data[i]) : '.', '\0'};
+                          byte == 0 ? theme_.previewText : theme_.titleText, value);
+            const bool printable = byte >= 0x20 && byte < 0x7F;
+            const char shown[2] = {printable ? static_cast<char>(byte) : '.', '\0'};
             draw->AddText(font, text, moved(character, 0, inset), printable ? theme_.labelText : theme_.previewText, shown);
         }
     }
@@ -689,29 +697,38 @@ void Editor::drawDiffViewer()
 {
     const Bytes& a = portData(viewer_->node, true, 0);
     const Bytes& b = portData(viewer_->node, true, 1);
-    const std::size_t length = std::max(a.size(), b.size());
-    if (length == 0 || !graph_.find(viewer_->node)->comparesInputs()) {
+    if (std::max(a.size(), b.size()) == 0 || !graph_.find(viewer_->node)->comparesInputs()) {
         ImGui::TextDisabled("No data");
         return;
     }
-    bytes_.anchor = std::min(bytes_.anchor, length - 1);
-    bytes_.caret = std::min(bytes_.caret, length - 1);
     const auto show = [this](std::size_t index) {
         bytes_.at = index;
-        const auto [begin, end] = bytes_.different.ranges[index];
+        const auto [begin, end] = bytes_.lines.different.ranges[index];
         jumpTo(begin, end - begin);
     };
     const decltype(bytes_.seen) seen = {{a.data(), a.size()}, {b.data(), b.size()}};
     if (bytes_.seen != seen) {
         const bool first = bytes_.seen.empty();
         bytes_.seen = seen;
-        bytes_.different = differences(a, b, maxMatches);
+        bytes_.lines = byPosition(a, b, maxMatches);
+        bytes_.linedUp = false;
+        // Chỉ chừa chỗ khi nhờ vậy mà khớp hơn hẳn, nếu không thì so theo vị trí dễ hiểu hơn.
+        if (bytes_.lineUp && bytes_.lines.different.bytes > 0) {
+            std::optional<Alignment> lined = lineUp(a, b, maxMatches);
+            if (lined && lined->different.bytes * 2 <= bytes_.lines.different.bytes) {
+                bytes_.lines = std::move(*lined);
+                bytes_.linedUp = true;
+            }
+        }
         bytes_.at = 0;
-        if (first && !bytes_.different.ranges.empty())
+        if (first && !bytes_.lines.different.ranges.empty())
             show(0);
     }
+    const std::size_t length = bytes_.lines.length;
+    bytes_.anchor = std::min(bytes_.anchor, length - 1);
+    bytes_.caret = std::min(bytes_.caret, length - 1);
 
-    const std::size_t count = bytes_.different.ranges.size();
+    const std::size_t count = bytes_.lines.different.ranges.size();
     ImGui::BeginDisabled(count == 0);
     if (ImGui::ArrowButton("previous", ImGuiDir_Up))
         show((bytes_.at + count - 1) % count);
@@ -723,8 +740,13 @@ void Editor::drawDiffViewer()
     if (count == 0)
         ImGui::TextDisabled("a and b are the same");
     else
-        ImGui::TextDisabled("Difference %zu of %zu%s, %zu of %zu bytes differ", bytes_.at + 1, count,
-                            count == maxMatches ? "+" : "", bytes_.different.bytes, length);
+        ImGui::TextDisabled("Difference %zu of %zu%s, %zu of %zu bytes differ%s", bytes_.at + 1, count,
+                            count == maxMatches ? "+" : "", bytes_.lines.different.bytes, length,
+                            !bytes_.lineUp ? "" : bytes_.linedUp ? ", lined up" : ", by position");
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize("Line up inserted bytes").x - ImGui::GetFrameHeight() - ImGui::GetStyle().ItemInnerSpacing.x);
+    if (ImGui::Checkbox("Line up inserted bytes", &bytes_.lineUp))
+        bytes_.seen.clear();
+    ImGui::SetItemTooltip("Leave gaps where bytes were added or lost, when that makes the rest match");
 
     moveByteCaret(length);
     const float line = ImGui::GetTextLineHeightWithSpacing();
@@ -733,19 +755,21 @@ void Editor::drawDiffViewer()
     ImGui::TextDisabled("a, %zu bytes", a.size());
     ImGui::SameLine(half.x + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().WindowPadding.x);
     ImGui::TextDisabled("b, %zu bytes", b.size());
-    drawByteGrid("a", a, &b, half);
+    drawByteGrid("a", a, &b, false, half);
     ImGui::SameLine();
-    drawByteGrid("b", b, &a, half);
+    drawByteGrid("b", b, &a, true, half);
 
-    const auto at = [&](const Bytes& data) {
-        if (bytes_.caret >= data.size())
+    const std::optional<std::size_t> inA = bytes_.lines.source(bytes_.caret, false);
+    const std::optional<std::size_t> inB = bytes_.lines.source(bytes_.caret, true);
+    const auto at = [&](const Bytes& data, std::optional<std::size_t> index) {
+        if (!index)
             return std::string("none");
-        char text[32];
-        std::snprintf(text, sizeof text, "0x%02X (%u)", static_cast<unsigned>(data[bytes_.caret]), static_cast<unsigned>(data[bytes_.caret]));
+        char text[96];
+        std::snprintf(text, sizeof text, "0x%02X (%u) at %zu (0x%zX)", static_cast<unsigned>(data[*index]), static_cast<unsigned>(data[*index]), *index, *index);
         return std::string(text);
     };
     char tail[32] = "";
-    if (bytes_.caret < std::min(a.size(), b.size()))
-        std::snprintf(tail, sizeof tail, "   xor = 0x%02X", static_cast<unsigned>(a[bytes_.caret] ^ b[bytes_.caret]));
-    ImGui::TextDisabled("Byte %zu (0x%zX):  a = %s   b = %s%s", bytes_.caret, bytes_.caret, at(a).c_str(), at(b).c_str(), tail);
+    if (inA && inB)
+        std::snprintf(tail, sizeof tail, "   xor = 0x%02X", static_cast<unsigned>(a[*inA] ^ b[*inB]));
+    ImGui::TextDisabled("a = %s   b = %s%s", at(a, inA).c_str(), at(b, inB).c_str(), tail);
 }
