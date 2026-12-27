@@ -57,6 +57,8 @@ void Editor::openPalette()
         command("Group selected nodes", "Ctrl+G", [this] { groupSelected(); });
         command("Duplicate selected nodes", "Ctrl+D", [this] { duplicateSelected(); });
     }
+    if (!bypassable().empty())
+        command("Bypass selected nodes", "Ctrl+B", [this] { bypassSelected(); });
     if (!selection_.empty())
         command(allCollapsed() ? "Expand selected nodes" : "Collapse selected nodes", "", [this] { collapseSelected(); });
     command("Show or hide the node library", "", [this] { toggleLibrary(); });

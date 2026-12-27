@@ -29,6 +29,7 @@ void copySettings(const Node& from, Node& to)
             if (toggle.label == to.toggles()[i].label && !toggle.actsOutside && !to.toggles()[i].actsOutside)
                 to.setToggle(i, toggle.on);
     to.setName(from.name());
+    to.setBypassed(from.bypassed());
 }
 
 // Port mới cho từng port cũ đang dùng: cùng tên trước, rồi tới port đầu tiên còn trống và hợp kiểu. -1 = không có.

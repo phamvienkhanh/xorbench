@@ -61,6 +61,7 @@ private:
         std::vector<std::string> inputLabels;  // tên người dùng đặt cho port
         std::vector<std::string> outputLabels;
         Bytes stored;
+        bool bypassed;
     };
 
     // Node không đổi giữa hai bước thì dùng chung NodeState, để không chép lại dữ liệu lớn.

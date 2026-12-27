@@ -5485,6 +5485,92 @@ void testWirePath()
     CHECK(near(wirePointAt(wirePath(WireStyle::Straight, none, 1.0f), 0.5f).x, 5));
 }
 
+void testBypass()
+{
+    Bench bench;
+    Graph& graph = bench.graph;
+    const auto& types = builtinNodes();
+    const NodeId text = bench.add("Text");
+    const NodeId aes = bench.add("AES Encrypt");
+    const NodeId view = bench.add("Hex");
+    const NodeId tag = bench.add("Hex");
+    graph.find(text)->setLocal(0, toBytes("hello"));
+    int gcm = 0;
+    while (graph.find(aes)->choices()[0].options[gcm] != "GCM")
+        ++gcm;
+    graph.find(aes)->setChoice(0, gcm);
+    CHECK(graph.connect(text, 0, aes, 0) && graph.connect(aes, 0, view, 0) && graph.connect(aes, 1, tag, 0));
+    History history;
+    history.reset(graph, bench.placed);
+    evaluate(graph);
+    CHECK(!graph.find(aes)->error().empty() && graph.find(view)->waiting());  // chưa có khóa
+
+    CHECK(graph.find(aes)->bypassInput() == 0);
+    graph.find(aes)->setBypassed(true);
+    evaluate(graph);
+    CHECK(graph.find(aes)->error().empty() && graph.find(aes)->status() == "Bypassed");
+    CHECK(graph.find(view)->outputValue(0) == toBytes("hello") && graph.find(tag)->inactive());
+    graph.find(text)->setLocal(0, toBytes("changed"));
+    evaluate(graph);
+    CHECK(graph.find(view)->outputValue(0) == toBytes("changed"));
+
+    Project project;
+    project.graph = std::move(graph);
+    project.nodes = bench.placed;
+    const Project saved = importProject(exportProject(project, types), types);
+    int bypassed = 0;
+    for (const auto& [id, node] : saved.graph.nodes())
+        bypassed += node->bypassed();
+    CHECK(bypassed == 1);
+
+    // Hoàn tác không làm node tính lại khi trạng thái này không đổi: RSA có kết quả ngẫu nhiên.
+    Bench other;
+    const NodeId hash = other.add("Hash");
+    const NodeId file = other.add("Read File");
+    const NodeId compare = other.add("Compare");
+    const NodeId random = other.add("Random");
+    Node& node = *other.graph.find(hash);
+    node.setLocal(0, toBytes("abc"));
+    evaluate(other.graph);
+    History steps;
+    steps.reset(other.graph, other.placed);
+    const std::uint64_t computed = node.computed();
+    node.setBypassed(false);
+    evaluate(other.graph);
+    CHECK(node.computed() == computed);
+    node.setBypassed(true);
+    evaluate(other.graph);
+    CHECK(node.outputValue(0) == toBytes("abc"));
+    steps.record(other.graph, other.placed);
+    CHECK(steps.canUndo() && steps.describe(1, types) == "Bypass Hash");
+    steps.undo(other.graph, other.placed, types);
+    evaluate(other.graph);
+    CHECK(!node.bypassed() && node.outputValue(0).size() == 32);
+    for (const NodeId id : {file, compare, random})
+        CHECK(other.graph.find(id)->bypassInput() == -1);
+
+    // Trong nhóm lặp: bản sao dùng để lặp cũng bỏ qua node đó.
+    Bench loop;
+    const NodeId seed = loop.add("Hex");
+    const NodeId inner = loop.add("Hash");
+    const NodeId result = loop.add("Hex");
+    loop.graph.find(seed)->setLocal(0, toBytes("seed"));
+    CHECK(loop.graph.connect(seed, 0, inner, 0) && loop.graph.connect(inner, 0, result, 0));
+    const NodeId group = makeGroup(loop.graph, loop.placed, {inner}, types).id;
+    const NodeId inId = endOf(loop.graph, loop.placed, group, GroupRole::Inputs);
+    const NodeId previous = addInside(loop, group, "Previous Round");
+    CHECK(loop.graph.connect(inId, 0, previous, 0) && loop.graph.connect(previous, 0, inner, 0) && loop.graph.connect(inner, 0, previous, 1));
+    CHECK(loop.graph.find(previous)->bypassInput() == -1);
+    Node& out = *loop.graph.find(endOf(loop.graph, loop.placed, group, GroupRole::Outputs));
+    out.setChoice(0, 1);
+    out.setNumber(0, 5);
+    finishRepeats(loop.graph, loop.placed);
+    CHECK(loop.graph.find(result)->outputValue(0).size() == 32);
+    loop.graph.find(inner)->setBypassed(true);
+    finishRepeats(loop.graph, loop.placed);
+    CHECK(loop.graph.find(result)->outputValue(0) == toBytes("seed"));
+}
+
 void testRevision()
 {
     Graph graph;
@@ -5678,6 +5764,7 @@ int main()
     testSettings();
     testWireBounds();
     testWirePath();
+    testBypass();
     testRevision();
     testHexEdit();
     fs::remove_all(tempDir());

@@ -91,7 +91,7 @@ ctest --preset debug
 - Node Random và Keygen chỉ tạo giá trị mới khi bấm `Generate`.
 - `Ctrl+G` gom các node đang chọn thành một nhóm, `Ctrl+Shift+G` tách nhóm. Double-click vào nhóm để mở; đường dẫn ở góc trên bên trái canvas để quay ra. Trong nhóm, chọn node Inputs hoặc Outputs để thêm, xóa, đổi tên port.
 - `Ctrl+L` tự sắp xếp các node đang chọn (hoặc tất cả) thành các cột theo chiều dữ liệu đi. Chọn từ hai node trở lên thì menu click phải có thêm `Align` để căn theo cạnh hoặc chia đều khoảng cách.
-- `Ctrl+C`, `Ctrl+X`, `Ctrl+V`: chép, cắt, dán các node đang chọn cùng dây giữa chúng, dán tại con trỏ chuột; dán được cả sang project khác và cửa sổ XorBench khác. Dán chữ hay hex chép từ nơi khác thì tạo node Text hoặc Hex. `Ctrl+A` chọn tất cả, `F` đưa mọi node vào tầm nhìn.
+- `Ctrl+C`, `Ctrl+X`, `Ctrl+V`: chép, cắt, dán các node đang chọn cùng dây giữa chúng, dán tại con trỏ chuột; dán được cả sang project khác và cửa sổ XorBench khác. Dán chữ hay hex chép từ nơi khác thì tạo node Text hoặc Hex. `Ctrl+B` tạm bỏ qua các node đang chọn: dữ liệu đi thẳng qua, node mờ đi. `Ctrl+A` chọn tất cả, `F` đưa mọi node vào tầm nhìn.
 - `Export image...` trong menu project (hoặc `Ctrl+P`) xuất sơ đồ của nhóm đang mở ra file PNG.
 - Click phải vào nhóm, chọn `Save to library` để dùng lại trong project khác: nhóm hiện ở mục My groups trên cùng của panel trái, kéo ra để thêm. Click phải vào thẻ của nhóm để xóa. Mỗi nhóm là một file trong `~/.config/xorbench/groups`.
 - Node Note (nhóm Tools) là khung ghi chú nằm sau các node: gõ chữ và chọn màu ở panel, kéo góc dưới bên phải để đổi kích thước, kéo phần chữ để di chuyển cùng những node nằm gọn trong khung.

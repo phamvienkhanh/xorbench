@@ -177,6 +177,8 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
             nodes.back()["collapsed"] = true;
         if (!node.name().empty())
             nodes.back()["name"] = node.name();
+        if (node.bypassed())
+            nodes.back()["bypassed"] = true;
     }
 
     json links = json::array();
@@ -286,6 +288,7 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
             node.setToggle(toggle, value.get<bool>() && !node.toggles()[toggle].actsOutside);
         }
         node.setName(item.value("name", ""));
+        node.setBypassed(item.value("bypassed", false));
     }
     for (std::size_t i = 0; i < project.nodes.size(); ++i)
         if (const int group = root.at("nodes")[i].value("group", 0); group != 0)

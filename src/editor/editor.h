@@ -409,6 +409,8 @@ private:
     void resizeNode(ImVec2 origin);
     bool allCollapsed() const;
     void collapseSelected();
+    std::vector<Node*> bypassable();  // các node đang chọn có thể bỏ qua
+    void bypassSelected();
     bool isNote(NodeId id) const { return graph_.nodes().at(id)->body() == BodyKind::Note; }
     void runAction(NodeId id);
     void evaluateAll();

@@ -146,6 +146,23 @@ bool Editor::allCollapsed() const
 }
 
 // Thu gọn các node đang chọn, hoặc mở ra nếu mọi node đều đã thu gọn.
+std::vector<Node*> Editor::bypassable()
+{
+    std::vector<Node*> nodes;
+    for (const NodeId id : selection_)
+        if (Node* node = graph_.find(id); node->bypassInput() >= 0)
+            nodes.push_back(node);
+    return nodes;
+}
+
+void Editor::bypassSelected()
+{
+    const std::vector<Node*> nodes = bypassable();
+    const bool all = std::all_of(nodes.begin(), nodes.end(), [](const Node* node) { return node->bypassed(); });
+    for (Node* node : nodes)
+        node->setBypassed(!all);
+}
+
 void Editor::collapseSelected()
 {
     const bool collapse = !allCollapsed();

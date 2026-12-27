@@ -186,6 +186,28 @@ public:
 
     void setName(std::string name) { name_ = std::move(name); }
 
+    // Tạm bỏ qua node: output đầu tiên là chính input này, các output khác không hoạt động.
+    // -1 = node không bỏ qua được, vì không có input nào cùng loại dữ liệu với output đầu tiên.
+    int bypassInput() const
+    {
+        const auto kind = [](ValueType type) { return type == ValueType::Text ? ValueType::Bytes : type; };
+        if (groupRole() != GroupRole::None || outputs_.empty() || !outputs_[0].visible)
+            return -1;
+        if (std::any_of(inputs_.begin(), inputs_.end(), [](const InputPort& input) { return input.nextRound; }))
+            return -1;
+        for (int i = 0; i < static_cast<int>(inputs_.size()); ++i)
+            if (const InputPort& input = inputs_[i];
+                input.visible && input.kind != InputKind::OpenPath && kind(input.type) == kind(outputs_[0].type))
+                return i;
+        return -1;
+    }
+    bool bypassed() const { return bypassed_; }
+    void setBypassed(bool bypassed)
+    {
+        dirty_ = dirty_ || bypassed_ != bypassed;
+        bypassed_ = bypassed;
+    }
+
     void setInputLabel(int i, std::string label)
     {
         inputs_[i].label = std::move(label);
@@ -465,6 +487,7 @@ private:
 
     std::string title_;
     std::string name_;
+    bool bypassed_ = false;
     BodyKind body_;
     std::vector<InputPort> inputs_;
     std::vector<OutputPort> outputs_;

@@ -52,6 +52,7 @@ void evaluate(Graph& graph)
             node.inputValues_[i] =
                 convert(source.outputValues_[link->fromPort], source.outputs()[link->fromPort].type, node.inputs()[i].type);
         }
+        const int through = node.bypassed_ ? node.bypassInput() : -1;
         bool waiting = false;
         bool inactive = false;
         for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
@@ -61,7 +62,7 @@ void evaluate(Graph& graph)
             const Link* link = graph.linkTo(id, i);
             const OutputState state = graph.find(link->from)->outputState(link->fromPort);
             node.inputStates_[i] = state;
-            if (!node.needsInput(i))
+            if (through >= 0 ? i != through : !node.needsInput(i))
                 continue;
             waiting = waiting || state == OutputState::Waiting;
             inactive = inactive || state == OutputState::Inactive;
@@ -76,8 +77,13 @@ void evaluate(Graph& graph)
         node.status_.clear();
         node.error_.clear();
         node.keyInfo_.clear();
-        if (!waiting && !inactive)
+        if (!waiting && !inactive && through >= 0) {
+            node.passed_[0] = convert(node.inputValues_[through], node.inputs()[through].type, node.outputs()[0].type);
+            std::fill(node.outputStates_.begin() + 1, node.outputStates_.end(), OutputState::Inactive);
+            node.status_ = "Bypassed";
+        } else if (!waiting && !inactive) {
             node.computeOrStart(connected, out);
+        }
         if (!node.inputMoves_.empty()) {
             graph.moveInputs(id, node.inputMoves_);
             node.inputMoves_.clear();

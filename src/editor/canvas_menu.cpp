@@ -372,6 +372,9 @@ void Editor::drawContextMenu()
         if (std::any_of(selection_.begin(), selection_.end(), [this](NodeId id) { return !isNote(id); })
             && ImGui::MenuItem(allCollapsed() ? "Expand" : "Collapse"))
             collapseSelected();
+        if (const std::vector<Node*> nodes = bypassable();
+            ImGui::MenuItem("Bypass", "Ctrl+B", !nodes.empty() && nodes[0]->bypassed(), !nodes.empty()))
+            bypassSelected();
         if (selection_.size() == 1 && renamable(*selection_.begin()) && ImGui::MenuItem("Rename", "F2"))
             startRename(*selection_.begin());
         if (selection_.size() == 1) {

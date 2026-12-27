@@ -1021,3 +1021,13 @@ Chi tiết đã chốt:
 - các OID hay gặp có thêm tên, ví dụ `rsaEncryption`, `P-256`.
 - dữ liệu bị cắt cụt thì vẫn hiện phần đọc được và báo dừng ở đâu.
 - đã đối chiếu với `openssl asn1parse` trên một chứng chỉ và một khóa RSA.
+
+## Bước 105: Tạm bỏ qua node
+- `Ctrl+B` hoặc `Bypass` trong menu click phải: node không xử lý nữa, output đầu tiên là chính dữ liệu vào. Bấm lần nữa để dùng lại.
+
+Chi tiết đã chốt:
+- dữ liệu đi thẳng qua là input đầu tiên cùng loại với output đầu tiên, ví dụ `plaintext` của AES. Text và bytes coi như cùng loại.
+- các output khác (ví dụ `tag`) thành không hoạt động. Input còn lại lỗi hay thiếu cũng không sao.
+- node đang bị bỏ qua mờ đi và ghi `Bypassed`.
+- node không có input nào hợp với output (Compare, Random...), node đọc file, Previous Round và nhóm thì không bỏ qua được.
+- được lưu trong project, có trong hoàn tác, đi theo khi chép node, và có tác dụng cả trong nhóm lặp.

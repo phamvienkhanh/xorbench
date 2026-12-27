@@ -126,6 +126,7 @@ constexpr Shortcut shortcuts[] = {
     {"Ctrl+A", "Select all"},
     {"Ctrl+C, X, V", "Copy, cut, paste"},
     {"Ctrl+D", "Duplicate"},
+    {"Ctrl+B", "Bypass, or stop bypassing"},
     {"Delete", "Delete"},
     {"Arrow keys", "Move by 10"},
     {"Shift+arrow keys", "Move by 1"},

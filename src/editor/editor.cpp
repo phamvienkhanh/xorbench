@@ -376,7 +376,7 @@ NodeView Editor::viewOf(const Placed& p, bool purpose) const
     // Bên trong nhóm, Inputs chỉ có port ra và Outputs chỉ có port vào. Khung nhóm không có port nào.
     const NodeId input = node.groupRole() == GroupRole::Inputs ? p.group : p.id;
     const NodeId output = node.groupRole() == GroupRole::Outputs ? p.group : p.id;
-    return view(input, output, message, !node.error().empty(), node.inactive());
+    return view(input, output, message, !node.error().empty(), node.inactive() || (node.bypassed() && node.bypassInput() >= 0));
 }
 
 void Editor::evaluateAll()
@@ -451,6 +451,8 @@ void Editor::handleKeys()
         } else if (ImGui::IsKeyPressed(ImGuiKey_X, false) && canGroup()) {
             copySelected();
             removeSelected();
+        } else if (ImGui::IsKeyPressed(ImGuiKey_B, false)) {
+            bypassSelected();
         } else if (ImGui::IsKeyPressed(ImGuiKey_D, false) && canGroup()) {
             duplicateSelected();
         } else if (ImGui::IsKeyPressed(ImGuiKey_V, false)) {

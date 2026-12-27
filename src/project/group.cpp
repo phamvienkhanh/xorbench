@@ -34,6 +34,7 @@ void copyState(const Node& from, Node& to)
     for (int i = 0; i < static_cast<int>(from.outputs().size()); ++i)
         to.setOutputLabel(i, from.outputs()[i].label);
     to.setName(from.name());
+    to.setBypassed(from.bypassed());
     to.setStored(from.stored());
 }
 
