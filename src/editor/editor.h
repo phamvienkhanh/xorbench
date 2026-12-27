@@ -312,6 +312,9 @@ private:
     std::optional<PortRef> viewedOutput() const;
     NodeId addBehind(const PortRef& source, const char* typeName);
     void sliceSelection(std::size_t begin, std::size_t size);
+    std::vector<Mark>* viewedMarks(bool create);
+    void drawMarks(const Bytes& data, std::size_t begin, std::size_t size);
+    void unpackMarks(const std::string& layout);
     void drawByteGrid(const char* name, const Bytes& data, const Bytes* other, bool second, ImVec2 size);
     const Bytes& portData(NodeId id, bool input, int port) const;
     void jumpTo(std::size_t begin, std::size_t size);
@@ -408,7 +411,7 @@ private:
     bool openProjectDialog(DialogPurpose purpose);
     void finishDialog(const std::string& path);
     std::string projectName() const;
-    bool isModified() const { return !history_.isSaved(graph_, projectNodes()); }
+    bool isModified() const { return !history_.isSaved(graph_, projectNodes()) || marked_ != savedMarks_; }
     void runCommand(ProjectCommand command);
     std::optional<Project> readProject(const std::filesystem::path& path);
     void openFrom(const std::string& path);
@@ -477,6 +480,9 @@ private:
     NodeId dropped_ = 0;                // node vừa được thả xuống, có thể trúng một dây
     std::optional<WireDrag> wireDrag_;
     std::optional<PortHover> portHover_;
+    std::vector<MarkedPort> marked_;  // đánh dấu trên dữ liệu; node bị xóa thì chỉ ẩn, vì có thể hoàn tác
+    std::vector<MarkedPort> savedMarks_;  // như trong file project
+    std::vector<MarkedPort> draftMarks_;  // như trong bản nháp gần nhất
     std::vector<PortRef> watched_;  // output được ghim, theo node hiện trên canvas; node bị xóa thì chỉ ẩn, vì có thể hoàn tác
     ImVec2 watchedSize_;            // khung ghim ở frame trước
     NodeId dragNode_ = 0;

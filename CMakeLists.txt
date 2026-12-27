@@ -43,6 +43,7 @@ add_library(xorbench_core STATIC
     src/core/node_search.cpp
     src/core/round_table.cpp
     src/core/inspect.cpp
+    src/core/marks.cpp
     src/core/align.cpp
     src/core/statistics.cpp
 )

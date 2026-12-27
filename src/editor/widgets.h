@@ -38,6 +38,7 @@ std::string shortText(ValueType type, const Bytes& value);
 ImU32 shortColor(const Theme& theme, ValueType type, const Bytes& value);
 // Phần đầu của một giá trị bất kỳ, trên một dòng.
 std::string lineText(const Bytes& data, ValueType type);
+ImU32 markColor(const Theme& theme, int color);
 
 // Biểu đồ cột của 256 giá trị byte, gộp thành `columns` cột (ước của 256).
 void drawByteChart(ImDrawList* draw, const Theme& theme, ImVec2 min, ImVec2 max, const std::vector<std::size_t>& counts,

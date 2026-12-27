@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "core/inspect.h"
+#include "core/marks.h"
 #include "imgui_internal.h"
 #include "misc/cpp/imgui_stdlib.h"
 
@@ -142,6 +143,12 @@ ImU32 shortColor(const Theme& theme, ValueType type, const Bytes& value)
     if (type != ValueType::Bool)
         return theme.titleText;
     return value[0] != 0 ? theme.valueTrue : theme.valueFalse;
+}
+
+ImU32 markColor(const Theme& theme, int color)
+{
+    const ImU32 colors[markColors] = {theme.portText, theme.portNumber, theme.valueTrue, theme.portBool, theme.valueFalse, theme.labelText};
+    return colors[color];
 }
 
 std::string lineText(const Bytes& data, ValueType type)

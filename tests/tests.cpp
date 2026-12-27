@@ -3430,6 +3430,66 @@ void testWatchedSaved()
     CHECK(rejected(hash, -1) && rejected(99, 0) && !rejected(hash, 0));
 }
 
+void testMarks()
+{
+    const std::vector<Mark> marks = {{4, 8, "iv"}, {0, 2, "magic"}, {5, 2, "inner"}};
+    CHECK(markAt(marks, 0) == 1 && markAt(marks, 2) == -1 && markAt(marks, 4) == 0 && markAt(marks, 5) == 2 && markAt(marks, 12) == -1);
+    CHECK(markAt({}, 0) == -1);
+
+    const auto fails = [](const std::vector<Mark>& bad, std::size_t total) {
+        const MarkLayout result = layoutOf(bad, total);
+        return !result.error.empty() && result.text.empty();
+    };
+    const std::vector<Mark> longer = {{0, 21, "all"}};
+    const std::vector<Mark> far = {{30, 1, "far"}};
+    CHECK(fails({}, 10) && fails(marks, 20) && fails(longer, 20) && fails(far, 20));
+    const MarkLayout layout = layoutOf({{4, 8, "iv"}, {0, 2, " magic "}, {14, 1, "iv"}, {15, 2, ""}}, 20);
+    CHECK(layout.error.empty() && layout.text == "magic: 2\ngap: 2\niv: 8\ngap 2: 2\niv 2: 1\nmark: 2\nrest: *\n");
+    CHECK(layoutOf({{0, 20, "all"}}, 20).text == "all: 20\n");
+    std::vector<Mark> many;
+    for (std::size_t i = 0; i < 16; ++i)
+        many.push_back({i, 1, "m"});
+    CHECK(!fails(many, 16) && fails(many, 17));
+
+    // Unpack hiểu được layout này, và ghép lại đủ dữ liệu.
+    Graph graph;
+    const NodeId id = graph.add(builtinNodes()[typeNamed("Unpack")].make());
+    Node& unpack = *graph.find(id);
+    Bytes data(20);
+    std::iota(data.begin(), data.end(), std::uint8_t{0});
+    unpack.setLocal(0, data);
+    unpack.setLocal(1, toBytes(layout.text));
+    evaluate(graph);
+    Bytes joined;
+    for (int i = 0; i < 7; ++i)
+        joined.insert(joined.end(), unpack.outputValue(i).begin(), unpack.outputValue(i).end());
+    CHECK(unpack.error().empty() && joined == data && unpack.outputValue(2) == Bytes(data.begin() + 4, data.begin() + 12));
+
+    const auto& types = builtinNodes();
+    Project project;
+    const NodeId first = project.graph.add(types[typeNamed("Text")].make());
+    const NodeId hash = project.graph.add(types[typeNamed("Hash")].make());
+    project.graph.remove(first);
+    project.nodes = {{hash, typeNamed("Hash"), 0, 0}};
+    project.marked = {{hash, false, 0, {{4, 8, "a \"name\"", 3}, {0, 1, "", 0}}}, {hash, true, 0, {{1, 1, "x", 5}}}};
+    nlohmann::json root = nlohmann::json::parse(exportProject(project, types));
+    const Project loaded = importProject(root.dump(), types);
+    CHECK(loaded.marked.size() == 2 && loaded.marked[0].node == loaded.nodes[0].id && loaded.marked[0].marks == project.marked[0].marks
+          && loaded.marked[1].input && loaded.marked[1].marks == project.marked[1].marks);
+    const auto rejected = [&](const char* key, int value) {
+        nlohmann::json bad = root;
+        bad["marked"][0]["marks"][0][key] = value;
+        try {
+            importProject(bad.dump(), types);
+        } catch (const std::exception&) {
+            return true;
+        }
+        return false;
+    };
+    CHECK(rejected("begin", -1) && rejected("size", 0) && rejected("size", -3) && rejected("color", 6) && rejected("color", -1));
+    CHECK(!rejected("begin", 1000));
+}
+
 // Dây nối hai nhóm khác nhau không vẽ được, nên file như vậy phải bị từ chối.
 void testLinkAcrossGroups()
 {
@@ -5420,6 +5480,7 @@ int main()
     testProjectChoices();
     testLinkAcrossGroups();
     testWatchedSaved();
+    testMarks();
     testFarNodesSaved();
     testManyPaths();
     testHash();

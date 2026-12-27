@@ -977,3 +977,12 @@ Chi tiết đã chốt:
 - trang `Bytes` của `Inspect` có nút `Cut out with a Slice node`: thêm node Slice cắt đúng các byte đang chọn, đã nối dây, đặt bên phải node nguồn.
 - đang xem một input có dây thì cắt từ output nối vào nó. Input tự gõ thì không có nguồn để nối nên nút bị tắt, rê chuột vào để xem lý do.
 - node mới nằm cùng nhóm với node nguồn. Bấm xong thì cửa sổ đóng và node mới được chọn; `Ctrl+Z` một lần bỏ cả node lẫn dây.
+
+## Bước 100: Đánh dấu vùng byte
+Chi tiết đã chốt:
+- trang `Bytes` của `Inspect` có mục `MARKS`: `Mark the selected bytes` đánh dấu đoạn đang chọn, sửa được tên, click ô màu để đổi giữa sáu màu, click dòng vị trí để tới đoạn đó, `x` để bỏ.
+- các byte được đánh dấu tô màu trong lưới, rê chuột vào để xem tên. Đánh dấu chồng nhau thì hiện cái ngắn hơn.
+- đánh dấu thuộc về output, nên xem ở input nối với nó cũng thấy. Input tự gõ thì có đánh dấu riêng.
+- đánh dấu tính theo vị trí, nên dữ liệu đổi thì vẫn ở chỗ cũ. Nằm ngoài dữ liệu thì dòng vị trí thành màu đỏ.
+- `Split with an Unpack node` thêm node Unpack với layout theo các đánh dấu, chỗ trống thành `gap`, phần cuối thành `rest`. Không làm được khi có đánh dấu chồng nhau, nằm ngoài dữ liệu hoặc cần quá 16 trường.
+- lưu trong file project và bản nháp, và tính là thay đổi chưa lưu. Không vào lịch sử hoàn tác.

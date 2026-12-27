@@ -1006,6 +1006,9 @@ std::string Editor::projectText()
     Project project;
     for (const PortRef& p : watchedNow())
         project.watched.push_back({p.node, p.port});
+    for (const MarkedPort& m : marked_)
+        if (graph_.nodes().contains(m.node) && !m.marks.empty())
+            project.marked.push_back(m);
     project.graph = std::move(graph_);
     const ViewPlace place = view_ == 0 ? ViewPlace{pan_, zoom_} : places_.at(0);
     project.panX = place.pan.x;
@@ -1027,6 +1030,7 @@ bool Editor::saveTo(const std::filesystem::path& path)
     }
     projectFile_ = path;
     history_.markSaved(graph_, projectNodes());
+    savedMarks_ = marked_;
     rememberProject();
     notify("Saved " + path.string(), false);
     return true;
@@ -1055,7 +1059,7 @@ void Editor::updateDraft()
             std::filesystem::remove(draftFile_, ec);
         return;
     }
-    const bool changed = !drafted_ || draftVersion_ != history_.version() || ImGui::IsAnyItemActive();
+    const bool changed = !drafted_ || draftVersion_ != history_.version() || draftMarks_ != marked_ || ImGui::IsAnyItemActive();
     const bool dragging = dragNode_ != 0 || resizeNote_ != 0 || wireDrag_;
     if (!changed || dragging || ImGui::GetTime() < draftTime_ + 10.0)
         return;
@@ -1067,6 +1071,7 @@ bool Editor::saveDraft()
 {
     draftTime_ = ImGui::GetTime();
     draftVersion_ = history_.version();
+    draftMarks_ = marked_;
     const bool written = writeDraft(draftFile_, {projectFile_, projectText()});
     drafted_ = drafted_ || written;
     return written;
@@ -1175,6 +1180,8 @@ void Editor::applyProject(Project project)
     watched_.clear();
     for (const WatchedPort& p : project.watched)
         watched_.push_back({p.node, p.port});
+    marked_ = std::move(project.marked);
+    savedMarks_ = marked_;
     resizeNode_ = 0;
     resizeNote_ = 0;
     carried_.clear();

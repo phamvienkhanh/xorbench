@@ -878,6 +878,84 @@ void Editor::drawBlocksPage(const Bytes& data)
     bytes_.lit = over;
 }
 
+// Đánh dấu của dữ liệu đang xem. Xem ở input có dây thì vẫn là đánh dấu của output nối vào nó.
+std::vector<Mark>* Editor::viewedMarks(bool create)
+{
+    const std::optional<PortRef> output = viewedOutput();
+    const MarkedPort wanted{output ? output->node : viewer_->node, !output, output ? output->port : viewer_->port, {}};
+    for (MarkedPort& m : marked_)
+        if (m.node == wanted.node && m.input == wanted.input && m.port == wanted.port)
+            return &m.marks;
+    if (!create)
+        return nullptr;
+    marked_.push_back(wanted);
+    return &marked_.back().marks;
+}
+
+void Editor::drawMarks(const Bytes& data, std::size_t begin, std::size_t size)
+{
+    ImGui::TextDisabled("MARKS");
+    if (ImGui::Button("Mark the selected bytes", ImVec2(-FLT_MIN, 0))) {
+        std::vector<Mark>& marks = *viewedMarks(true);
+        const auto number = marks.size();
+        marks.push_back({begin, size, "mark " + std::to_string(number + 1), static_cast<int>(number) % markColors});
+    }
+    std::vector<Mark>* marks = viewedMarks(false);
+    if (marks == nullptr || marks->empty())
+        return;
+    const float swatch = ImGui::GetFrameHeight();
+    const float spacing = ImGui::GetStyle().ItemInnerSpacing.x;
+    std::optional<std::size_t> removed;
+    for (std::size_t i = 0; i < marks->size(); ++i) {
+        Mark& mark = (*marks)[i];
+        ImGui::PushID(static_cast<int>(i));
+        const ImVec2 corner = ImGui::GetCursorScreenPos();
+        if (ImGui::InvisibleButton("color", ImVec2(swatch, swatch)))
+            mark.color = (mark.color + 1) % markColors;
+        ImGui::SetItemTooltip("Change the color");
+        const float inset = swatch * 0.2f;
+        ImGui::GetWindowDrawList()->AddRectFilled(moved(corner, inset, inset), moved(corner, swatch - inset, swatch - inset),
+                                                  markColor(theme_, mark.color), 3.0f * scale_);
+        ImGui::SameLine(0, spacing);
+        ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - swatch - spacing);
+        ImGui::InputText("##name", &mark.name);
+        ImGui::SameLine(0, spacing);
+        if (ImGui::Button("x", ImVec2(swatch, 0)))
+            removed = i;
+        const std::string where = std::to_string(mark.begin) + " to " + std::to_string(mark.begin + mark.size - 1) + ", "
+                                  + std::to_string(mark.size) + (mark.size == 1 ? " byte" : " bytes");
+        const bool outside = mark.begin >= data.size();
+        ImGui::PushStyleColor(ImGuiCol_Text, outside ? theme_.errorText : theme_.previewText);
+        if (ImGui::Selectable(where.c_str()) && !outside)
+            jumpTo(mark.begin, std::min(mark.size, data.size() - mark.begin));
+        ImGui::PopStyleColor();
+        ImGui::PopID();
+    }
+    if (removed)
+        marks->erase(marks->begin() + static_cast<std::ptrdiff_t>(*removed));
+    if (marks->empty()) {
+        std::erase_if(marked_, [](const MarkedPort& m) { return m.marks.empty(); });
+        return;
+    }
+
+    const MarkLayout layout = layoutOf(*marks, data.size());
+    const std::string problem = !viewedOutput() ? "This data was typed into the node, there is no output to connect" : layout.error;
+    ImGui::BeginDisabled(!problem.empty());
+    if (ImGui::Button("Split with an Unpack node", ImVec2(-FLT_MIN, 0)))
+        unpackMarks(layout.text);
+    ImGui::EndDisabled();
+    if (!problem.empty() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("%s", problem.c_str());
+}
+
+void Editor::unpackMarks(const std::string& layout)
+{
+    const PortRef source = *viewedOutput();
+    const NodeId id = addBehind(source, "Unpack");
+    graph_.find(id)->setLocal(1, toBytes(layout));
+    graph_.connect(source.node, source.port, id, 0);
+}
+
 std::optional<Editor::PortRef> Editor::viewedOutput() const
 {
     if (!viewer_->input)
@@ -1022,6 +1100,9 @@ void Editor::drawBytesPage(const Bytes& data)
     if (!viewedOutput() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
         ImGui::SetTooltip("This data was typed into the node. Put it in a Hex or Text node to slice it.");
     ImGui::Spacing();
+    if (viewer_->node != 0)  // vừa bấm nút ở trên thì cửa sổ đang đóng
+        drawMarks(data, begin, count);
+    ImGui::Spacing();
     ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
     ImGui::TextWrapped("Drag to select, Shift+click to extend. Select 1, 2, 4 or 8 bytes to read them as a number.");
     ImGui::PopStyleColor();
@@ -1110,6 +1191,8 @@ void Editor::drawByteGrid(const char* name, const Bytes& data, const Bytes* othe
         const auto after = std::upper_bound(bytes_.matches.begin(), bytes_.matches.end(), i);
         return after != bytes_.matches.begin() && i < *(after - 1) + bytes_.matchSize;
     };
+    const std::vector<Mark>* marks = other == nullptr ? viewedMarks(false) : nullptr;
+    int pointed = -1;
     for (ImS64 row = bytes_.top; row < std::min(rows, bytes_.top + visible + 1); ++row) {
         const float y = origin.y + static_cast<float>(row - bytes_.top) * rowHeight;
         const auto first = static_cast<std::size_t>(row) * viewerColumns;
@@ -1125,6 +1208,13 @@ void Editor::drawByteGrid(const char* name, const Bytes& data, const Bytes* othe
             const std::optional<std::size_t> here = other != nullptr ? bytes_.lines.source(i, second) : i;
             const std::optional<std::size_t> beside = other != nullptr ? bytes_.lines.source(i, !second) : std::nullopt;
             const bool differs = other != nullptr && here && (!beside || (*other)[*beside] != data[*here]);
+            if (const int mark = marks != nullptr ? markAt(*marks, i) : -1; mark >= 0) {
+                const ImU32 color = markColor(theme_, (*marks)[static_cast<std::size_t>(mark)].color);
+                draw->AddRectFilled(hex, moved(hex, cell, rowHeight), withAlpha(color, 75));
+                draw->AddRectFilled(character, moved(character, letter, rowHeight), withAlpha(color, 75));
+                if (ImGui::IsWindowHovered() && ImGui::IsMouseHoveringRect(hex, moved(hex, cell, rowHeight)))
+                    pointed = mark;
+            }
             if (chosen || differs || matched(i)) {
                 const ImU32 color = differs  ? withAlpha(theme_.error, chosen ? 190 : 110)
                                     : chosen ? withAlpha(theme_.borderSelected, 110)
@@ -1146,6 +1236,10 @@ void Editor::drawByteGrid(const char* name, const Bytes& data, const Bytes* othe
             const char shown[2] = {printable ? static_cast<char>(byte) : '.', '\0'};
             draw->AddText(font, text, moved(character, 0, inset), printable ? theme_.labelText : theme_.previewText, shown);
         }
+    }
+    if (pointed >= 0 && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        const Mark& mark = (*marks)[static_cast<std::size_t>(pointed)];
+        ImGui::SetTooltip("%s, %zu bytes", mark.name.c_str(), mark.size);
     }
     if (rows > visible) {
         const ImRect box(ImVec2(origin.x + area.x, origin.y), ImVec2(origin.x + area.x + bar, origin.y + area.y));

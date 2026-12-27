@@ -194,6 +194,12 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
                  {"links", links}};
     for (const WatchedPort& port : project.watched)
         root["watched"].push_back({{"node", port.node}, {"port", port.port}});
+    for (const MarkedPort& port : project.marked) {
+        json marks = json::array();
+        for (const Mark& mark : port.marks)
+            marks.push_back({{"begin", mark.begin}, {"size", mark.size}, {"name", toUtf8(toBytes(mark.name))}, {"color", mark.color}});
+        root["marked"].push_back({{"node", port.node}, {"input", port.input}, {"port", port.port}, {"marks", marks}});
+    }
     if (project.wires)
         root["settings"] = {{"wire", static_cast<int>(project.wires->style)},
                             {"flow", static_cast<int>(project.wires->flow)}};
@@ -309,6 +315,21 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
         if (port < 0)  // số quá lớn thì chỉ không hiện, vì số port còn thay đổi theo node
             fail("invalid watched output");
         project.watched.push_back({ids.at(item.at("node").get<int>()), port});
+    }
+    for (const json& item : root.value("marked", json::array())) {
+        MarkedPort marked{ids.at(item.at("node").get<int>()), item.at("input").get<bool>(), item.at("port").get<int>(), {}};
+        for (const json& m : item.at("marks")) {
+            // Số âm trong file sẽ thành số rất lớn nếu đọc thẳng vào size_t.
+            const auto begin = m.at("begin").get<std::int64_t>();
+            const auto size = m.at("size").get<std::int64_t>();
+            const int color = m.at("color").get<int>();
+            if (begin < 0 || size < 1 || color < 0 || color >= markColors)
+                fail("invalid mark");
+            marked.marks.push_back({static_cast<std::size_t>(begin), static_cast<std::size_t>(size), m.at("name").get<std::string>(), color});
+        }
+        if (marked.port < 0)
+            fail("invalid mark");
+        project.marked.push_back(std::move(marked));
     }
     return project;
 }

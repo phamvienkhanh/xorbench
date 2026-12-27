@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "core/graph.h"
+#include "core/marks.h"
 #include "core/registry.h"
 #include "project/settings.h"
 
@@ -45,6 +46,16 @@ struct WatchedPort {
     int port;
 };
 
+// Các đánh dấu trên dữ liệu của một port. input = true là giá trị tự gõ ở input chưa nối dây.
+struct MarkedPort {
+    NodeId node;
+    bool input;
+    int port;
+    std::vector<Mark> marks;
+
+    bool operator==(const MarkedPort&) const = default;
+};
+
 // Những gì được lưu vào file project. Thứ tự nodes là thứ tự vẽ.
 struct Project {
     Graph graph;
@@ -53,6 +64,7 @@ struct Project {
     float panY = 0;
     float zoom = 1;
     std::vector<WatchedPort> watched{};
+    std::vector<MarkedPort> marked{};
     std::optional<WireSettings> wires;  // không có trong file lưu bởi bản cũ
 };
 
