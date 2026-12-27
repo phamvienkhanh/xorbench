@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/der.h"
+#include "core/find_data.h"
 #include "core/align.h"
 #include "core/graph.h"
 #include "core/group_end.h"
@@ -296,6 +297,7 @@ private:
     void showShortcuts();
     void openPalette();
     void drawPalette();
+    void drawFindData();
     std::vector<int> matchingItems() const;
     std::string addQuery() const;
     void goTo(NodeId id);
@@ -551,6 +553,10 @@ private:
     bool openSettings_ = false;
     bool openSlowNodes_ = false;
     bool openHistory_ = false;
+    bool openFind_ = false;
+    std::string findText_;
+    std::vector<DataMatch> found_;  // kết quả của findText_, chỉ có khi bảng tìm đang mở
+    std::uint64_t findTime_ = 0;    // mốc của lần tính mới nhất lúc tìm
     std::vector<std::string> historyTexts_;  // của history_ ở lần đổi historyVersion_
     unsigned historyVersion_ = 0;
     RoundsShown rounds_;

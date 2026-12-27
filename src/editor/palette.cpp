@@ -43,6 +43,7 @@ void Editor::openPalette()
         command("Undo", "Ctrl+Z", [this] { undo(); });
     if (history_.canRedo())
         command("Redo", "Ctrl+Shift+Z", [this] { redo(); });
+    command("Find in data...", "Ctrl+Shift+F", [this] { openFind_ = true; });
     command("History of changes", "Ctrl+H", [this] { openHistory_ = true; });
     if (!failingNodes().empty())
         command("Go to the next error", "", [this] { goToNextError(); });

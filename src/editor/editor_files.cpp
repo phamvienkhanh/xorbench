@@ -391,6 +391,7 @@ void Editor::applyProject(Project project)
     wireUnder_.reset();
     palette_ = {};
     paletteRun_ = nullptr;
+    found_.clear();
     if (viewer_)
         viewer_->node = 0;  // cửa sổ đang mở tự đóng ở lần vẽ tới
     dialogNode_ = 0;

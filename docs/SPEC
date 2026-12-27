@@ -1031,3 +1031,12 @@ Chi tiết đã chốt:
 - node đang bị bỏ qua mờ đi và ghi `Bypassed`.
 - node không có input nào hợp với output (Compare, Random...), node đọc file, Previous Round và nhóm thì không bỏ qua được.
 - được lưu trong project, có trong hoàn tác, đi theo khi chép node, và có tác dụng cả trong nhóm lặp.
+
+## Bước 106: Tìm trong dữ liệu của mọi node
+- `Ctrl+Shift+F` hoặc `Find in data...` trong bảng lệnh: gõ một chuỗi, hiện mọi output có chứa nó, kể cả node trong nhóm.
+
+Chi tiết đã chốt:
+- chữ gõ vào được tìm như text; nếu nó là hex hợp lệ thì tìm cả các byte đó. Mỗi dòng ghi khớp theo cách nào, bao nhiêu lần và vị trí đầu tiên.
+- tìm cả giá trị tự gõ ở input chưa nối dây, ví dụ khóa gõ thẳng vào node AES.
+- chọn một dòng, hoặc `Enter` cho dòng đầu, thì mở Inspect tại chỗ khớp; ô tìm kiếm trong đó đã điền sẵn để đi tiếp.
+- mỗi output đếm tối đa 1.000 chỗ. Dữ liệu đổi trong lúc bảng đang mở thì tìm lại.

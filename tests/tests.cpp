@@ -21,6 +21,7 @@
 #include <openssl/sha.h>
 
 #include "core/der.h"
+#include "core/find_data.h"
 #include "core/evaluator.h"
 #include "core/inspect.h"
 #include "core/png.h"
@@ -5571,6 +5572,29 @@ void testBypass()
     CHECK(loop.graph.find(result)->outputValue(0) == toBytes("seed"));
 }
 
+void testFindData()
+{
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId text = bench.add("Text");
+    const NodeId hash = bench.add("Hash");
+    const NodeId aes = bench.add("AES Encrypt");
+    graph.find(text)->setLocal(0, toBytes("beef and beef"));
+    graph.find(aes)->setLocal(1, {0xBE, 0xEF});
+    CHECK(graph.connect(text, 0, hash, 0));
+    evaluate(graph);
+    const std::vector<DataMatch> found = findData(graph, "beef");
+    CHECK(found.size() == 2);
+    CHECK(found[0].node == text && !found[0].input && found[0].asText && (found[0].at == std::vector<std::size_t>{0, 9}) && found[0].size == 4);
+    CHECK(found[1].node == aes && found[1].input && found[1].port == 1 && !found[1].asText && found[1].size == 2);
+    CHECK(findData(graph, "").empty() && findData(graph, "nothing here").empty());
+
+    // Node trong nhóm thì tìm thấy, node chuyển tiếp của nhóm thì không kể lại.
+    makeGroup(graph, bench.placed, {text}, builtinNodes());
+    evaluate(graph);
+    CHECK(findData(graph, "and").size() == 1);
+}
+
 void testRevision()
 {
     Graph graph;
@@ -5765,6 +5789,7 @@ int main()
     testWireBounds();
     testWirePath();
     testBypass();
+    testFindData();
     testRevision();
     testHexEdit();
     fs::remove_all(tempDir());

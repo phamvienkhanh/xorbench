@@ -43,6 +43,7 @@ add_library(xorbench_core STATIC
     src/core/node_search.cpp
     src/core/round_table.cpp
     src/core/der.cpp
+    src/core/find_data.cpp
     src/core/inspect.cpp
     src/core/marks.cpp
     src/core/png.cpp
@@ -121,6 +122,7 @@ add_executable(xorbench
     src/editor/palette.cpp
     src/editor/picture.cpp
     src/editor/wire_draw.cpp
+    src/editor/find_data.cpp
     src/editor/footer.cpp
     src/editor/panels.cpp
     src/editor/plot.cpp

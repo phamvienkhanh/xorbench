@@ -136,6 +136,7 @@ constexpr Shortcut shortcuts[] = {
     {"Ctrl+L", "Arrange"},
     {nullptr, "VIEW"},
     {"Ctrl+P, Ctrl+F", "Find a node or a command"},
+    {"Ctrl+Shift+F", "Find in the data of every node"},
     {"F", "Show all nodes"},
     {"Mouse wheel", "Zoom"},
     {"Space+drag", "Move the canvas"},
@@ -272,6 +273,7 @@ void Editor::drawFooter()
     drawSettings();
     drawViewer();
     drawPalette();
+    drawFindData();
     drawProjectPrompt();
     drawQuestion();
     drawRestorePrompt();
