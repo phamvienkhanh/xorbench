@@ -1,5 +1,6 @@
 #include "core/evaluator.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdint>
 #include <set>
@@ -11,6 +12,9 @@ void evaluate(Graph& graph)
     graph.dropHiddenLinks();
     for (const auto& entry : graph.nodes())
         entry.second->pollJob();
+    // Hầu hết các lần gọi là khi không có gì đổi.
+    if (std::none_of(graph.nodes().begin(), graph.nodes().end(), [](const auto& entry) { return entry.second->dirty_; }))
+        return;
     std::set<NodeId> visited;
 
     const auto visit = [&](const auto& self, NodeId id) -> void {

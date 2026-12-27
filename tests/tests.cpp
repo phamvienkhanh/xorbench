@@ -4770,6 +4770,23 @@ void testSettings()
     CHECK(loadSettings(path).showFps);
 }
 
+void testWireBounds()
+{
+    std::mt19937 random(3);
+    const auto pick = [&](float most) { return static_cast<float>(random() % 1000) / 1000.0f * most; };
+    for (int i = 0; i < 4000; ++i) {
+        const float fromY = pick(600);
+        const float toY = pick(600);
+        const WireEnds ends{{pick(900), fromY},     {pick(900), toY}, fromY - pick(80), fromY + pick(200), toY - pick(80),
+                            toY + pick(200), static_cast<float>(random() % 12) * 0.5f};
+        const float scale = 0.2f + pick(2);
+        const auto [min, max] = wireBounds(ends, scale);
+        for (const WireStyle style : {WireStyle::Curved, WireStyle::Straight, WireStyle::Angled, WireStyle::Stepped})
+            for (const WirePoint p : wirePath(style, ends, scale))
+                CHECK(p.x >= min.x - 0.01f && p.x <= max.x + 0.01f && p.y >= min.y - 0.01f && p.y <= max.y + 0.01f);
+    }
+}
+
 void testWirePath()
 {
     const auto near = [](float a, float b) { return std::fabs(a - b) < 0.01f; };
@@ -4991,6 +5008,7 @@ int main()
     testHistoryAutoWrite();
     testBackgroundJob();
     testSettings();
+    testWireBounds();
     testWirePath();
     testRevision();
     testHexEdit();

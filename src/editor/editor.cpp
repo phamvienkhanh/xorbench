@@ -352,7 +352,7 @@ void Editor::startRename(NodeId id)
     renameFocus_ = true;
 }
 
-NodeView Editor::viewOf(const Placed& p) const
+NodeView Editor::viewOf(const Placed& p, bool purpose) const
 {
     const Node& node = *graph_.nodes().at(p.id);
     std::string action = node.actionLabel() != nullptr ? node.actionLabel() : "";
@@ -361,7 +361,7 @@ NodeView Editor::viewOf(const Placed& p) const
     const auto view = [&](NodeId input, NodeId output, std::string message, bool failed, bool inactive) {
         return NodeView{p.id,   input,  output,  node, *graph_.nodes().at(input), *graph_.nodes().at(output),
                         std::move(message), failed, inactive, p.shape,
-                        named ? node.name() : node.label(), named ? std::string() : purposeOf(graph_, p.id),
+                        named ? node.name() : node.label(), named || !purpose ? std::string() : purposeOf(graph_, p.id),
                         named && node.groupRole() == GroupRole::None ? node.label() : std::string(), action, canAct};
     };
     if (node.groupRole() == GroupRole::Shell) {

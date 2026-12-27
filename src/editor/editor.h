@@ -302,7 +302,8 @@ private:
 
     bool shown(const Placed& p) const { return p.group == view_; }
     const Placed& placedOf(NodeId id) const;
-    NodeView viewOf(const Placed& p) const;
+    // purpose tốn thời gian khi có nhiều dây, nên canvas chỉ tính cho những node đang nhìn thấy.
+    NodeView viewOf(const Placed& p, bool purpose = true) const;
     std::string groupError(NodeId group) const;
     bool touches(const Link& link, const std::set<NodeId>& boxes) const;
     void showGroup(NodeId group);

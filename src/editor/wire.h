@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 #include <vector>
 
 #include "project/settings.h"
@@ -94,6 +95,15 @@ inline std::vector<WirePoint> roundCorners(const std::vector<WirePoint>& points,
     }
     path.push_back(points.back());
     return path;
+}
+
+// Khung chắc chắn chứa cả dây ở mọi kiểu, không cần tính đường đi. Trả về góc trên trái và dưới phải.
+inline std::pair<WirePoint, WirePoint> wireBounds(const WireEnds& ends, float scale)
+{
+    const float turn = (20.0f + ends.lane * 10.0f) * scale;
+    const float side = std::max({std::fabs(ends.to.x - ends.from.x) * 0.5f, 50.0f * scale, turn});
+    return {{std::min(ends.from.x, ends.to.x) - side, std::min({ends.from.y, ends.to.y, ends.fromTop, ends.toTop})},
+            {std::max(ends.from.x, ends.to.x) + side, std::max({ends.from.y, ends.to.y, ends.fromBottom, ends.toBottom}) + turn}};
 }
 
 // Đường đi của dây từ output tới input. scale: số pixel trên một đơn vị world.

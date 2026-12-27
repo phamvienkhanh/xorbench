@@ -826,3 +826,10 @@ Chi tiết đã chốt:
 - menu click phải của node có `Watch`; node nhiều output thì chọn output trong menu con. Các output đã ghim hiện ở góc dưới bên trái canvas, mỗi cái một dòng gồm tên node, tên port và phần đầu của giá trị.
 - giá trị cập nhật theo thời gian thực, kể cả khi node ở ngoài màn hình hoặc trong nhóm khác. Rê chuột để xem nhiều hơn, click để tới node, dấu × để bỏ ghim.
 - xóa node thì dòng đó ẩn đi, hoàn tác thì hiện lại. Danh sách ghim không lưu vào file project, mở project khác thì bắt đầu lại từ trống.
+
+## Bước 74: Vẽ nhanh hơn khi có nhiều node
+Chi tiết đã chốt:
+- không có node nào đổi thì bỏ qua việc tính lại, thay vì đi qua từng node ở mỗi khung hình.
+- gợi ý sau tiêu đề (`→ key`) chỉ tính cho node đang nhìn thấy; dây nằm hẳn ngoài màn hình thì không tính đường đi.
+- lịch sử hoàn tác so sánh trước, chỉ tạo bước mới khi có thay đổi.
+- đo với 2000 node: từ khoảng 7,6 xuống khoảng 5 ms mỗi khung hình; 500 node: từ 1,4 xuống 1,1 ms.

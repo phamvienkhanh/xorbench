@@ -36,6 +36,8 @@ bool History::matches(const NodeState& state, const Node& node, const ProjectNod
 void History::record(const Graph& graph, const std::vector<ProjectNode>& placed)
 {
     const Step& last = steps_[current_];
+    if (same(last, graph, placed))
+        return;
     Step step;
     for (const ProjectNode& p : placed) {
         const Node& node = *graph.nodes().at(p.id);
@@ -60,8 +62,6 @@ void History::record(const Graph& graph, const std::vector<ProjectNode>& placed)
         step.nodes.emplace(p.id, std::make_shared<const NodeState>(std::move(state)));
     }
     step.links.insert(graph.links().begin(), graph.links().end());
-    if (step == last)
-        return;
     ++version_;
 
     steps_.erase(steps_.begin() + static_cast<std::ptrdiff_t>(current_) + 1, steps_.end());
@@ -88,15 +88,20 @@ void History::markSaved(const Graph& graph, const std::vector<ProjectNode>& plac
 
 bool History::isSaved(const Graph& graph, const std::vector<ProjectNode>& placed) const
 {
-    if (!saved_ || placed.size() != saved_->nodes.size() || graph.links().size() != saved_->links.size())
+    return saved_ && same(*saved_, graph, placed);
+}
+
+bool History::same(const Step& step, const Graph& graph, const std::vector<ProjectNode>& placed)
+{
+    if (placed.size() != step.nodes.size() || graph.links().size() != step.links.size())
         return false;
     return std::all_of(placed.begin(), placed.end(),
                        [&](const ProjectNode& p) {
-                           const auto it = saved_->nodes.find(p.id);
-                           return it != saved_->nodes.end() && matches(*it->second, *graph.nodes().at(p.id), p);
+                           const auto it = step.nodes.find(p.id);
+                           return it != step.nodes.end() && matches(*it->second, *graph.nodes().at(p.id), p);
                        })
            && std::all_of(graph.links().begin(), graph.links().end(),
-                          [&](const Link& link) { return saved_->links.contains(link); });
+                          [&](const Link& link) { return step.links.contains(link); });
 }
 
 void History::undo(Graph& graph, std::vector<ProjectNode>& placed, const std::vector<NodeType>& types)

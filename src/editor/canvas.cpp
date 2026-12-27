@@ -171,7 +171,7 @@ void Editor::drawCanvas()
     for (const Placed& p : placed_) {
         if (!shown(p))
             continue;
-        views.emplace(p.id, viewOf(p));
+        views.emplace(p.id, viewOf(p, false));
         layouts.emplace(p.id, layoutNode(views.at(p.id), theme_, toScreen(p.pos), worldScale()));
     }
 
@@ -273,11 +273,13 @@ void Editor::drawCanvas()
     for (const Placed& p : placed_) {
         if (!shown(p) || isNote(p.id))
             continue;
-        const NodeView& view = views.at(p.id);
+        NodeView& view = views.at(p.id);
         const Node& node = view.node;
         const NodeLayout& layout = layouts.at(p.id);
         if (!screen.touches(layout.frame, 16.0f * worldScale()) && textEdit_ != p.id && rename_ != p.id)
             continue;
+        if (view.kind.empty())  // node đã đặt tên thì không cần
+            view.purpose = purposeOf(graph_, p.id);
         const NodeState state{
             theme_.accent(p.type),
             types_[p.type].icon,
@@ -527,6 +529,9 @@ void Editor::drawLinks(const LinkEnds& ends, const std::optional<Link>& lit)
             flow.start = old->second.start;
         flows.emplace(key, flow);
 
+        const auto [corner, opposite] = wireBounds(ends.at(key), worldScale());
+        if (!screen.touches({ImVec2(corner.x, corner.y), ImVec2(opposite.x, opposite.y)}, 10.0f * worldScale()))
+            continue;
         const std::vector<WirePoint> path = wirePath(settings_.wire, ends.at(key), worldScale());
         Box around{ImVec2(path[0].x, path[0].y), ImVec2(path[0].x, path[0].y)};
         for (const WirePoint point : path)
