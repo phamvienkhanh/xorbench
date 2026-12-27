@@ -713,3 +713,8 @@ Chi tiết đã chốt:
 - `Blocks per row` đặt số khối mỗi hàng. Với ảnh, lấy số byte mỗi dòng ảnh chia cho độ dài khối thì hiện ra hình.
 - tám nhóm khối lặp nhiều nhất có màu riêng và được liệt kê ở bên phải, các nhóm lặp còn lại chung màu xám. Rê chuột vào một khối hoặc một nhóm thì mọi khối giống nó sáng lên, click thì tới các byte đó.
 - dữ liệu dài thì xem 1.000.000 khối đầu.
+
+## Bước 55: node Detect
+Chi tiết đã chốt:
+- `Detect` (nhóm Analysis) đoán dữ liệu là loại gì: ảnh, âm thanh, PDF, file nén, chương trình, SQLite, file của `openssl enc`, khóa PEM/DER, JWT, JSON, XML, HTML, hex (kèm loại hash có cùng độ dài), Base64, Base64URL, URL-encoded, text. Không khớp gì thì dựa vào entropy để nói là dữ liệu mã hóa, nén hay ngẫu nhiên.
+- output `format` là đoán tốt nhất (`Unknown` nếu không có), `all guesses` liệt kê mọi khả năng. Chỉ là đoán: `password` cũng là Base64 hợp lệ nhưng không được báo.

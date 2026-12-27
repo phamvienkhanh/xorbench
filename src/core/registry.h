@@ -51,6 +51,7 @@ enum class NodeIcon {
     NumberToText,
     Find,
     Strings,
+    Detect,
     Group,
     GroupInputs,
     GroupOutputs,

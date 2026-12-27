@@ -2255,6 +2255,49 @@ void testLongData()
     settle(graph);
 }
 
+void testDetect()
+{
+    Graph graph;
+    const NodeId id = add<DetectNode>(graph);
+    Node& node = *graph.find(id);
+    const auto bytes = [&](const Bytes& data) {
+        node.setLocal(0, data);
+        evaluate(graph);
+        return toString(node.outputValue(0));
+    };
+    const auto text = [&](const std::string& data) { return bytes(toBytes(data)); };
+    CHECK(text("\x89PNG\r\n\x1A\n....") == "PNG image" && text(std::string("SQLite format 3\0", 16)) == "SQLite database");
+    CHECK(text("RIFF....WEBPVP8 ") == "WebP image" && text("BM") == "BMP image" && text(std::string("\x78\x9C\x03\0\0\0\0\x01", 8)) == "Zlib data");
+    CHECK(text("-----BEGIN PUBLIC KEY-----\nMCow\n-----END PUBLIC KEY-----\n") == "PEM, PUBLIC KEY");
+    CHECK(text("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl") == "JSON Web Token (JWT)");
+    CHECK(text(" {\"a\": 1} ") == "JSON" && text("[1, 2]") == "JSON" && text("[]") == "JSON" && text("[note]") == "ASCII text" && text("{") == "ASCII text");
+    CHECK(text("<?xml version='1.0'?><a/>") == "XML" && text("<!DOCTYPE html><p>") == "HTML");
+    CHECK(text(std::string(64, 'a')) == "Hex of 32 bytes, as long as a SHA-256 hash" && text("DE AD\nBE EF") == "Hex of 4 bytes");
+    CHECK(text("1234") == "Decimal number" && toString(node.outputValue(1)) == "Decimal number\nHex of 2 bytes\nASCII text\n");
+    CHECK(text("SGVsbG8gd29ybGQh") == "Base64" && text("SGVsbG8gd29ybGQ=") == "Base64" && text("SGVs_G8gd29ybGQ") == "Base64URL");
+    CHECK(text("password") == "ASCII text" && text("hello world") == "ASCII text" && text("ti\u1EBFng") == "UTF-8 text");
+    CHECK(text("a%20b%2F") == "URL-encoded text" && text("100%") == "ASCII text" && text("%2") == "ASCII text" && text("5%zz") == "ASCII text");
+    CHECK(text("\xFF\xFEh") == "UTF-16 text" && bytes({0x30, 0x03, 0x02, 0x01, 0x05}).starts_with("DER") && bytes({0x30, 0x04, 0x02, 0x01, 0x05}) == "Unknown");
+    CHECK(bytes({0x30}) != "" && bytes({0x30, 0x84}) == "Unknown" && bytes({0x30, 0x81, 0x00}).starts_with("DER"));
+    CHECK(text(" ") == "ASCII text" && text("") == "" && bytes({0}) == "Unknown");
+
+    std::mt19937 random(3);
+    Bytes noise(4096);
+    std::generate(noise.begin(), noise.end(), [&] { return static_cast<std::uint8_t>(random()); });
+    noise[0] = 1;
+    CHECK(bytes(noise) == "Encrypted or random data, fits 16-byte blocks");
+    noise.pop_back();
+    CHECK(bytes(noise) == "Encrypted, compressed or random data" && bytes(Bytes(4096, 1)) == "Unknown");
+    // Dữ liệu bất kỳ không làm hỏng gì.
+    for (int i = 0; i < 20'000; ++i) {
+        Bytes any(random() % 24);
+        const bool readable = i % 2 == 0;
+        std::generate(any.begin(), any.end(), [&] { return static_cast<std::uint8_t>(readable ? "%[]{}<>=.-eyJ0 \n\"a"[random() % 19] : random()); });
+        bytes(any);
+        CHECK(node.error().empty());
+    }
+}
+
 void testStatistics()
 {
     CHECK(study({}).entropy.empty() && study({}).same.empty());
@@ -2451,7 +2494,7 @@ void testGroupRandom()
 {
     const auto& types = builtinNodes();
     const char* names[] = {"Text", "Hex", "Hash", "Concat", "Branch", "Compare", "Select", "Slice", "AND", "Check",
-                           "Number to Bytes", "Bytes to Number", "XOR", "Unpack", "NOT", "OR", "Shift", "AND", "Find", "Strings"};
+                           "Number to Bytes", "Bytes to Number", "XOR", "Unpack", "NOT", "OR", "Shift", "AND", "Find", "Strings", "Detect"};
     std::mt19937 random(7);
     const auto pick = [&](std::size_t count) { return static_cast<int>(random() % count); };
     int grouped = 0;
@@ -4483,6 +4526,7 @@ int main()
     testGates();
     testSharedValues();
     testLongData();
+    testDetect();
     testStatistics();
     testBlockMap();
     testInspect();

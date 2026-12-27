@@ -532,6 +532,16 @@ private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
+// Đoán dữ liệu là loại gì, dựa vào các byte đầu và cách viết.
+class DetectNode : public Node {
+public:
+    DetectNode();
+
+private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<DetectNode>(); }
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
 // Đoán khóa XOR lặp của dữ liệu vốn là text. Dò ở nền.
 class XorCrackNode : public Node {
 public:

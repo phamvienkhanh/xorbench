@@ -83,6 +83,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Number to Text", "Decimal or hex digits", "Convert", NodeIcon::NumberToText, make<NumberToTextNode>},
         {"Find", "Bytes, text, hex with ??", "Analysis", NodeIcon::Find, make<FindNode>},
         {"Strings", "Readable text inside data", "Analysis", NodeIcon::Strings, make<StringsNode>},
+        {"Detect", "Guess the format of data", "Analysis", NodeIcon::Detect, make<DetectNode>},
     };
     return types;
 }

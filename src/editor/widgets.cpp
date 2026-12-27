@@ -472,6 +472,21 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         draw->AddCircle(at(0.42f, 0.42f), size * 0.24f, ink, 0, line * 1.2f);
         draw->AddLine(at(0.60f, 0.60f), at(0.84f, 0.84f), ink, line * 1.8f);
         break;
+    case NodeIcon::Detect: {
+        // Dấu hỏi trong khung ngắm.
+        for (const float x : {0.16f, 0.84f})
+            for (const float y : {0.16f, 0.84f}) {
+                const float dx = x < 0.5f ? 0.16f : -0.16f;
+                const float dy = y < 0.5f ? 0.16f : -0.16f;
+                stroke(at(x, y), at(x + dx, y));
+                stroke(at(x, y), at(x, y + dy));
+            }
+        const ImVec2 hook[] = {at(0.38f, 0.40f), at(0.40f, 0.32f), at(0.50f, 0.28f), at(0.60f, 0.32f),
+                               at(0.62f, 0.40f), at(0.58f, 0.47f), at(0.50f, 0.52f), at(0.50f, 0.60f)};
+        draw->AddPolyline(hook, 8, ink, line * 1.2f);
+        draw->AddCircleFilled(at(0.5f, 0.71f), line * 0.9f, ink);
+        break;
+    }
     case NodeIcon::Strings:
         // Chữ nằm giữa những byte không đọc được.
         for (const float x : {0.16f, 0.40f, 0.64f}) {
