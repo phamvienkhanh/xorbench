@@ -55,5 +55,8 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
 // Công tắc tự tác động ra ngoài app (Auto write) luôn tắt sau khi nạp.
 Project importProject(const std::string& text, const std::vector<NodeType>& types);
 
+// Có phải file project không, chỉ xem phần đầu; dùng khi file chưa chắc là project.
+bool looksLikeProject(const std::filesystem::path& path);
+
 // Ghi ra file tạm rồi mới thay file cũ: nếu lỗi giữa chừng thì file cũ còn nguyên.
 bool replaceFile(const std::filesystem::path& path, const std::string& text);

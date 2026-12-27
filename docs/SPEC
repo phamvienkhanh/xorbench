@@ -777,3 +777,9 @@ Chi tiết đã chốt:
 - `Ctrl+C`, `Ctrl+X` chép thành chữ hex cách nhau bằng dấu cách; không chọn gì thì chép byte ở con trỏ.
 - `Ctrl+V` thay vùng chọn, hoặc chèn vào trước con trỏ. Clipboard không phải hex thì báo và không đổi gì.
 - `Delete`, `Backspace` xóa vùng chọn. Gõ khi đang chọn nhiều ô thì gõ đè từ ô đầu, vì gõ hex luôn là ghi đè.
+
+## Bước 66: Thả file vào cửa sổ
+Chi tiết đã chốt:
+- thả file từ trình quản lý file vào cửa sổ: mỗi file thành một node Read File ở chỗ con trỏ, nhiều file thì xếp thành cột và được chọn sẵn.
+- thả đúng một file project thì mở project đó, vẫn hỏi nếu đang có thay đổi chưa lưu. Thả nhiều file cùng lúc thì file project cũng thành node Read File.
+- thư mục, hoặc thả khi đang mở một cửa sổ khác trong app, thì báo và không thêm gì.

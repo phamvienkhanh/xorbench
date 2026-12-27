@@ -67,6 +67,10 @@ int main()
 
     {
         Editor editor(builtinNodes(), settingsPath());
+        glfwSetWindowUserPointer(window, &editor);
+        glfwSetDropCallback(window, [](GLFWwindow* target, int count, const char** paths) {
+            static_cast<Editor*>(glfwGetWindowUserPointer(target))->dropFiles({paths, paths + count});
+        });
 
         std::string title;
         double lastEvent = 0;

@@ -96,6 +96,9 @@ void Editor::drawCanvas()
     const ImVec2 pointer = hovered ? mousePos : offset(canvasMin, size.x * 0.5f, size.y * 0.5f);
     pointer_ = ImVec2((pointer.x - origin.x) / worldScale(), (pointer.y - origin.y) / worldScale());
 
+    if (!droppedFiles_.empty())
+        addFiles(std::exchange(droppedFiles_, {}));
+
     const Box panelButton = panelButtonBox(canvasMin, size, false, scale_);
     const Box libraryButton = panelButtonBox(canvasMin, size, true, scale_);
     const Box zoomBar = zoomBarBox(theme_, canvasMin, size, scale_);

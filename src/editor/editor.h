@@ -64,6 +64,8 @@ public:
 
     // Người dùng muốn đóng cửa sổ. closed() thành true khi không còn gì để hỏi.
     void requestClose() { command_ = ProjectCommand::Quit; }
+    // Các file vừa được thả vào cửa sổ, xử lý ở frame sau khi đã biết vị trí chuột.
+    void dropFiles(std::vector<std::string> paths) { droppedFiles_ = std::move(paths); }
     bool closed() const { return closed_; }
     // Sau frame này, nếu không có phím hay chuột thì bao nhiêu giây nữa mới cần vẽ lại. 0 = vẽ tiếp ngay.
     double waitTime() const;
@@ -302,6 +304,7 @@ private:
     bool canGroup() const;
 
     void addNode(int type, ImVec2 pos);
+    void addFiles(const std::vector<std::string>& paths);
     void removeSelected();
     void duplicateSelected();
     void copySelected();
@@ -441,6 +444,8 @@ private:
     RoundsShown rounds_;
     BytesShown bytes_;
     std::string csv_;  // chờ người dùng chọn chỗ lưu
+    std::vector<std::string> droppedFiles_;
+    bool redraw_ = false;  // canvas vừa đổi mà không có phím hay chuột, cần vẽ thêm một frame
     std::string notice_;
     bool noticeFailed_ = false;
     double noticeUntil_ = 0;

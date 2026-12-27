@@ -6,6 +6,7 @@
 #include <iterator>
 #include <utility>
 
+#include "editor/node_view.h"
 #include "editor/widgets.h"
 #include "portable-file-dialogs.h"
 #include "project/group.h"
@@ -57,7 +58,7 @@ void Editor::applyTheme()
 
 double Editor::waitTime() const
 {
-    if (animating_ || !queue_.empty() || command_ || openGroup_ || paletteRun_ || palette_.open || openSettings_ || ImGui::IsAnyMouseDown())
+    if (animating_ || redraw_ || !droppedFiles_.empty() || !queue_.empty() || command_ || openGroup_ || paletteRun_ || palette_.open || openSettings_ || ImGui::IsAnyMouseDown())
         return 0;
     const bool busy = std::any_of(graph_.nodes().begin(), graph_.nodes().end(), [](const auto& n) { return n.second->busy(); });
     if (busy || bytes_.studying.valid() || bytes_.mapping.valid() || openFile_ || saveFile_)
@@ -74,6 +75,7 @@ void Editor::frame(float scale)
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left))
         hex_.left = std::exchange(hex_.node, 0);
 
+    redraw_ = false;
     pollDialog();
     if (openGroup_)
         showGroup(*std::exchange(openGroup_, std::nullopt));
@@ -176,6 +178,38 @@ void Editor::setZoom(float zoom, ImVec2 anchor)
     const float after = worldScale();
     pan_.x += anchor.x / after - anchor.x / before;
     pan_.y += anchor.y / after - anchor.y / before;
+}
+
+// Project thì mở, các file khác thành node Read File ở chỗ con trỏ.
+void Editor::addFiles(const std::vector<std::string>& paths)
+{
+    redraw_ = true;
+    if (pending_ || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup)) {
+        notify("Close the open window before dropping files", true);
+        return;
+    }
+    if (paths.size() == 1 && looksLikeProject(paths[0])) {
+        openFrom(paths[0]);
+        return;
+    }
+    const auto type = std::find_if(types_.begin(), types_.end(), [](const NodeType& t) { return t.icon == NodeIcon::ReadFile; });
+    std::set<NodeId> added;
+    ImVec2 pos(pointer_.x - theme_.nodeWidth * 0.5f, pointer_.y - theme_.headerHeight * 0.5f);
+    for (const std::string& path : paths) {
+        std::error_code ec;
+        if (std::filesystem::is_directory(path, ec)) {
+            notify(std::filesystem::path(path).filename().string() + " is a folder", true);
+            continue;
+        }
+        addNode(static_cast<int>(type - types_.begin()), pos);
+        const NodeId id = placed_.back().id;
+        Node& node = *graph_.find(id);
+        node.setLocal(pathInput(node), toBytes(path));
+        added.insert(id);
+        pos.y += layoutNode(viewOf(placed_.back()), theme_, ImVec2(0, 0), 1.0f).frame.max.y + 24.0f;
+    }
+    if (!added.empty())
+        selection_ = added;
 }
 
 void Editor::addNode(int type, ImVec2 pos)

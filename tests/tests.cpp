@@ -274,6 +274,19 @@ int typeNamed(const std::string& name)
                             - types.begin());
 }
 
+void testLooksLikeProject()
+{
+    const fs::path file = tempDir() / "maybe_project";
+    writeFile(file, exportProject(Project{}, builtinNodes()));
+    CHECK(looksLikeProject(file));
+    writeFile(file, "{\"format\": \"other\"}");
+    CHECK(!looksLikeProject(file));
+    writeFile(file, "about \"format\" and \"xorbench\"");
+    CHECK(!looksLikeProject(file));
+    writeFile(file, "");
+    CHECK(!looksLikeProject(file) && !looksLikeProject(tempDir()) && !looksLikeProject(tempDir() / "missing"));
+}
+
 void testProject()
 {
     const auto& types = builtinNodes();
@@ -4751,6 +4764,7 @@ int main()
     testUtf8();
     testBytesToText();
     testWriteFile();
+    testLooksLikeProject();
     testProject();
     testProjectChoices();
     testHash();

@@ -189,6 +189,17 @@ std::string exportProject(const Project& project, const std::vector<NodeType>& t
     return root.dump(2) + "\n";
 }
 
+bool looksLikeProject(const std::filesystem::path& path)
+{
+    std::ifstream in(path, std::ios::binary);
+    std::string start(4096, '\0');
+    in.read(start.data(), static_cast<std::streamsize>(start.size()));
+    start.resize(static_cast<std::size_t>(in.gcount()));
+    const std::size_t first = start.find_first_not_of(" \t\r\n");
+    return first != std::string::npos && start[first] == '{' && start.find("\"format\"") != std::string::npos
+           && start.find("\"xorbench\"") != std::string::npos;
+}
+
 Project importProject(const std::string& text, const std::vector<NodeType>& types)
 {
     const json root = json::parse(text);
