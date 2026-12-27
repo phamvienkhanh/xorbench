@@ -20,6 +20,7 @@ const char* portHelp(const std::string& name, bool input)
         {"layout", "One field per line, such as size: u16be"},
         {"max key length", "Longest repeating key to try, in bytes"},
         {"memory KiB", "Memory Argon2 fills. Higher is harder to attack"},
+        {"guess", "A word that may be in one of the two texts, spaces count"},
         {"min length", "Shorter runs of characters are left out"},
         {"next", "What this node gives in the next round"},
         {"nonce", "Number used once, 12 bytes. Never repeat it with the same key"},
@@ -37,6 +38,7 @@ const char* portHelp(const std::string& name, bool input)
         {"signature", "The signature to check"},
         {"start", "Value in the first round"},
         {"tag", "Proof from encryption that the data was not changed"},
+        {"xored", "Two ciphertexts made with the same key stream, XORed together"},
     };
     static const std::map<std::string, const char*> outputs = {
         {"all guesses", "Every format that fits, best first"},
@@ -44,6 +46,9 @@ const char* portHelp(const std::string& name, bool input)
         {"ciphertext", "The encrypted data"},
         {"entropy", "0 to 8 bits per byte. Near 8 looks random or encrypted"},
         {"first", "Position of the first match, from 0"},
+        {"matches", "Position and text of each readable place, best first"},
+        {"other text", "What the other text says at the best position"},
+        {"position", "Where the best match starts"},
         {"looks random", "True if every test passed"},
         {"mac", "Proof that the data came from someone with the key"},
         {"plaintext", "The decrypted data"},

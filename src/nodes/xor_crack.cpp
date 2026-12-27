@@ -233,3 +233,78 @@ void XorCrackNode::jobDone(JobResult result)
     found_ = std::move(result.value);
     recompute();
 }
+
+CribDragNode::CribDragNode()
+    : Node("Crib Drag", BodyKind::Preview,
+           {{"xored", ValueType::Bytes, InputKind::Hex}, {"guess", ValueType::Text, InputKind::Line, toBytes(" the ")}},
+           {{"matches", ValueType::Text}, {"other text", ValueType::Text}, {"position", ValueType::Number}})
+{
+}
+
+std::string CribDragNode::compute(const std::vector<bool>&, std::vector<Bytes>& out)
+{
+    constexpr std::size_t maxShown = 200;
+    const Bytes& data = inputValue(0);
+    const Bytes& guess = inputValue(1);
+    if (data.empty() || guess.empty()) {
+        for (int i = 0; i < static_cast<int>(outputs().size()); ++i)
+            setOutputState(i, OutputState::Waiting);
+        setStatus(data.empty() ? "Enter two ciphertexts XORed together" : "Enter a guess");
+        return {};
+    }
+    if (guess.size() > data.size())
+        return "The guess is longer than the data";
+
+    // Đứng đầu heap là chỗ kém nhất trong những chỗ đang giữ.
+    struct Hit {
+        double score;
+        std::size_t at;
+    };
+    const auto better = [](const Hit& a, const Hit& b) { return a.score != b.score ? a.score > b.score : a.at < b.at; };
+    const std::array<double, 256>& model = textModel();
+    std::vector<Hit> hits;
+    std::size_t count = 0;
+    for (std::size_t at = 0; at + guess.size() <= data.size(); ++at) {
+        double score = 0;
+        std::size_t i = 0;
+        for (; i < guess.size(); ++i) {
+            const auto byte = static_cast<std::uint8_t>(data[at + i] ^ guess[i]);
+            if ((byte < 0x20 && byte != '\n' && byte != '\r' && byte != '\t') || byte >= 0x7F)
+                break;
+            score += model[byte];
+        }
+        if (i < guess.size())
+            continue;
+        ++count;
+        if (hits.size() == maxShown && !better({score, at}, hits.front()))
+            continue;
+        if (hits.size() == maxShown) {
+            std::pop_heap(hits.begin(), hits.end(), better);
+            hits.pop_back();
+        }
+        hits.push_back({score, at});
+        std::push_heap(hits.begin(), hits.end(), better);
+    }
+    if (hits.empty()) {
+        setOutputState(1, OutputState::Inactive);
+        setOutputState(2, OutputState::Inactive);
+        setStatus("The guess gives no text at any position");
+        return {};
+    }
+    std::sort(hits.begin(), hits.end(), better);
+    const auto textAt = [&](std::size_t at) {
+        Bytes text(guess);
+        for (std::size_t i = 0; i < text.size(); ++i)
+            text[i] ^= data[at + i];
+        return text;
+    };
+    std::string list;
+    for (const Hit& hit : hits)
+        list += std::to_string(hit.at) + ": " + excerpt(textAt(hit.at), guess.size()) + "\n";
+    out[0] = toBytes(list);
+    out[1] = textAt(hits.front().at);
+    out[2] = toBytes(std::to_string(hits.front().at));
+    setStatus(std::to_string(count) + " of " + std::to_string(data.size() - guess.size() + 1) + " positions give text"
+              + (count > maxShown ? "\nOnly the best " + std::to_string(maxShown) + " are listed" : ""));
+    return {};
+}

@@ -65,7 +65,7 @@ ctest --preset debug
 - Ô tìm node tìm cả theo thuật toán và chế độ: gõ `sha512`, `gcm` hay `pbkdf2` thì node thêm vào được đặt sẵn lựa chọn đó.
 - Kéo node từ panel trái vào canvas; kéo node để di chuyển. Node tự hút cho thẳng dây hoặc thẳng mép với node khác; tắt được trong Settings, trang Wires.
 - `Ctrl+P` hoặc `Ctrl+F` mở bảng lệnh: gõ tên để tới một node (kể cả trong nhóm), chạy lệnh, đổi theme hoặc thêm node. Mũi tên để chọn, `Enter` để chạy.
-- Menu project có `Open sample` với bảy project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, phá XOR có khóa lặp, hiệu ứng lan truyền của mã băm, dùng lại nonce, sửa tin nhắn CBC.
+- Menu project có `Open sample` với tám project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, phá XOR có khóa lặp, hiệu ứng lan truyền của mã băm, dùng lại nonce, sửa tin nhắn CBC.
 - Thả file từ ngoài vào cửa sổ để thêm node Read File; thả một file project thì mở nó.
 - Chọn nhiều node để đổi chung các lựa chọn giống nhau trong panel phải.
 - Footbar hiện số node đang lỗi, kể cả trong nhóm; click vào đó để tới từng node.
@@ -110,6 +110,7 @@ ctest --preset debug
 - `Mark the selected bytes` ở cùng chỗ đặt tên và tô màu một đoạn byte, ví dụ header, IV, tag. Đánh dấu được lưu trong project. `Split with an Unpack node` thêm node Unpack tách dữ liệu theo các đánh dấu.
 - Bảng kết quả các vòng của nhóm lặp có thêm trang `Chart`, vẽ một cột theo số thứ tự vòng.
 - Node Compare có nút `Side by side` để xem hai dữ liệu cạnh nhau, byte khác nhau tô đỏ. Chỗ một bên bị chèn hoặc mất byte thì bên kia để trống, nên phần sau vẫn khớp.
+- Crib Drag (nhóm Analysis): nối XOR của hai bản mã dùng chung khóa hoặc nonce, gõ một từ đoán được, node liệt kê những vị trí mà bản kia đọc được. Dùng output `other text` để đoán tiếp.
 - Nhóm Analysis còn có Find (tìm mẫu byte, có thể dùng `??`), Strings (các chuỗi đọc được), Detect (đoán định dạng) và Randomness (dữ liệu có giống ngẫu nhiên không).
 - Click vào FPS ở footbar để xem 10 node tính lâu nhất; click vào một dòng để tới node đó.
 - `Delete`: xóa các node đang chọn; `Shift+Delete` xóa rồi nối thẳng dây vào với dây ra.

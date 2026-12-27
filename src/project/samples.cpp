@@ -1783,6 +1783,253 @@ const std::vector<Sample>& samples()
   "zoom": 1.0
 }
 )json"},
+        {"Guess words in two messages", "Crib dragging on two texts with one nonce", R"json({
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 1,
+      "input": "plaintext",
+      "output": "text",
+      "to": 5
+    },
+    {
+      "from": 3,
+      "input": "key",
+      "output": "data",
+      "to": 5
+    },
+    {
+      "from": 4,
+      "input": "nonce",
+      "output": "data",
+      "to": 5
+    },
+    {
+      "from": 2,
+      "input": "plaintext",
+      "output": "text",
+      "to": 6
+    },
+    {
+      "from": 3,
+      "input": "key",
+      "output": "data",
+      "to": 6
+    },
+    {
+      "from": 4,
+      "input": "nonce",
+      "output": "data",
+      "to": 6
+    },
+    {
+      "from": 5,
+      "input": "a",
+      "output": "ciphertext",
+      "to": 7
+    },
+    {
+      "from": 6,
+      "input": "b",
+      "output": "ciphertext",
+      "to": 7
+    },
+    {
+      "from": 7,
+      "input": "xored",
+      "output": "result",
+      "to": 8
+    },
+    {
+      "from": 8,
+      "input": "text",
+      "output": "other text",
+      "to": 9
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 10,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Read two secrets by guessing words.\nBoth messages use the same nonce, so XOR of the ciphertexts is XOR of the messages. Crib Drag tries the guess at every position and lists the places where the other message becomes readable.\nMake the guess longer with what you read, such as north gate, and more of both messages appears.",
+      "numbers": {
+        "height": 860,
+        "width": 1440
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -130.0
+    },
+    {
+      "choices": {},
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {
+        "text": "Bring the documents to the north gate before midnight."
+      },
+      "labels": {},
+      "name": "First secret message",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {
+        "text": "Nobody knows that the password is still swordfish2024."
+      },
+      "labels": {},
+      "name": "Second secret message",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 553.0
+    },
+    {
+      "choices": {},
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {
+        "data": "31363b40454a4f54595e63686d72777c81868b90959a9fa4a9aeb3b8bdc2c7cc"
+      },
+      "labels": {},
+      "name": "Key",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 174.0
+    },
+    {
+      "choices": {},
+      "id": 4,
+      "inputLabels": {},
+      "inputs": {
+        "data": "707172737475767778797a7b"
+      },
+      "labels": {},
+      "name": "Nonce, used twice",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 363.0
+    },
+    {
+      "choices": {},
+      "id": 5,
+      "inputLabels": {},
+      "inputs": {
+        "aad": "",
+        "key": "",
+        "nonce": "",
+        "plaintext": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "ChaCha20 Encrypt",
+      "x": 290.0,
+      "y": 165.0
+    },
+    {
+      "choices": {},
+      "id": 6,
+      "inputLabels": {},
+      "inputs": {
+        "aad": "",
+        "key": "",
+        "nonce": "",
+        "plaintext": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "ChaCha20 Encrypt",
+      "x": 290.0,
+      "y": 377.0
+    },
+    {
+      "choices": {
+        "Type": "Bytes"
+      },
+      "id": 7,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "name": "XOR of both ciphertexts",
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "Allow different lengths": false
+      },
+      "type": "XOR",
+      "x": 580.0,
+      "y": 248.0
+    },
+    {
+      "choices": {},
+      "id": 8,
+      "inputLabels": {},
+      "inputs": {
+        "guess": " password is ",
+        "xored": ""
+      },
+      "labels": {},
+      "name": "Try a word everywhere",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Crib Drag",
+      "x": 870.0,
+      "y": 251.0
+    },
+    {
+      "choices": {},
+      "id": 9,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "name": "Part of the other message",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 1160.0,
+      "y": 274.0
+    }
+  ],
+  "pan": {
+    "x": 0.0,
+    "y": 0.0
+  },
+  "version": 1,
+  "zoom": 1.0
+}
+)json"},
     };
     return all;
 }

@@ -1091,3 +1091,15 @@ Chi tiết đã chốt:
 Đã sửa:
 - tên port không còn bị cắt khi phía đối diện còn trống, ví dụ `looks random`, `max key length`.
 - số lượng 1 ghi đúng là `1 byte` ở mọi nơi, trước đây có chỗ ghi `1 bytes`.
+
+## Bước 114: Node Crib Drag
+- nhóm Analysis. Dùng khi hai tin nhắn được mã hóa bằng cùng một dòng khóa (dùng lại nonce, hoặc khóa XOR dùng hai lần).
+- input `xored`: XOR của hai bản mã. Input `guess`: từ đoán là có trong một trong hai tin, mặc định là ` the `, dấu cách cũng tính.
+- node thử từ đó ở mọi vị trí. Vị trí nào cho ra toàn ký tự đọc được thì vào danh sách `matches`, chỗ giống tiếng Anh nhất đứng đầu (tối đa 200 dòng).
+- output `other text` và `position`: nội dung của tin kia và vị trí ở chỗ tốt nhất.
+- thêm project mẫu `Guess words in two messages`.
+
+Chi tiết đã chốt:
+- node không biết từ đoán nằm ở tin nào trong hai tin, vì XOR không cho biết điều đó.
+- xếp hạng theo tần suất chữ tiếng Anh, giống `XOR Crack`. Từ đoán càng dài thì kết quả càng ít nhầm.
+- chỉ nhận ký tự ASCII ở kết quả, nên chưa dùng được với tin nhắn tiếng Việt có dấu.

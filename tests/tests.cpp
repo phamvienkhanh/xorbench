@@ -398,7 +398,7 @@ void testPortHelp()
     }
     for (const auto& [name, input] : names)
         found += portHelp(name, input) != nullptr ? 1 : 0;
-    CHECK(found == 50);  // số dòng trong bảng: tên gõ sai thì không khớp port nào
+    CHECK(found == 55);  // số dòng trong bảng: tên gõ sai thì không khớp port nào
     CHECK(portHelp("iv", true) != nullptr && portHelp("iv", false) == nullptr && portHelp("data", true) == nullptr);
     CHECK(std::string(portHelp("tag", true)) != portHelp("tag", false));
 }
@@ -3091,6 +3091,42 @@ void testAnalyze()
     CHECK(toString(node.outputValue(1)) == "0");  // AB AA
 }
 
+void testCribDrag()
+{
+    Bench bench;
+    Node& node = *bench.graph.find(bench.add("Crib Drag"));
+    const auto drag = [&](const Bytes& data, const std::string& guess) {
+        node.setLocal(0, data);
+        node.setLocal(1, toBytes(guess));
+        finishJobs(bench.graph);
+        return toString(node.outputValue(1));
+    };
+    const std::string first = "Meet me at the old bridge before noon, and bring the map.";
+    const std::string second = "The password for tonight is swordfish, tell nobody else!!";
+    CHECK(first.size() == second.size());
+    Bytes both = toBytes(first);
+    for (std::size_t i = 0; i < both.size(); ++i)
+        both[i] ^= static_cast<std::uint8_t>(second[i]);
+
+    CHECK(drag({}, "x").empty() && node.error().empty());
+    CHECK(drag(both, "").empty() && node.status() == "Enter a guess");
+    // Đoán đúng một đoạn của bản này thì ra đoạn cùng chỗ của bản kia, từ cả hai phía.
+    CHECK(drag(both, " password ") == first.substr(3, 10));
+    CHECK(toString(node.outputValue(2)) == "3");
+    CHECK(drag(both, first.substr(14, 12)) == second.substr(14, 12) && toString(node.outputValue(2)) == "14");
+    drag(both, " the ");
+    CHECK(toString(node.outputValue(0)).find("10: " + second.substr(10, 5) + "\n") != std::string::npos);
+    CHECK(toString(node.outputValue(0)).find("48: " + second.substr(48, 5) + "\n") != std::string::npos);
+    CHECK(drag(both, first + "!").empty() && node.error() == "The guess is longer than the data");
+    CHECK(drag(Bytes(20, 0xFF), "abc").empty() && node.error().empty());
+    CHECK(node.outputState(2) == OutputState::Inactive);
+    // Dữ liệu dài: chỉ liệt kê 200 chỗ tốt nhất, đếm đủ.
+    drag(Bytes(1000, 0), "abc");
+    const Bytes list = node.outputValue(0);
+    CHECK(std::count(list.begin(), list.end(), '\n') == 200 && toString(list).starts_with("0: abc\n1: abc\n"));
+    CHECK(node.status() == "998 of 998 positions give text\nOnly the best 200 are listed");
+}
+
 void testXorCrack()
 {
     Bench bench;
@@ -3637,7 +3673,7 @@ void testSamples()
                 texts[sample.name].push_back(toString(node->outputValue(node->title() == "Text" ? 0 : 1)));
         }
     }
-    CHECK(samples().size() == 7);
+    CHECK(samples().size() == 8);
     const auto count = [&](const char* sample, const std::string& text) {
         return std::count(texts[sample].begin(), texts[sample].end(), text);
     };
@@ -3647,6 +3683,7 @@ void testSamples()
     CHECK(count("Crack repeating XOR", "tiger") == 1);
     CHECK(count("Reuse a nonce", "The password is open sesame, John.") == 2);
     CHECK(count("Change a CBC message", "Pay 900 coins to Bob.") == 1);
+    CHECK(count("Guess words in two messages", "o the north g") == 1);
 }
 
 void testRoundSeries()
@@ -5808,6 +5845,7 @@ int main()
     testLibrary();
     testDrafts();
     testAnalyze();
+    testCribDrag();
     testXorCrack();
     testFlipBits();
     testMath();

@@ -486,6 +486,14 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.42f, 0.28f), at(0.42f, 0.56f));
         stroke(at(0.28f, 0.42f), at(0.56f, 0.42f));
         break;
+    case NodeIcon::CribDrag:
+        // Một từ trượt dọc theo dòng dữ liệu.
+        stroke(at(0.12f, 0.72f), at(0.88f, 0.72f));
+        draw->AddRectFilled(at(0.14f, 0.32f), at(0.50f, 0.56f), ink, size * 0.05f);
+        stroke(at(0.60f, 0.44f), at(0.86f, 0.44f));
+        stroke(at(0.74f, 0.32f), at(0.86f, 0.44f));
+        stroke(at(0.74f, 0.56f), at(0.86f, 0.44f));
+        break;
     case NodeIcon::Analyze:
         // Biểu đồ cột trên một trục.
         draw->AddRectFilled(at(0.18f, 0.50f), at(0.32f, 0.76f), ink);

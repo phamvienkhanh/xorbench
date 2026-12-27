@@ -53,6 +53,7 @@ enum class NodeIcon {
     Strings,
     Detect,
     Randomness,
+    CribDrag,
     Group,
     GroupInputs,
     GroupOutputs,

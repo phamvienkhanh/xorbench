@@ -582,6 +582,14 @@ private:
 };
 
 // Đoán khóa XOR lặp của dữ liệu vốn là text. Dò ở nền.
+class CribDragNode : public Node {
+public:
+    CribDragNode();
+
+private:
+    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<CribDragNode>(); }
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
 class XorCrackNode : public Node {
 public:
     XorCrackNode();
