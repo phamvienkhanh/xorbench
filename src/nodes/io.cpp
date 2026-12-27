@@ -27,8 +27,40 @@ bool validPath(const std::string& path)
 }  // namespace
 
 ReadFileNode::ReadFileNode()
-    : Node("Read File", BodyKind::Path, {{"path", ValueType::Text, InputKind::OpenPath}}, {{"data", ValueType::Bytes}})
+    : Node("Read File", BodyKind::Path, {{"path", ValueType::Text, InputKind::OpenPath}}, {{"data", ValueType::Bytes}},
+           {{"Reload when the file changes"}})
 {
+}
+
+ReadFileNode::Stamp ReadFileNode::stampOf(const std::string& path) const
+{
+    if (path.empty() || !validPath(path))
+        return {};
+    std::error_code ec;
+    const std::filesystem::file_status status = std::filesystem::status(path, ec);
+    Stamp stamp{status.type(), status.permissions()};
+    if (status.type() == std::filesystem::file_type::regular) {
+        stamp.changed = std::filesystem::last_write_time(path, ec);
+        stamp.size = std::filesystem::file_size(path, ec);
+    }
+    return stamp;
+}
+
+void ReadFileNode::checkOutside()
+{
+    if (busy() || waiting() || inactive())
+        return;
+    stale_ = stampOf(toString(inputValue(0))) != stamp_;
+    if (stale_ && toggles()[0].on)
+        recompute();
+    else if (stale_)
+        setStatus("The file has changed");
+}
+
+std::string ReadFileNode::act()
+{
+    recompute();
+    return {};
 }
 
 bool ReadFileNode::longInput() const
@@ -42,6 +74,8 @@ bool ReadFileNode::longInput() const
 std::string ReadFileNode::compute(const std::vector<bool>&, std::vector<Bytes>& out)
 {
     const std::string path = toString(inputValue(0));
+    stale_ = false;
+    stamp_ = stampOf(path);  // trước khi đọc, để không bỏ sót thay đổi trong lúc đọc
     if (path.empty())
         return {};
     if (!validPath(path))
@@ -66,6 +100,9 @@ std::string ReadFileNode::compute(const std::vector<bool>&, std::vector<Bytes>& 
         return fileError("Cannot read", path);
 
     setStatus("Read " + std::to_string(out[0].size()) + " bytes");
+    // Đọc lại mà nội dung vẫn vậy. Lần trước lỗi hoặc đang chờ thì output đã rỗng, nên không nhầm được.
+    if (!out[0].empty() && out[0] == outputValue(0))
+        keepDependents();
     return {};
 }
 

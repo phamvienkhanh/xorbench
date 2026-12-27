@@ -217,6 +217,9 @@ public:
     // Tiến độ của việc chạy nền để hiện trên node, rỗng = không có gì để hiện.
     virtual std::string progress() const { return {}; }
 
+    // Được gọi khoảng mỗi giây, để node nhận ra thứ nó đọc ngoài app đã đổi.
+    virtual void checkOutside() {}
+
     // Nút hành động riêng của node; nullptr = không có.
     virtual const char* actionLabel() const { return nullptr; }
 

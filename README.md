@@ -75,6 +75,7 @@ ctest --preset debug
 - Menu project có danh sách file mở gần đây. Khi có thay đổi chưa lưu, app tự ghi bản nháp mỗi 10 giây vào `~/.config/xorbench/drafts`, không đụng tới file project; nếu app bị tắt đột ngột thì lần mở sau hỏi có khôi phục không.
 - File project (JSON) lưu cả kiểu dây và hiệu ứng trên dây. Khi mở, nếu chúng khác settings hiện tại thì app hỏi có dùng không.
 - Nút bánh răng ở footbar: theme (Dark, Midnight, Nord, Dracula, Gruvbox, Light), kiểu dây nối (cong, thẳng, gấp khúc chéo, vuông góc), hiệu ứng trên dây, cỡ giao diện (75-200%), FPS.
+- File của node Read File bị sửa bên ngoài thì node hiện nút `Reload`; bật `Reload when the file changes` trong panel để tự đọc lại.
 - Node Random và Keygen chỉ tạo giá trị mới khi bấm `Generate`.
 - `Ctrl+G` gom các node đang chọn thành một nhóm, `Ctrl+Shift+G` tách nhóm. Double-click vào nhóm để mở; đường dẫn ở góc trên bên trái canvas để quay ra. Trong nhóm, chọn node Inputs hoặc Outputs để thêm, xóa, đổi tên port.
 - `Ctrl+L` tự sắp xếp các node đang chọn (hoặc tất cả) thành các cột theo chiều dữ liệu đi. Chọn từ hai node trở lên thì menu click phải có thêm `Align` để căn theo cạnh hoặc chia đều khoảng cách.

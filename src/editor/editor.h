@@ -531,6 +531,7 @@ private:
     NodeId errorSeen_ = 0;  // lỗi vừa nhảy tới, lần sau sang lỗi kế tiếp
     std::string notice_;
     bool noticeFailed_ = false;
+    double nextCheck_ = 0;  // lúc xem lại những thứ ngoài app, xem Node::checkOutside()
     double noticeUntil_ = 0;
 
     std::unique_ptr<pfd::open_file> openFile_;

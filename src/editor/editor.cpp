@@ -83,6 +83,11 @@ void Editor::frame(float scale)
     if (paletteRun_)
         std::exchange(paletteRun_, nullptr)();
     handleKeys();
+    if (ImGui::GetTime() >= nextCheck_) {
+        nextCheck_ = ImGui::GetTime() + 1;
+        for (const auto& entry : graph_.nodes())
+            entry.second->checkOutside();
+    }
     evaluateAll();
     runQueued(graph_, projectNodes(), types_, queue_);
     recordHistory();

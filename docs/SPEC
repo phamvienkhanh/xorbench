@@ -941,3 +941,11 @@ Chi tiết đã chốt:
 - project có nhiều cổng AND, OR, XOR, NOT mở và chép nhanh hơn nhiều: 800 cổng mở trong khoảng 0,5 giây thay vì 9 giây, chép trong 1,3 giây thay vì 55 giây.
 - sửa lỗi app treo: nhóm lặp có output nối vòng về input của chính nó, trực tiếp hoặc qua một nhóm lặp khác. Giờ nhóm báo lỗi "the result goes back into an input of the same group".
 - sửa lỗi app tắt đột ngột: gõ trong một ô text, rời ra, text ngắn đi, rồi bề rộng ô đổi (kéo mép panel, hiện thanh cuộn). Đây là lỗi của ImGui, app tránh nó mà không sửa submodule.
+
+## Bước 95: Read File đọc lại khi file đổi
+Chi tiết đã chốt:
+- khoảng mỗi giây app xem lại file của các node Read File (thời gian sửa, cỡ, quyền), không đọc nội dung nên không tốn gì với file lớn.
+- file khác với lần đọc trước, bị xóa hoặc vừa được tạo thì node báo `The file has changed` và hiện nút `Reload`. Bình thường không có nút, để nhóm chứa Read File không có thêm nút chạy.
+- công tắc `Reload when the file changes` trong panel: tự đọc lại, mặc định tắt.
+- đọc lại mà nội dung vẫn như cũ thì các node phía sau không tính lại, ví dụ RSA Encrypt không tạo bản mã mới. File từ 1 MB trở lên đọc ở nền nên các node phía sau vẫn tính lại.
+- lưu ý: Read File tự đọc lại và Write File tự ghi vào cùng một file thì file bị biến đổi lặp đi lặp lại mỗi giây.

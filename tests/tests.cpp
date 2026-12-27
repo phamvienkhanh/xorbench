@@ -131,6 +131,82 @@ void testReadFileErrors()
     CHECK((node.outputValue(0) == Bytes{'a', 0, 'b'}));
 }
 
+void testReadFileReload()
+{
+    const auto path = tempDir() / "reload.bin";
+    const auto change = [&](const std::string& text) {
+        const auto before = std::filesystem::exists(path) ? std::filesystem::last_write_time(path) : std::filesystem::file_time_type{};
+        writeFile(path, text);
+        std::filesystem::last_write_time(path, before + std::chrono::seconds(2));
+    };
+    const auto settle = [](Graph& graph, const Node& node) {
+        do
+            evaluate(graph);
+        while (node.busy());
+        evaluate(graph);
+    };
+    for (const std::size_t size : {std::size_t{3}, std::size_t{2} << 20}) {  // file dài thì đọc ở nền
+        change(std::string(size, 'a'));
+        Graph graph;
+        const NodeId id = add<ReadFileNode>(graph);
+        const NodeId text = add<TextNode>(graph);
+        Node& node = *graph.find(id);
+        CHECK(graph.connect(id, 0, text, 0));
+        node.checkOutside();
+        CHECK(node.actionLabel() == nullptr);  // chưa chọn file
+        node.setLocal(0, toBytes(path.string()));
+        settle(graph, node);
+        node.checkOutside();
+        CHECK(node.actionLabel() == nullptr && node.outputValue(0).size() == size);
+
+        change(std::string(size, 'b'));
+        settle(graph, node);
+        CHECK(node.outputValue(0)[0] == 'a' && node.actionLabel() == nullptr);
+        node.checkOutside();
+        settle(graph, node);
+        CHECK(node.outputValue(0)[0] == 'a' && node.actionLabel() != nullptr && !node.status().empty());
+        node.runAction();
+        settle(graph, node);
+        node.checkOutside();
+        CHECK(node.outputValue(0)[0] == 'b' && node.actionLabel() == nullptr);
+        CHECK(graph.find(text)->inputValue(0)[0] == 'b');
+
+        node.setToggle(0, true);
+        settle(graph, node);
+        change(std::string(size, 'c'));
+        node.checkOutside();
+        settle(graph, node);
+        CHECK(node.outputValue(0)[0] == 'c' && node.actionLabel() == nullptr);
+
+        // File bị xóa rồi có lại.
+        std::filesystem::remove(path);
+        node.checkOutside();
+        settle(graph, node);
+        CHECK(!node.error().empty() && node.outputValue(0).empty());
+        change(std::string(size, 'd'));
+        node.checkOutside();
+        settle(graph, node);
+        CHECK(node.error().empty() && node.outputValue(0)[0] == 'd');
+    }
+
+    // Nội dung không đổi thì node phía sau không tính lại.
+    change("same");
+    Graph graph;
+    const NodeId id = add<ReadFileNode>(graph);
+    const NodeId text = add<TextNode>(graph);
+    Node& node = *graph.find(id);
+    node.setLocal(0, toBytes(path.string()));
+    node.setToggle(0, true);
+    CHECK(graph.connect(id, 0, text, 0));
+    evaluate(graph);
+    const std::uint64_t computed = graph.find(text)->computed();
+    const std::uint64_t read = node.computed();
+    change("same");
+    node.checkOutside();
+    evaluate(graph);
+    CHECK(node.computed() > read && graph.find(text)->computed() == computed);
+}
+
 void testPropagation()
 {
     Graph graph;
@@ -5244,6 +5320,7 @@ int main()
 {
     testXor();
     testReadFileErrors();
+    testReadFileReload();
     testPropagation();
     testConnectRules();
     testUtf8();

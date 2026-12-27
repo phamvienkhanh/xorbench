@@ -1,6 +1,8 @@
 #pragma once
 
 #include <algorithm>
+#include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
@@ -14,11 +16,34 @@ class ReadFileNode : public Node {
 public:
     ReadFileNode();
     bool isSource() const override { return true; }
+    // Chỉ có nút khi file trên đĩa khác với lần đọc trước.
+    const char* actionLabel() const override { return stale_ ? "Reload" : nullptr; }
+    void checkOutside() override;
 
 private:
+    // Đủ để biết file đã bị sửa, tạo ra hay xóa đi mà không cần đọc nó.
+    struct Stamp {
+        std::filesystem::file_type type = std::filesystem::file_type::none;
+        std::filesystem::perms permissions{};
+        std::filesystem::file_time_type changed{};
+        std::uintmax_t size = 0;
+
+        bool operator==(const Stamp&) const = default;
+    };
+    Stamp stampOf(const std::string& path) const;
+
     std::unique_ptr<Node> makeTwin() const override { return std::make_unique<ReadFileNode>(); }
+    void takeExtras(Node& twin) override
+    {
+        stamp_ = static_cast<ReadFileNode&>(twin).stamp_;
+        stale_ = false;
+    }
     bool longInput() const override;
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+    std::string act() override;
+
+    Stamp stamp_;  // của file ở lần đọc trước
+    bool stale_ = false;
 };
 
 class WriteFileNode : public Node {
