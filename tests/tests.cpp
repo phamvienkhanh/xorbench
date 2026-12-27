@@ -5572,6 +5572,33 @@ void testBypass()
     CHECK(loop.graph.find(result)->outputValue(0) == toBytes("seed"));
 }
 
+void testFindNext()
+{
+    // So với cách tìm thô trên dữ liệu có nhiều đoạn giống nhau.
+    std::mt19937 rng(7);
+    for (int round = 0; round < 3000; ++round) {
+        Bytes data(rng() % 60);
+        Bytes pattern(rng() % 6);
+        for (std::uint8_t& byte : data)
+            byte = static_cast<std::uint8_t>(rng() % 2);
+        for (std::uint8_t& byte : pattern)
+            byte = static_cast<std::uint8_t>(rng() % 2);
+        std::vector<std::size_t> expected;
+        for (std::size_t i = 0; !pattern.empty() && i + pattern.size() <= data.size(); ++i)
+            if (std::equal(pattern.begin(), pattern.end(), data.begin() + static_cast<std::ptrdiff_t>(i)))
+                expected.push_back(i);
+        CHECK(findAll(data, pattern, 1000) == expected);
+        const std::size_t few = std::min<std::size_t>(expected.size(), 3);
+        CHECK(findAll(data, pattern, 3).size() == few);
+    }
+    CHECK(!findNext({1, 2, 3}, {3}, 3) && !findNext({1}, {1}, 100) && findNext({1, 2, 3}, {3}, 1) == 2u);
+
+    // Mẫu dài gồm một byte khác rồi toàn byte 0, trong dữ liệu toàn byte 0: trước đây mất hàng chục giây.
+    Bytes pattern(2000, 0);
+    pattern[0] = 1;
+    CHECK(findAll(Bytes(std::size_t{20} << 20, 0), pattern, 10).empty());
+}
+
 void testFindData()
 {
     Bench bench;
@@ -5789,6 +5816,7 @@ int main()
     testWireBounds();
     testWirePath();
     testBypass();
+    testFindNext();
     testFindData();
     testRevision();
     testHexEdit();

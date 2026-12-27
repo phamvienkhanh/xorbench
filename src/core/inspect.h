@@ -16,6 +16,9 @@ std::optional<Bytes> parseHex(const std::string& text);
 // Vị trí người dùng gõ: thập phân, hoặc hex nếu có 0x ở đầu.
 std::optional<std::size_t> parseOffset(const std::string& text);
 
+// Chỗ khớp đầu tiên từ vị trí from trở đi.
+std::optional<std::size_t> findNext(const Bytes& data, const Bytes& pattern, std::size_t from);
+
 // Vị trí mọi chỗ khớp, kể cả chồng lên nhau, tối đa `limit` chỗ.
 std::vector<std::size_t> findAll(const Bytes& data, const Bytes& pattern, std::size_t limit);
 

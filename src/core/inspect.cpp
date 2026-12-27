@@ -6,7 +6,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <functional>
 
 namespace {
 
@@ -70,20 +69,25 @@ std::optional<std::size_t> parseOffset(const std::string& text)
     return value;
 }
 
+std::optional<std::size_t> findNext(const Bytes& data, const Bytes& pattern, std::size_t from)
+{
+    if (pattern.empty() || data.size() < pattern.size() || from > data.size() - pattern.size())
+        return std::nullopt;
+    // Các chỗ khớp hay nằm sát nhau, ví dụ dãy byte 0: thử ngay tại chỗ trước.
+    if (std::memcmp(data.data() + from, pattern.data(), pattern.size()) == 0)
+        return from;
+    // memmem không chậm đi khi dữ liệu và mẫu có nhiều đoạn giống nhau.
+    const void* found = memmem(data.data() + from, data.size() - from, pattern.data(), pattern.size());
+    if (found == nullptr)
+        return std::nullopt;
+    return static_cast<std::size_t>(static_cast<const std::uint8_t*>(found) - data.data());
+}
+
 std::vector<std::size_t> findAll(const Bytes& data, const Bytes& pattern, std::size_t limit)
 {
     std::vector<std::size_t> found;
-    if (pattern.empty())
-        return found;
-    const std::boyer_moore_horspool_searcher searcher(pattern.begin(), pattern.end());
-    auto at = data.begin();
-    while (found.size() < limit) {
-        at = std::search(at, data.end(), searcher);
-        if (at == data.end())
-            break;
-        found.push_back(static_cast<std::size_t>(at - data.begin()));
-        ++at;
-    }
+    for (auto at = findNext(data, pattern, 0); at && found.size() < limit; at = findNext(data, pattern, *at + 1))
+        found.push_back(*at);
     return found;
 }
 

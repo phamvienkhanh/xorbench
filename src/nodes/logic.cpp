@@ -1,7 +1,9 @@
 #include "nodes/nodes.h"
 
 #include <algorithm>
+#include <optional>
 
+#include "core/inspect.h"
 #include "core/parse.h"
 
 // Các node tạo điều kiện (Check) và dùng điều kiện (Branch, Select).
@@ -127,10 +129,10 @@ std::string CheckNode::compute(const std::vector<bool>& connected, std::vector<B
             out[0] = boolBytes(data.size() >= value.size() && std::equal(value.begin(), value.end(), data.begin()));
             return {};
         }
-        const auto found = std::search(data.begin(), data.end(), value.begin(), value.end());
-        out[0] = boolBytes(found != data.end());
-        if (found != data.end())
-            setStatus("Found at byte " + std::to_string(found - data.begin()));
+        const std::optional<std::size_t> found = findNext(data, value, 0);
+        out[0] = boolBytes(found.has_value());
+        if (found)
+            setStatus("Found at byte " + std::to_string(*found));
         return {};
     }
 
