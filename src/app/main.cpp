@@ -1,11 +1,13 @@
 #include <cstdio>
 #include <filesystem>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
 #include <GLFW/glfw3.h>
 
+#include "app/render_picture.h"
 #include "editor/editor.h"
 #include "imgui.h"
 #include "imgui_impl_glfw.h"
@@ -144,6 +146,8 @@ int main(int argc, char** argv)
             int width = 0;
             int height = 0;
             glfwGetFramebufferSize(window, &width, &height);
+            if (const std::unique_ptr<Picture> picture = editor.takePicture(); picture && width > 0 && height > 0)
+                editor.savePicture(renderPicture(*picture, width, height), picture->width, picture->height);
             glViewport(0, 0, width, height);
             glClear(GL_COLOR_BUFFER_BIT);
             ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());

@@ -22,6 +22,7 @@
 
 #include "core/evaluator.h"
 #include "core/inspect.h"
+#include "core/png.h"
 #include "core/align.h"
 #include "core/node_search.h"
 #include "core/port_help.h"
@@ -3430,6 +3431,73 @@ void testWatchedSaved()
     CHECK(rejected(hash, -1) && rejected(99, 0) && !rejected(hash, 0));
 }
 
+// Giải nén deflate chỉ gồm khối dùng bảng Huffman cố định, đủ để đọc lại ảnh của encodePng().
+Bytes inflateFixed(const Bytes& data, std::size_t at)
+{
+    std::size_t bit = at * 8;
+    const auto take = [&](int count) {
+        int value = 0;
+        for (int i = 0; i < count; ++i, ++bit)
+            value |= ((data.at(bit / 8) >> (bit % 8)) & 1) << i;
+        return value;
+    };
+    CHECK(take(3) == 3);
+    Bytes out;
+    for (;;) {
+        int code = 0;
+        int symbol = -1;
+        for (int length = 1; symbol < 0 && length <= 9; ++length) {
+            code = code << 1 | take(1);
+            if (length == 7 && code < 24)
+                symbol = 256 + code;
+            else if (length == 8 && code >= 0x30 && code < 0xC0)
+                symbol = code - 0x30;
+            else if (length == 8 && code >= 0xC0 && code < 0xC8)
+                symbol = 280 + code - 0xC0;
+            else if (length == 9)
+                symbol = 144 + code - 0x190;
+        }
+        if (symbol == 256)
+            return out;
+        if (symbol < 256) {
+            out.push_back(static_cast<std::uint8_t>(symbol));
+            continue;
+        }
+        // Độ dài và khoảng cách theo công thức của RFC 1951 thay vì bảng.
+        const int l = symbol - 257;
+        const int lengthExtra = l < 8 || l == 28 ? 0 : l / 4 - 1;
+        const int length = l == 28 ? 258 : l < 8 ? l + 3 : ((4 + l % 4) << lengthExtra) + 3 + take(lengthExtra);
+        int d = 0;
+        for (int i = 0; i < 5; ++i)
+            d = d << 1 | take(1);
+        const int distanceExtra = d < 4 ? 0 : d / 2 - 1;
+        const int distance = d < 4 ? d + 1 : ((2 + d % 2) << distanceExtra) + 1 + take(distanceExtra);
+        for (int i = 0; i < length; ++i)
+            out.push_back(out.at(out.size() - static_cast<std::size_t>(distance)));
+    }
+}
+
+void testPng()
+{
+    std::mt19937 random(5);
+    for (const auto& [width, height, colors] : {std::array{1, 1, 256}, {7, 3, 256}, {300, 200, 2}, {500, 90, 1}, {64, 64, 256}, {200, 300, 5}}) {
+        Bytes rgb(static_cast<std::size_t>(width * height * 3));
+        for (std::uint8_t& byte : rgb)
+            byte = static_cast<std::uint8_t>(random() % static_cast<unsigned>(colors));
+        const Bytes png = encodePng(rgb, width, height);
+        CHECK(Bytes(png.begin(), png.begin() + 8) == Bytes({0x89, 'P', 'N', 'G', 13, 10, 26, 10}));
+        CHECK(png[18] == width / 256 && png[19] == width % 256 && png[22] == height / 256 && png[23] == height % 256);
+        const Bytes raw = inflateFixed(png, 8 + 25 + 8 + 2);
+        const std::size_t row = static_cast<std::size_t>(width) * 3;
+        CHECK(raw.size() == (row + 1) * static_cast<std::size_t>(height));
+        Bytes shown(rgb.size());
+        for (std::size_t i = 0; i < rgb.size(); ++i)
+            shown[i] = static_cast<std::uint8_t>(raw[i + i / row + 1] + (i < row ? 0 : shown[i - row]));
+        CHECK(shown == rgb);
+        CHECK(colors > 5 || png.size() < rgb.size());
+    }
+}
+
 void testMarks()
 {
     const std::vector<Mark> marks = {{4, 8, "iv"}, {0, 2, "magic"}, {5, 2, "inner"}};
@@ -5481,6 +5549,7 @@ int main()
     testLinkAcrossGroups();
     testWatchedSaved();
     testMarks();
+    testPng();
     testFarNodesSaved();
     testManyPaths();
     testHash();

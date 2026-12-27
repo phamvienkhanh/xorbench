@@ -44,6 +44,7 @@ add_library(xorbench_core STATIC
     src/core/round_table.cpp
     src/core/inspect.cpp
     src/core/marks.cpp
+    src/core/png.cpp
     src/core/align.cpp
     src/core/statistics.cpp
 )
@@ -107,6 +108,7 @@ target_compile_options(xorbench_project PRIVATE ${WARNINGS})
 
 add_executable(xorbench
     src/app/main.cpp
+    src/app/render_picture.cpp
     src/editor/editor.cpp
     src/editor/canvas.cpp
     src/editor/canvas_input.cpp
@@ -114,6 +116,8 @@ add_executable(xorbench
     src/editor/canvas_overlay.cpp
     src/editor/node_view.cpp
     src/editor/palette.cpp
+    src/editor/picture.cpp
+    src/editor/wire_draw.cpp
     src/editor/footer.cpp
     src/editor/panels.cpp
     src/editor/viewer.cpp

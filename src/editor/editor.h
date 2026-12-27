@@ -19,6 +19,7 @@
 #include "core/registry.h"
 #include "core/statistics.h"
 #include "editor/hex_edit.h"
+#include "editor/picture.h"
 #include "editor/theme.h"
 #include "editor/wire.h"
 #include "imgui.h"
@@ -71,6 +72,9 @@ public:
     // Các file vừa được thả vào cửa sổ, xử lý ở frame sau khi đã biết vị trí chuột.
     void dropFiles(std::vector<std::string> paths) { droppedFiles_ = std::move(paths); }
     bool closed() const { return closed_; }
+    // Ảnh cần vẽ sau frame này, nullptr = không có. Vẽ xong thì đưa cho savePicture() để người dùng chọn chỗ lưu.
+    std::unique_ptr<Picture> takePicture() { return std::move(picture_); }
+    void savePicture(const Bytes& rgb, int width, int height);
     // Sau frame này, nếu không có phím hay chuột thì bao nhiêu giây nữa mới cần vẽ lại. 0 = vẽ tiếp ngay.
     double waitTime() const;
     std::string windowTitle() const;
@@ -231,6 +235,7 @@ private:
         SaveProject,
         SaveCsv,
         SaveBytes,
+        SavePicture,
     };
 
     enum class ProjectCommand {
@@ -325,6 +330,8 @@ private:
     void drawNotice(ImVec2 canvasMin, ImVec2 size);
     // Hai đầu dây trên màn hình, theo node và port nhận.
     using LinkEnds = std::map<std::pair<NodeId, int>, WireEnds>;
+    LinkEnds linkEnds(const std::map<NodeId, NodeLayout>& layouts) const;
+    std::unique_ptr<Picture> makePicture() const;
     void drawLinks(const LinkEnds& ends, const std::optional<Link>& lit);
     std::optional<Link> linkNear(const LinkEnds& ends, ImVec2 point, float radius) const;
     std::optional<std::pair<int, int>> insertPorts(NodeId id, const Link& link) const;
@@ -539,7 +546,9 @@ private:
     unsigned historyVersion_ = 0;
     RoundsShown rounds_;
     BytesShown bytes_;
-    std::string exported_;  // bảng hoặc dữ liệu chờ người dùng chọn chỗ lưu
+    bool wantPicture_ = false;
+    std::unique_ptr<Picture> picture_;
+    std::string exported_;  // ảnh, bảng hoặc dữ liệu chờ người dùng chọn chỗ lưu
     int copyFormat_ = 0;    // CopyFormat, giữ nguyên khi mở cửa sổ khác
     std::vector<std::string> droppedFiles_;
     bool redraw_ = false;  // canvas vừa đổi mà không có phím hay chuột, cần vẽ thêm một frame

@@ -59,7 +59,7 @@ void Editor::applyTheme()
 
 double Editor::waitTime() const
 {
-    if (animating_ || redraw_ || !droppedFiles_.empty() || !queue_.empty() || command_ || openGroup_ || paletteRun_ || palette_.open || openSettings_ || openSlowNodes_ || openHistory_ || ImGui::IsAnyMouseDown())
+    if (animating_ || redraw_ || !droppedFiles_.empty() || !queue_.empty() || command_ || openGroup_ || paletteRun_ || palette_.open || openSettings_ || openSlowNodes_ || openHistory_ || wantPicture_ || ImGui::IsAnyMouseDown())
         return 0;
     const bool busy = std::any_of(graph_.nodes().begin(), graph_.nodes().end(), [](const auto& n) { return n.second->busy(); });
     if (busy || bytes_.studying.valid() || bytes_.mapping.valid() || openFile_ || saveFile_)
@@ -153,6 +153,11 @@ void Editor::frame(float scale)
 
     if (command_)
         runCommand(*std::exchange(command_, std::nullopt));
+    if (std::exchange(wantPicture_, false)) {
+        picture_ = makePicture();
+        if (!picture_)
+            notify("There is nothing to export", true);
+    }
     updateDraft();
 }
 
@@ -883,6 +888,10 @@ bool Editor::openProjectDialog(DialogPurpose purpose)
         saveFile_ = std::make_unique<pfd::save_file>("Save bytes", "data.bin");
         return true;
     }
+    if (purpose == DialogPurpose::SavePicture) {
+        saveFile_ = std::make_unique<pfd::save_file>("Export image", projectName() + ".png", std::vector<std::string>{"PNG image", "*.png", "All files", "*"});
+        return true;
+    }
     const std::vector<std::string> filters = {"XorBench project", "*.json", "All files", "*"};
     if (purpose == DialogPurpose::OpenProject)
         openFile_ = std::make_unique<pfd::open_file>("Open project", projectFile_.string(), filters);
@@ -920,7 +929,8 @@ void Editor::finishDialog(const std::string& path)
         openFrom(path);
         break;
     case DialogPurpose::SaveCsv:
-    case DialogPurpose::SaveBytes: {
+    case DialogPurpose::SaveBytes:
+    case DialogPurpose::SavePicture: {
         const bool saved = replaceFile(path, exported_);
         notify((saved ? "Saved " : "Cannot write ") + path, !saved);
         exported_.clear();

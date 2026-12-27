@@ -8,6 +8,7 @@
 #include "core/port_help.h"
 #include "editor/canvas_overlay.h"
 #include "editor/widgets.h"
+#include "editor/wire_draw.h"
 #include "misc/cpp/imgui_stdlib.h"
 #include "project/group.h"
 
@@ -26,27 +27,6 @@ void drawGrid(ImDrawList* draw, const Theme& theme, ImVec2 min, ImVec2 max, ImVe
         draw->AddLine(ImVec2(x, min.y), ImVec2(x, max.y), theme.gridLine);
     for (float y = startY; y < max.y; y += step)
         draw->AddLine(ImVec2(min.x, y), ImVec2(max.x, y), theme.gridLine);
-}
-
-void drawWire(ImDrawList* draw, const Theme& theme, const std::vector<WirePoint>& path, ImU32 color, float scale,
-              bool glow = false)
-{
-    std::vector<ImVec2> points;
-    for (const WirePoint p : path)
-        points.emplace_back(p.x, p.y);
-    const float thickness = theme.wireThickness * scale;
-    if (glow)
-        draw->AddPolyline(points.data(), static_cast<int>(points.size()), withAlpha(color, 60), thickness * 3.5f);
-    draw->AddPolyline(points.data(), static_cast<int>(points.size()), color, glow ? thickness * 1.3f : thickness);
-}
-
-// Một chấm sáng tại vị trí t (0 = output, 1 = input) trên dây.
-void drawFlowDot(ImDrawList* draw, const Theme& theme, const std::vector<WirePoint>& path, float t, ImU32 color,
-                 float scale, bool faded)
-{
-    const WirePoint at = wirePointAt(path, t);
-    draw->AddCircleFilled(ImVec2(at.x, at.y), 7.0f * scale, withAlpha(color, faded ? 15 : 70));
-    draw->AddCircleFilled(ImVec2(at.x, at.y), 3.0f * scale, withAlpha(theme.titleText, faded ? 60 : 255));
 }
 
 }  // namespace
@@ -196,20 +176,7 @@ void Editor::drawCanvas()
             marquee_.reset();
     }
 
-    LinkEnds ends;
-    for (const Link& link : graph_.links()) {
-        const auto box = layouts.find(boxOf(graph_, placed_, link.from, false));
-        if (box == layouts.end())  // ở nhóm khác
-            continue;
-        const NodeLayout& source = box->second;
-        const NodeLayout& dest = layouts.at(boxOf(graph_, placed_, link.to, true));
-        const ImVec2 from = portPos(source, false, link.fromPort);
-        const ImVec2 to = portPos(dest, true, link.toPort);
-        const float lane = static_cast<float>(link.toPort) + static_cast<float>(link.fromPort) * 0.5f;
-        ends[{link.to, link.toPort}] = {{from.x, from.y},       {to.x, to.y},         source.frame.min.y,
-                                        source.frame.max.y,     dest.frame.min.y,     dest.frame.max.y,
-                                        lane};
-    }
+    const LinkEnds ends = linkEnds(layouts);
     for (const Placed& p : placed_) {
         if (!shown(p) || !isNote(p.id))
             continue;
@@ -497,6 +464,26 @@ void Editor::drawValue(ValueType type, const Bytes& data, OutputState state)
 }
 
 // lit: dây cần làm nổi, ngoài dây của các node đang chọn.
+// Hai đầu của mỗi dây giữa các node trong layouts.
+Editor::LinkEnds Editor::linkEnds(const std::map<NodeId, NodeLayout>& layouts) const
+{
+    LinkEnds ends;
+    for (const Link& link : graph_.links()) {
+        const auto box = layouts.find(boxOf(graph_, placed_, link.from, false));
+        if (box == layouts.end())  // ở nhóm khác
+            continue;
+        const NodeLayout& source = box->second;
+        const NodeLayout& dest = layouts.at(boxOf(graph_, placed_, link.to, true));
+        const ImVec2 from = portPos(source, false, link.fromPort);
+        const ImVec2 to = portPos(dest, true, link.toPort);
+        const float lane = static_cast<float>(link.toPort) + static_cast<float>(link.fromPort) * 0.5f;
+        ends[{link.to, link.toPort}] = {{from.x, from.y},       {to.x, to.y},         source.frame.min.y,
+                                        source.frame.max.y,     dest.frame.min.y,     dest.frame.max.y,
+                                        lane};
+    }
+    return ends;
+}
+
 void Editor::drawLinks(const LinkEnds& ends, const std::optional<Link>& lit)
 {
     constexpr double pulseTime = 0.9;  // giây để một chấm đi hết dây khi dữ liệu đổi
@@ -505,15 +492,7 @@ void Editor::drawLinks(const LinkEnds& ends, const std::optional<Link>& lit)
     std::map<std::pair<NodeId, int>, Flow> flows;
     const Box screen{ImGui::GetWindowPos(), offset(ImGui::GetWindowPos(), canvasSize_.x, canvasSize_.y)};
     animating_ = false;
-    // Giá trị vẽ sau mọi dây, để không dây nào cắt ngang chữ.
-    struct Label {
-        ImVec2 middle;
-        std::string text;
-        ImU32 color;
-        int alpha;
-    };
-    std::vector<Label> labels;
-    const float font = 11.0f * worldScale();
+    std::vector<WireLabel> labels;
 
     // Đang chọn node thì dây của node sáng lên và nằm trên, các dây khác mờ đi.
     const auto focused = [&](const Link& l) { return l == lit || (!selection_.empty() && touches(l, selection_)); };
@@ -553,16 +532,8 @@ void Editor::drawLinks(const LinkEnds& ends, const std::optional<Link>& lit)
 
         if (blocked || source.outputValue(link.fromPort).empty())
             continue;
-        if (settings_.wireValues && font >= 6.0f) {
-            // Dây ngắn thì chữ ngắn theo, ngắn quá thì thôi.
-            const float room = std::min(wireLength(path) * 0.7f, 110.0f * worldScale());
-            const ValueType type = source.outputs()[link.fromPort].type;
-            const Bytes& data = source.outputValue(link.fromPort);
-            const WirePoint middle = wirePointAt(path, 0.5f);
-            if (room >= 24.0f * worldScale())
-                labels.push_back({ImVec2(middle.x, middle.y), ellipsizeEnd(lineText(data, type), font, room),
-                                  isShort(type) ? shortColor(theme_, type, data) : theme_.titleText, faded ? 90 : 255});
-        }
+        if (settings_.wireValues)
+            addWireLabel(labels, theme_, path, source.outputValue(link.fromPort), source.outputs()[link.fromPort].type, worldScale(), faded);
         animating_ = animating_ || settings_.flow == FlowMode::Always
                      || (settings_.flow == FlowMode::OnChange && now - flow.start < pulseTime * 1.3);
         if (settings_.flow == FlowMode::OnChange) {
@@ -579,16 +550,8 @@ void Editor::drawLinks(const LinkEnds& ends, const std::optional<Link>& lit)
                             worldScale(), faded);
         }
     }
-    for (const Label& label : labels) {
-        const ImVec2 size = ImGui::GetFont()->CalcTextSizeA(font, FLT_MAX, 0.0f, label.text.c_str());
-        const ImVec2 min = offset(label.middle, -size.x * 0.5f, -size.y * 0.5f);
-        const ImVec2 pad(5.0f * worldScale(), 2.0f * worldScale());
-        const ImVec2 corner = offset(min, -pad.x, -pad.y);
-        const ImVec2 opposite = offset(min, size.x + pad.x, size.y + pad.y);
-        draw->AddRectFilled(corner, opposite, withAlpha(theme_.panelBg, label.alpha), 4.0f * worldScale());
-        draw->AddRect(corner, opposite, withAlpha(theme_.border, label.alpha), 4.0f * worldScale());
-        draw->AddText(ImGui::GetFont(), font, min, withAlpha(label.color, label.alpha), label.text.c_str());
-    }
+    for (const WireLabel& label : labels)
+        drawWireLabel(draw, theme_, label, worldScale());
     flows_ = std::move(flows);
 }
 

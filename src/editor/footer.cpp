@@ -313,6 +313,8 @@ void Editor::drawProjectMenu(ImVec2 corner)
             command_ = ProjectCommand::Save;
         if (ImGui::MenuItem("Save As...", "Ctrl+Shift+S"))
             command_ = ProjectCommand::SaveAs;
+        if (ImGui::MenuItem("Export image..."))
+            wantPicture_ = true;
         ImGui::EndPopup();
     }
     ImGui::PopStyleVar();

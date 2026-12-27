@@ -962,7 +962,7 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - công tắc `Show values on wires` trong Settings, trang Wires, mặc định tắt. Bảng lệnh có `Show values on wires` để bật tắt nhanh.
 - mỗi dây ghi phần đầu của dữ liệu ở giữa dây: bytes hiện dạng hex, text hiện trên một dòng, bool và number hiện giá trị. Dây không có dữ liệu thì không ghi gì.
-- chữ ngắn lại theo độ dài của dây, dây quá ngắn hoặc zoom quá nhỏ thì ẩn. Dây đang mờ thì chữ cũng mờ.
+- chữ ngắn lại theo độ dài của dây và khoảng trống giữa hai node, dây quá ngắn hoặc zoom quá nhỏ thì ẩn. Các dây sát nhau thì chữ tự tránh nhau. Dây đang mờ thì chữ cũng mờ.
 
 ## Bước 98: Lịch sử thay đổi
 Chi tiết đã chốt:
@@ -986,3 +986,11 @@ Chi tiết đã chốt:
 - đánh dấu tính theo vị trí, nên dữ liệu đổi thì vẫn ở chỗ cũ. Nằm ngoài dữ liệu thì dòng vị trí thành màu đỏ.
 - `Split with an Unpack node` thêm node Unpack với layout theo các đánh dấu, chỗ trống thành `gap`, phần cuối thành `rest`. Không làm được khi có đánh dấu chồng nhau, nằm ngoài dữ liệu hoặc cần quá 16 trường.
 - lưu trong file project và bản nháp, và tính là thay đổi chưa lưu. Không vào lịch sử hoàn tác.
+
+## Bước 101: Xuất sơ đồ ra ảnh
+Chi tiết đã chốt:
+- `Export image...` trong menu project và bảng lệnh: vẽ mọi node, dây và ghi chú của nhóm đang mở thành một file PNG, rồi hỏi chỗ lưu.
+- ảnh nét gấp đôi cỡ 100%, không phụ thuộc zoom hay cỡ cửa sổ, theo theme và kiểu dây đang dùng. Không có lưới, minimap hay node đang chọn. Bật `Show values on wires` thì ảnh cũng có giá trị.
+- sơ đồ rất lớn thì ảnh giảm độ nét để không quá 40 triệu điểm và 16.000 điểm mỗi cạnh.
+- app tự ghi file PNG nên không cần thêm thư viện nào.
+- kiểm tra bằng cách vẽ các project mẫu trong bộ nhớ, giải nén bằng ImageMagick và so từng điểm.
