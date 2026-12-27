@@ -833,3 +833,9 @@ Chi tiết đã chốt:
 - gợi ý sau tiêu đề (`→ key`) chỉ tính cho node đang nhìn thấy; dây nằm hẳn ngoài màn hình thì không tính đường đi.
 - lịch sử hoàn tác so sánh trước, chỉ tạo bước mới khi có thay đổi.
 - đo với 2000 node: từ khoảng 7,6 xuống khoảng 5 ms mỗi khung hình; 500 node: từ 1,4 xuống 1,1 ms.
+
+## Bước 75: Thử ngẫu nhiên để tìm crash
+Chi tiết đã chốt:
+- thử hàng chục nghìn thao tác chuột, phím và file project hỏng, dừng ở lỗi đầu tiên. Công cụ nằm trong thư mục local, không đi theo mã nguồn.
+- file project có dây nối hai nhóm khác nhau thì báo lỗi khi mở, trước đây app bị tắt.
+- mở project khác trong lúc cửa sổ `Inspect`, bảng `Ctrl+P` hoặc menu thêm node đang mở: các chỗ này không còn trỏ tới node của project cũ, trước đây app bị tắt.

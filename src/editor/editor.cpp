@@ -1071,6 +1071,14 @@ void Editor::applyProject(Project project)
     minimapDrag_.reset();
     flows_.clear();
     watched_.clear();
+    resizeNode_ = 0;
+    resizeNote_ = 0;
+    carried_.clear();
+    addWire_.reset();
+    palette_ = {};
+    paletteRun_ = nullptr;
+    if (viewer_)
+        viewer_->node = 0;  // cửa sổ đang mở tự đóng ở lần vẽ tới
     dialogNode_ = 0;
     dialogMessage_.clear();
     evaluateAll();

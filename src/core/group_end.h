@@ -65,8 +65,8 @@ struct RoundView {
 // Một lần chạy lặp trên bản sao của nhóm. Hai lần có cùng key thì cho cùng kết quả.
 struct RepeatRun {
     std::string key;
-    std::int64_t rounds;
-    bool ready;  // mọi input của nhóm đã có dữ liệu
+    std::int64_t rounds = 0;
+    bool ready = false;  // mọi input của nhóm đã có dữ liệu
     // view > 0: chỉ chạy tới đầu vòng đó rồi trả về kept.
     std::function<RepeatResult(RepeatProgress&, std::int64_t view)> run;
 };

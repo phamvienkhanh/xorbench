@@ -3227,6 +3227,34 @@ NodeId addInside(Bench& bench, NodeId group, const std::string& name)
 }
 
 // Mọi project mẫu mở được, chạy không lỗi và cho đúng kết quả mà ghi chú trong đó nói.
+// Dây nối hai nhóm khác nhau không vẽ được, nên file như vậy phải bị từ chối.
+void testLinkAcrossGroups()
+{
+    int moved = 0;
+    for (const Sample& sample : samples()) {
+        const nlohmann::json root = nlohmann::json::parse(sample.project);
+        for (std::size_t i = 0; i < root["nodes"].size(); ++i) {
+            const nlohmann::json& node = root["nodes"][i];
+            const auto touches = [&](const nlohmann::json& link) { return link["from"] == node["id"] || link["to"] == node["id"]; };
+            const std::string type = node["type"];
+            if (node.value("group", 0) == 0 || type == "Group Inputs" || type == "Group Outputs"
+                || std::none_of(root["links"].begin(), root["links"].end(), touches))
+                continue;
+            nlohmann::json broken = root;
+            broken["nodes"][i]["group"] = 0;
+            std::string error;
+            try {
+                importProject(broken.dump(), builtinNodes());
+            } catch (const std::exception& e) {
+                error = e.what();
+            }
+            CHECK(error.find("crosses groups") != std::string::npos);
+            ++moved;
+        }
+    }
+    CHECK(moved > 0);
+}
+
 void testSamples()
 {
     std::map<std::string, std::vector<std::string>> texts;
@@ -4921,6 +4949,7 @@ int main()
     testLooksLikeProject();
     testProject();
     testProjectChoices();
+    testLinkAcrossGroups();
     testHash();
     testHmac();
     testRandom();

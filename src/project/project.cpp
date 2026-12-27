@@ -9,6 +9,7 @@
 
 #include "core/parse.h"
 #include "nlohmann/json.hpp"
+#include "project/group.h"
 
 namespace {
 
@@ -275,9 +276,15 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
             project.nodes[i].group = ids.at(group);
     checkGroups(project);
 
+    std::map<NodeId, NodeId> groupOf;
+    for (const ProjectNode& node : project.nodes)
+        groupOf[node.id] = node.group;
     for (const json& item : root.at("links")) {
         const NodeId from = ids.at(item.at("from").get<int>());
         const NodeId to = ids.at(item.at("to").get<int>());
+        if (groupOf.at(boxOf(project.graph, project.nodes, from, false))
+            != groupOf.at(boxOf(project.graph, project.nodes, to, true)))
+            fail("a link crosses groups");
         if (numberInput(*project.graph.find(to), item.at("input").get<std::string>()) >= 0)
             continue;
         const int output =
