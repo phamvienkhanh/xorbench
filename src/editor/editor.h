@@ -450,8 +450,6 @@ private:
     std::vector<Placed> placed_;
     std::vector<NodeId> queue_;  // node trong nhóm chờ chạy hành động, xem runQueued()
     std::set<NodeId> selection_;
-    Project clipboard_;  // các node đã chép, dán được cả sau khi mở project khác
-    std::set<NodeId> clipboardIds_;  // những node nằm ngoài cùng trong clipboard_
     History history_;
     float footerHeight_ = 0;  // phần dưới panel thuộc tính, đo ở frame trước
     HexFocus hex_;

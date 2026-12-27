@@ -130,26 +130,52 @@ void Editor::ungroupSelected()
 
 void Editor::copySelected()
 {
-    clipboard_ = Project{};
-    clipboardIds_ = copyNodes(graph_, projectNodes(), selection_, true, clipboard_.graph, clipboard_.nodes, 0, 0.0f, types_);
+    Project copied;
+    copyNodes(graph_, projectNodes(), selection_, true, copied.graph, copied.nodes, 0, 0.0f, types_);
+    ImGui::SetClipboardText(exportProject(copied, types_).c_str());
 }
 
 // Đặt các node đã chép vào nhóm đang mở, giữa chúng là con trỏ chuột.
 void Editor::paste()
 {
-    if (clipboardIds_.empty())
+    const char* clipboard = ImGui::GetClipboardText();
+    const std::string text = clipboard != nullptr ? clipboard : "";
+    if (text.empty())
         return;
+    Project pasted;
+    try {
+        pasted = importProject(text, types_);
+    } catch (const std::exception&) {
+        // Không phải node đã chép: tạo node chứa nội dung đó.
+        if (text.size() > maxTextBytes) {
+            notify("The clipboard text is too large, use Read File instead", true);
+            return;
+        }
+        const std::optional<Bytes> bytes = parseHex(text);
+        const bool hex = bytes && bytes->size() >= 4;
+        const int type = typeNamed(hex ? "Hex" : "Text");
+        const NodeId id = pasted.graph.add(types_[type].make());
+        pasted.graph.find(id)->setLocal(0, hex ? *bytes : toBytes(text));
+        pasted.nodes.push_back({id, type, 0, 0});
+    }
+    std::set<NodeId> ids;
+    for (const ProjectNode& p : pasted.nodes)
+        if (p.group == 0)
+            ids.insert(p.id);
+    if (ids.empty())
+        return;
+
     ImVec4 box(FLT_MAX, FLT_MAX, -FLT_MAX, -FLT_MAX);
-    for (const ProjectNode& p : clipboard_.nodes)
-        if (clipboardIds_.contains(p.id))
+    for (const ProjectNode& p : pasted.nodes)
+        if (ids.contains(p.id))
             box = ImVec4(std::min(box.x, p.x), std::min(box.y, p.y), std::max(box.z, p.x), std::max(box.w, p.y));
     ImVec2 move(pointer_.x - (box.x + box.z + theme_.nodeWidth) * 0.5f,
                 pointer_.y - (box.y + box.w + theme_.headerHeight) * 0.5f);
     // Dán nhiều lần tại một chỗ thì xếp lệch nhau.
     const auto taken = [&] {
         return std::any_of(placed_.begin(), placed_.end(), [&](const Placed& p) {
-            return shown(p) && std::any_of(clipboard_.nodes.begin(), clipboard_.nodes.end(), [&](const ProjectNode& c) {
-                return clipboardIds_.contains(c.id) && std::abs(c.x + move.x - p.pos.x) < 1.0f
+            return shown(p) && std::any_of(pasted.nodes.begin(), pasted.nodes.end(), [&](const ProjectNode& c) {
+                return ids.contains(c.id) && std::abs(c.x + move.x - p.pos.x) < 1.0f
                        && std::abs(c.y + move.y - p.pos.y) < 1.0f;
             });
         });
@@ -157,7 +183,7 @@ void Editor::paste()
     while (taken())
         move = ImVec2(move.x + 24.0f, move.y + 24.0f);
 
-    insertNodes(clipboard_, clipboardIds_, move);
+    insertNodes(pasted, ids, move);
 }
 
 // Chép ids từ source vào nhóm đang mở, dời đi một khoảng, rồi chọn chúng.

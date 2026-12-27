@@ -452,7 +452,7 @@ Chi tiết đã chốt:
 Chi tiết đã chốt:
 - dán vào nhóm đang mở, tại con trỏ chuột; chuột ở ngoài canvas thì dán vào giữa canvas. Dán nhiều lần tại một chỗ thì xếp lệch nhau. Các node vừa dán được chọn.
 - chỉ giữ dây giữa các node cùng được chép; dây nối ra ngoài thì bỏ. Chép nhóm là chép mọi thứ bên trong.
-- các node đã chép được giữ trong app, dán được sang project mở sau đó, mất khi đóng app.
+- các node đã chép dán được sang project mở sau đó, và sang cửa sổ khác (xem Bước 103).
 - bản sao của Write File luôn tắt Auto write, kể cả khi dùng Duplicate, để không tự ghi đè file.
 - `Ctrl+A` và `F` chỉ tính những node trong nhóm đang mở.
 - đang nhập trong ô text hoặc lưới hex thì các phím này không có tác dụng với node.
@@ -1001,3 +1001,12 @@ Chi tiết đã chốt:
 - tách `viewer.cpp` (1.334 dòng) thành bốn file: khung chính, `viewer_bytes.cpp`, `viewer_pages.cpp`, `viewer_rounds.cpp`; phần vẽ khung biểu đồ dùng chung ở `plot.cpp`.
 - gộp các đoạn trùng: lưu settings, tìm loại node theo tên, hoàn tác và làm lại, tên node trong lịch sử.
 - không đổi tính năng nào.
+
+## Bước 103: Chép và dán qua clipboard hệ thống
+- `Ctrl+C` với các node đang chọn đưa chúng vào clipboard của máy, nên dán được sang cửa sổ XorBench khác.
+
+Chi tiết đã chốt:
+- nội dung chép là text cùng dạng với file project, nên gửi được qua chat rồi dán lại vào app.
+- dán chữ thường trên canvas thì tạo node Text chứa chữ đó. Nếu là hex từ 4 byte trở lên thì tạo node Hex.
+- chữ quá 4 MB thì báo, không dán; khi đó dùng Read File.
+- không chọn node nào thì `Ctrl+C` giữ nguyên clipboard. Đánh dấu và ghim không được chép theo.
