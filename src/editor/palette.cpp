@@ -39,6 +39,8 @@ void Editor::openPalette()
         command("Undo", "Ctrl+Z", [this] { undo(); });
     if (history_.canRedo())
         command("Redo", "Ctrl+Shift+Z", [this] { redo(); });
+    if (!failingNodes().empty())
+        command("Go to the next error", "", [this] { goToNextError(); });
     command("Show all nodes", "F", [this] { fitView(); });
     command("Zoom to 100%", "", [this] { setZoom(1.0f, ImVec2(canvasSize_.x * 0.5f, canvasSize_.y * 0.5f)); });
     command("Select all nodes", "Ctrl+A", [this] { selectAll(); });
@@ -72,6 +74,36 @@ void Editor::openPalette()
 }
 
 // Mở nhóm chứa node, chọn node và đưa nó vào giữa canvas.
+// Mọi node đang lỗi, kể cả trong nhóm, trừ những lỗi mà nhóm lặp được bảo bỏ qua.
+std::vector<NodeId> Editor::failingNodes() const
+{
+    std::vector<NodeId> failing;
+    std::vector<ProjectNode> nodes;
+    for (const Placed& p : placed_) {
+        if (graph_.nodes().at(p.id)->error().empty())
+            continue;
+        NodeId top = p.group;  // nhóm ngoài cùng chứa node
+        while (top != 0 && placedOf(top).group != 0)
+            top = placedOf(top).group;
+        if (nodes.empty())
+            nodes = projectNodes();
+        if (top == 0 || !errorSkipped(graph_, nodes, p.id, top))
+            failing.push_back(p.id);
+    }
+    std::sort(failing.begin(), failing.end());
+    return failing;
+}
+
+void Editor::goToNextError()
+{
+    const std::vector<NodeId> failing = failingNodes();
+    if (failing.empty())
+        return;
+    const auto next = std::upper_bound(failing.begin(), failing.end(), errorSeen_);
+    errorSeen_ = next != failing.end() ? *next : failing[0];
+    goTo(errorSeen_);
+}
+
 void Editor::goTo(NodeId id)
 {
     const Placed target = placedOf(id);

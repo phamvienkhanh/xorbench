@@ -251,6 +251,8 @@ private:
     void drawPalette();
     std::vector<int> matchingItems() const;
     void goTo(NodeId id);
+    std::vector<NodeId> failingNodes() const;
+    void goToNextError();
     void openViewer(Viewer viewer, BytesPage page = BytesPage::Bytes);
     void drawViewer();
     std::string viewerTitle() const;
@@ -457,6 +459,7 @@ private:
     std::string csv_;  // chờ người dùng chọn chỗ lưu
     std::vector<std::string> droppedFiles_;
     bool redraw_ = false;  // canvas vừa đổi mà không có phím hay chuột, cần vẽ thêm một frame
+    NodeId errorSeen_ = 0;  // lỗi vừa nhảy tới, lần sau sang lỗi kế tiếp
     std::string notice_;
     bool noticeFailed_ = false;
     double noticeUntil_ = 0;

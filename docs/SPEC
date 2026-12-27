@@ -789,3 +789,8 @@ Chi tiết đã chốt:
 - rê chuột vào port thì sau 0,3 giây hiện tên, kiểu, một câu nói port dùng làm gì và một ít dữ liệu hiện tại. Trễ để không vướng khi bắt đầu nối dây.
 - port tên đã đủ rõ (`data`, `a`, `result`...) và port của nhóm thì không có câu giải thích.
 - khi chuột vừa ở trên port vừa ở trên dây thì chỉ hiện chú thích của port. Node đang thu gọn thì không có chú thích.
+
+## Bước 68: Tìm node đang lỗi
+Chi tiết đã chốt:
+- footbar hiện số node đang lỗi cạnh tên project, không có lỗi thì ẩn. Rê chuột vào để xem tối đa 8 lỗi đầu, click để tới lỗi kế tiếp và mở nhóm chứa nó nếu cần. Bảng lệnh có `Go to the next error`.
+- đếm node thật sự gây lỗi, không đếm khung nhóm chứa nó. Lỗi mà nhóm lặp được bảo bỏ qua, node đang chờ dữ liệu và nhánh không hoạt động thì không tính.

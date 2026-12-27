@@ -161,6 +161,25 @@ void Editor::drawFooter()
     x += buttonWidth;
     separator(x);
 
+    // Số node đang lỗi, click để tới từng node.
+    if (const std::vector<NodeId> failing = failingNodes(); !failing.empty()) {
+        const std::string errors = std::to_string(failing.size()) + (failing.size() == 1 ? " error" : " errors");
+        const float width = ImGui::CalcTextSize(errors.c_str()).x + pad * 2;
+        if (button("##errors", x, width))
+            goToNextError();
+        if (ImGui::IsItemHovered()) {
+            std::string list;
+            for (std::size_t i = 0; i < std::min<std::size_t>(failing.size(), 8); ++i)
+                list += titleOf(failing[i]) + ": " + graph_.find(failing[i])->error() + "\n";
+            if (failing.size() > 8)
+                list += "...\n";
+            ImGui::SetTooltip("%sClick to go to the next one", list.c_str());
+        }
+        draw->AddText(ImVec2(x + pad, textY), theme_.errorText, errors.c_str());
+        x += width;
+        separator(x);
+    }
+
     // Từ mép phải sang: FPS, số node.
     float right = min.x + size.x;
     const auto label = [&](const char* text) {
