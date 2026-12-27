@@ -706,3 +706,10 @@ Chi tiết đã chốt:
 - biểu đồ entropy dọc theo dữ liệu: thấy ngay đoạn nào là text, đoạn nào đã nén hoặc mã hóa. Click vào biểu đồ thì tới các byte ở đó.
 - biểu đồ tỉ lệ byte giống byte đứng sau nó 1 tới 256 byte, tính trên 1 MB đầu. Đỉnh lặp đều đặn gợi ý độ dài khóa XOR hoặc độ dài bản ghi.
 - tính ở nền khi mở trang này, nên node Analyze không chậm đi.
+
+## Bước 54: Bản đồ khối
+Chi tiết đã chốt:
+- cửa sổ `Inspect` có thêm trang `Blocks`: mỗi khối là một ô, khối giống nhau cùng màu, nên dữ liệu mã hóa bằng ECB lộ ra các vùng lặp. Độ dài khối từ 1 tới 4096 byte, mặc định 16.
+- `Blocks per row` đặt số khối mỗi hàng. Với ảnh, lấy số byte mỗi dòng ảnh chia cho độ dài khối thì hiện ra hình.
+- tám nhóm khối lặp nhiều nhất có màu riêng và được liệt kê ở bên phải, các nhóm lặp còn lại chung màu xám. Rê chuột vào một khối hoặc một nhóm thì mọi khối giống nó sáng lên, click thì tới các byte đó.
+- dữ liệu dài thì xem 1.000.000 khối đầu.

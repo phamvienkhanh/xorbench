@@ -128,6 +128,7 @@ private:
     enum class BytesPage {
         Bytes,
         Statistics,
+        Blocks,
     };
 
     // Trạng thái khi xem dữ liệu của một port. Vùng chọn gồm cả hai đầu.
@@ -149,6 +150,12 @@ private:
         std::future<Statistics> studying;              // đang tính ở nền
         std::optional<Statistics> statistics;
         const std::uint8_t* studied = nullptr;         // dữ liệu của statistics
+        std::future<BlockMap> mapping;
+        std::optional<BlockMap> blocks;
+        std::pair<const std::uint8_t*, int> mapped;  // dữ liệu và độ dài khối của blocks
+        int blockSize = 16;
+        int blocksPerRow = 0;       // 0 = vừa bề rộng cửa sổ
+        std::uint32_t lit = 0;      // nhóm khối đang được làm nổi
         std::vector<std::pair<const std::uint8_t*, std::size_t>> seen;  // dữ liệu đã tìm hoặc so, chỉ để biết đã đổi chưa
     };
 
@@ -208,6 +215,8 @@ private:
     void drawByteViewer();
     void drawBytesPage(const Bytes& data);
     void drawStatisticsPage(const Bytes& data);
+    void drawBlocksPage(const Bytes& data);
+    SharedBytes keepViewed(const Bytes& data) const;
     void drawDiffViewer();
     void moveByteCaret(std::size_t length);
     // other: dữ liệu bên cạnh, để tô màu những chỗ khác nhau; nullptr = không so.

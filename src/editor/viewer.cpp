@@ -207,6 +207,7 @@ void Editor::drawByteViewer()
     };
     page("Bytes", BytesPage::Bytes, &Editor::drawBytesPage);
     page("Statistics", BytesPage::Statistics, &Editor::drawStatisticsPage);
+    page("Blocks", BytesPage::Blocks, &Editor::drawBlocksPage);
     ImGui::EndTabBar();
 }
 
@@ -244,17 +245,21 @@ Plot drawPlotFrame(const Theme& theme, const char* id, const char* title, const 
 
 }  // namespace
 
+// Giữ dữ liệu đang xem cho việc chạy nền, kể cả khi node đổi hoặc bị xóa.
+SharedBytes Editor::keepViewed(const Bytes& data) const
+{
+    const Node& node = *graph_.nodes().at(viewer_->node);
+    const SharedBytes& kept = viewer_->input ? node.sharedInput(viewer_->port) : node.sharedOutput(viewer_->port);
+    return kept && kept->data() == data.data() ? kept : share(Bytes(data));
+}
+
 // Entropy dọc theo dữ liệu, và khoảng cách mà dữ liệu hay lặp lại.
 void Editor::drawStatisticsPage(const Bytes& data)
 {
     if (bytes_.studied != data.data() && !bytes_.studying.valid()) {
-        const Node& node = *graph_.find(viewer_->node);
-        SharedBytes kept = viewer_->input ? node.sharedInput(viewer_->port) : node.sharedOutput(viewer_->port);
-        if (!kept || kept->data() != data.data())
-            kept = share(Bytes(data));
         bytes_.statistics.reset();
         bytes_.studied = data.data();
-        bytes_.studying = std::async(std::launch::async, [kept] { return study(*kept); });
+        bytes_.studying = std::async(std::launch::async, [kept = keepViewed(data)] { return study(*kept); });
     }
     if (bytes_.studying.valid() && bytes_.studying.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
         bytes_.statistics = bytes_.studying.get();
@@ -323,6 +328,154 @@ void Editor::drawStatisticsPage(const Bytes& data)
         ImGui::SetTooltip("Distance %d\n%.2f%% of bytes are equal\nRandom data gives about 0.39%%", over + 1,
                           static_cast<double>(shown.same[static_cast<std::size_t>(over)]) * 100);
     ImGui::TextDisabled("Peaks at multiples of a number suggest a repeating XOR key or records of that length");
+}
+
+// Mỗi khối là một ô, khối giống nhau cùng màu. Dữ liệu mã hóa bằng ECB để lộ các vùng lặp lại.
+void Editor::drawBlocksPage(const Bytes& data)
+{
+    const float field = 110.0f * scale_;
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("Block size");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(field);
+    if (ImGui::InputInt("##size", &bytes_.blockSize))
+        bytes_.blockSize = std::clamp(bytes_.blockSize, 1, 4096);
+    ImGui::SameLine();
+    ImGui::TextUnformatted("Blocks per row");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(field);
+    if (ImGui::InputInt("##row", &bytes_.blocksPerRow))
+        bytes_.blocksPerRow = std::clamp(bytes_.blocksPerRow, 0, 1024);
+    ImGui::SetItemTooltip("0 fits the window. For a picture, use its width in bytes divided by the block size.");
+
+    const std::pair<const std::uint8_t*, int> wanted(data.data(), bytes_.blockSize);
+    if (bytes_.mapped != wanted && !bytes_.mapping.valid()) {
+        bytes_.blocks.reset();
+        bytes_.lit = 0;
+        bytes_.mapped = wanted;
+        bytes_.mapping = std::async(std::launch::async, [kept = keepViewed(data), size = static_cast<std::size_t>(bytes_.blockSize)] {
+            return mapBlocks(*kept, size);
+        });
+    }
+    if (bytes_.mapping.valid() && bytes_.mapping.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+        bytes_.blocks = bytes_.mapping.get();
+    if (!bytes_.blocks) {
+        ImGui::TextDisabled("Working...");
+        return;
+    }
+    const BlockMap& map = *bytes_.blocks;
+    std::size_t inGroups = 0;
+    for (const BlockMap::Group& group : map.repeated)
+        inGroups += group.count;
+    ImGui::SameLine();
+    ImGui::TextDisabled("%zu of %zu%s blocks appear more than once", inGroups, map.groups.size(), map.cut ? " first" : "");
+    if (map.groups.empty()) {
+        ImGui::TextDisabled("The data is shorter than one block");
+        return;
+    }
+
+    // Tám nhóm đông nhất có màu riêng, các nhóm còn lại chung một màu xám: nhiều màu hơn thì mắt không phân biệt được.
+    const ImVec4 surface = ImGui::ColorConvertU32ToFloat4(theme_.nodeBg);
+    const bool dark = surface.x + surface.y + surface.z < 1.5f;
+    constexpr int hues = 8;
+    constexpr ImU32 onDark[hues] = {IM_COL32(51, 140, 237, 255), IM_COL32(231, 102, 36, 255), IM_COL32(0, 168, 136, 255),
+                                    IM_COL32(210, 142, 5, 255),  IM_COL32(226, 77, 139, 255), IM_COL32(10, 172, 35, 255),
+                                    IM_COL32(152, 135, 239, 255), IM_COL32(235, 98, 99, 255)};
+    constexpr ImU32 onLight[hues] = {IM_COL32(37, 125, 224, 255), IM_COL32(244, 114, 48, 255), IM_COL32(0, 184, 148, 255),
+                                     IM_COL32(242, 166, 0, 255),  IM_COL32(238, 127, 172, 255), IM_COL32(0, 138, 23, 255),
+                                     IM_COL32(106, 76, 226, 255), IM_COL32(236, 70, 71, 255)};
+    const std::uint32_t lit = bytes_.lit;
+    const auto colorOf = [&](std::uint32_t group) {
+        const ImU32 color = group == 0 ? withAlpha(theme_.previewText, 45)
+                            : group <= hues ? (dark ? onDark : onLight)[group - 1]
+                                            : withAlpha(theme_.previewText, 170);
+        return lit == 0 || group == lit ? color : withAlpha(color, group == 0 ? 25 : 60);
+    };
+    const auto blockHex = [&](std::size_t block) {
+        const auto from = data.begin() + static_cast<std::ptrdiff_t>(block * map.blockSize);
+        const std::size_t shown = std::min<std::size_t>(map.blockSize, 16);
+        return hexText(Bytes(from, from + static_cast<std::ptrdiff_t>(shown)), " ") + (shown < map.blockSize ? " ..." : "");
+    };
+    std::uint32_t over = 0;
+
+    const float side = 250.0f * scale_;
+    const ImVec2 room = ImGui::GetContentRegionAvail();
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, theme_.nodeBg);
+    ImGui::BeginChild("map", ImVec2(room.x - side - ImGui::GetStyle().ItemSpacing.x, room.y), ImGuiChildFlags_Borders);
+    ImGui::PopStyleColor();
+    const float width = ImGui::GetContentRegionAvail().x;
+    const int perRow = bytes_.blocksPerRow > 0 ? bytes_.blocksPerRow : std::max(static_cast<int>(width / (14.0f * scale_)), 1);
+    const float cell = std::clamp(std::floor(width / static_cast<float>(perRow)), 1.0f, 14.0f * scale_);
+    const float gap = cell >= 6.0f ? 1.0f : 0.0f;
+    const std::size_t count = map.groups.size();
+    const int rows = static_cast<int>((count + static_cast<std::size_t>(perRow) - 1) / static_cast<std::size_t>(perRow));
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    ImGuiListClipper clipper;
+    clipper.Begin(rows, cell);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
+    while (clipper.Step())
+        for (int row = clipper.DisplayStart; row < clipper.DisplayEnd; ++row) {
+            const ImVec2 left = ImGui::GetCursorScreenPos();
+            const std::size_t first = static_cast<std::size_t>(row) * static_cast<std::size_t>(perRow);
+            const std::size_t end = std::min(first + static_cast<std::size_t>(perRow), count);
+            for (std::size_t i = first; i < end;) {
+                // Ô nhỏ không có khe hở thì vẽ gộp cả đoạn cùng màu.
+                std::size_t next = i + 1;
+                while (gap == 0 && next < end && map.groups[next] == map.groups[i])
+                    ++next;
+                draw->AddRectFilled(ImVec2(left.x + static_cast<float>(i - first) * cell, left.y),
+                                    ImVec2(left.x + static_cast<float>(next - first) * cell - gap, left.y + cell - gap), colorOf(map.groups[i]));
+                i = next;
+            }
+            ImGui::PushID(row);
+            ImGui::InvisibleButton("row", ImVec2(static_cast<float>(end - first) * cell, cell));
+            ImGui::PopID();
+            if (!ImGui::IsItemHovered())
+                continue;
+            const std::size_t block = std::min(first + static_cast<std::size_t>(std::max((ImGui::GetMousePos().x - left.x) / cell, 0.0f)), end - 1);
+            over = map.groups[block];
+            const std::size_t times = over == 0 ? 1 : map.repeated[over - 1].count;
+            ImGui::SetTooltip("Block %zu, offset %zu\n%s\n%s\nClick to see these bytes", block, block * map.blockSize,
+                              blockHex(block).c_str(), times == 1 ? "Appears once" : ("Appears " + std::to_string(times) + " times").c_str());
+            if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
+                jumpTo(block * map.blockSize, map.blockSize);
+                bytes_.page = BytesPage::Bytes;
+            }
+        }
+    ImGui::PopStyleVar();
+    ImGui::EndChild();
+
+    ImGui::SameLine();
+    ImGui::BeginChild("groups", ImVec2(side, room.y));
+    ImGui::TextDisabled("%s", map.repeated.empty() ? "No block repeats" : "Most repeated blocks");
+    const auto swatch = [&](ImU32 color) {
+        const ImVec2 corner = ImGui::GetCursorScreenPos();
+        const float size = ImGui::GetTextLineHeight();
+        ImGui::GetWindowDrawList()->AddRectFilled(corner, moved(corner, size, size), color, 3.0f * scale_);
+        ImGui::Dummy(ImVec2(size, size));
+        ImGui::SameLine();
+    };
+    for (std::uint32_t group = 1; group <= std::min<std::size_t>(map.repeated.size(), hues); ++group) {
+        const BlockMap::Group& shown = map.repeated[group - 1];
+        ImGui::BeginGroup();
+        swatch(colorOf(group));
+        ImGui::Text("%zu times", shown.count);
+        ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
+        ImGui::TextWrapped("%s", blockHex(shown.first).c_str());
+        ImGui::PopStyleColor();
+        ImGui::EndGroup();
+        if (ImGui::IsItemHovered())
+            over = group;
+        ImGui::Spacing();
+    }
+    if (map.repeated.size() > hues) {
+        swatch(withAlpha(theme_.previewText, 170));
+        ImGui::Text("%zu other repeated blocks", map.repeated.size() - hues);
+    }
+    swatch(withAlpha(theme_.previewText, 45));
+    ImGui::TextUnformatted("Appears once");
+    ImGui::EndChild();
+    bytes_.lit = over;
 }
 
 void Editor::drawBytesPage(const Bytes& data)

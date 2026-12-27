@@ -2287,6 +2287,18 @@ void testStatistics()
     CHECK(study(Bytes(10, 'x')).same == std::vector<float>(5, 1.0f));
 }
 
+void testBlockMap()
+{
+    CHECK(mapBlocks({}, 16).groups.empty() && mapBlocks(Bytes(15), 16).groups.empty());
+    // a b a c b a + khối lẻ: a ba lần, b hai lần, c một lần.
+    const BlockMap map = mapBlocks(toBytes("aabbaaccbbaaa"), 2);
+    CHECK((map.groups == std::vector<std::uint32_t>{1, 2, 1, 0, 2, 1}) && map.repeated.size() == 2 && !map.cut);
+    CHECK(map.repeated[0].first == 0 && map.repeated[0].count == 3 && map.repeated[1].first == 1 && map.repeated[1].count == 2);
+    CHECK((mapBlocks(toBytes("bbaa"), 1).groups == std::vector<std::uint32_t>{1, 1, 2, 2}));
+    const BlockMap large = mapBlocks(Bytes(1'000'005), 1);
+    CHECK(large.cut && large.groups.size() == 1'000'000 && large.repeated[0].count == 1'000'000);
+}
+
 void testInspect()
 {
     CHECK(parseHex("de ad BE,ef") == Bytes({0xDE, 0xAD, 0xBE, 0xEF}) && parseHex("0x01 0x02") == Bytes({1, 2}) && parseHex("00") == Bytes({0}));
@@ -4472,6 +4484,7 @@ int main()
     testSharedValues();
     testLongData();
     testStatistics();
+    testBlockMap();
     testInspect();
     testFindAndStrings();
     testGateTypes();
