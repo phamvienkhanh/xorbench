@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "core/graph.h"
+#include "core/group_end.h"
 #include "core/registry.h"
 #include "editor/hex_edit.h"
 #include "editor/theme.h"
@@ -108,8 +109,31 @@ private:
     };
 
     // Đang xem gì trong cửa sổ lớn.
+    enum class ViewerKind {
+        Rounds,  // bảng kết quả từng vòng của nhóm
+        Bytes,   // dữ liệu của một port
+    };
     struct Viewer {
+        ViewerKind kind;
         NodeId node;
+        bool input = false;
+        int port = 0;
+    };
+
+    // Trạng thái khi xem dữ liệu của một port. Vùng chọn gồm cả hai đầu.
+    struct BytesShown {
+        std::size_t anchor = 0;
+        std::size_t caret = 0;
+        bool follow = false;  // cuộn tới vùng chọn
+        ImS64 top = 0;        // hàng đầu tiên đang thấy
+        int searchKind = 0;   // 0 = text, 1 = hex
+        std::string search;
+        std::string go;
+        std::vector<std::size_t> matches;
+        std::size_t matchSize = 0;
+        std::size_t match = 0;
+        const std::uint8_t* searched = nullptr;  // dữ liệu đã tìm, chỉ để so sánh
+        std::size_t size = 0;
     };
 
     // Bảng kết quả từng vòng: rows là các hàng còn lại sau khi lọc và sắp xếp.
@@ -151,7 +175,7 @@ private:
     void drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node& out);
     std::string actionTarget(NodeId id) const;
     void drawGroupPorts(NodeId id, Node& end);
-    void drawHexGrid(NodeId id, int input, const Bytes& data, bool editable, float height);
+    void drawHexGrid(NodeId id, bool input, int port, const Bytes& data, bool editable, float height);
     void drawCanvas();
     void handleCanvasClick(ImVec2 origin);
     void handleContextClick(ImVec2 origin);
@@ -165,6 +189,10 @@ private:
     void drawViewer();
     std::string viewerTitle() const;
     void drawRoundTable();
+    void drawByteViewer();
+    void drawByteGrid(const Bytes& data, ImVec2 size);
+    const Bytes& viewedData() const;
+    void jumpTo(std::size_t begin, std::size_t size);
     void applyTheme();
     void drawProjectPrompt();
     void drawQuestion();
@@ -318,6 +346,7 @@ private:
     std::optional<Viewer> viewer_;
     bool openViewer_ = false;
     RoundsShown rounds_;
+    BytesShown bytes_;
     std::string csv_;  // chờ người dùng chọn chỗ lưu
     std::string notice_;
     bool noticeFailed_ = false;

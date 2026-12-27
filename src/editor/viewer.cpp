@@ -1,15 +1,21 @@
 #include <algorithm>
+#include <cfloat>
+#include <cmath>
 #include <cstdio>
+#include <utility>
 
+#include "core/inspect.h"
 #include "editor/editor.h"
 #include "editor/widgets.h"
+#include "imgui_internal.h"
 #include "misc/cpp/imgui_stdlib.h"
 #include "project/group.h"
 
 // Cửa sổ lớn giữa màn hình, cho những dữ liệu cần nhiều chỗ hơn panel.
 void Editor::openViewer(Viewer viewer)
 {
-    viewer_ = std::move(viewer);
+    viewer_ = viewer;
+    bytes_ = {};
     openViewer_ = true;
 }
 
@@ -35,14 +41,17 @@ void Editor::drawViewer()
                                                       | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem
                                                       | ImGuiHoveredFlags_AllowWhenBlockedByPopup);
         const bool escaped = ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsAnyItemActive();
-        if (alive)
+        if (alive && viewer_->kind == ViewerKind::Rounds)
             drawRoundTable();
+        else if (alive)
+            drawByteViewer();
         if (!alive || outside || escaped || !viewer_)
             ImGui::CloseCurrentPopup();
         ImGui::EndPopup();
     } else {
         viewer_.reset();
         rounds_ = {};
+        bytes_ = {};
     }
     ImGui::PopStyleVar(2);
 }
@@ -50,7 +59,11 @@ void Editor::drawViewer()
 std::string Editor::viewerTitle() const
 {
     const Node& node = *graph_.nodes().at(viewer_->node);
-    return "Rounds of " + (node.name().empty() ? node.label() : node.name());
+    const std::string name = node.name().empty() ? node.label() : node.name();
+    if (viewer_->kind == ViewerKind::Rounds)
+        return "Rounds of " + name;
+    return name + ", " + (viewer_->input ? node.inputs()[viewer_->port].shownName() : node.outputs()[viewer_->port].shownName())
+           + ": " + std::to_string(viewedData().size()) + " bytes";
 }
 
 void Editor::drawRoundTable()
@@ -141,4 +154,237 @@ void Editor::drawRoundTable()
         ImGui::EndTable();
     }
     ImGui::TextDisabled("Click a row to look at that round inside the group");
+}
+
+namespace {
+
+constexpr int viewerColumns = 16;
+constexpr std::size_t maxMatches = 100'000;
+
+ImVec2 moved(ImVec2 p, float x, float y)
+{
+    return ImVec2(p.x + x, p.y + y);
+}
+
+}  // namespace
+
+// Dữ liệu đang xem: của một input (nối dây thì lấy từ dây) hoặc một output.
+const Bytes& Editor::viewedData() const
+{
+    const Node& node = *graph_.nodes().at(viewer_->node);
+    if (!viewer_->input)
+        return node.outputValue(viewer_->port);
+    return graph_.linkTo(viewer_->node, viewer_->port) != nullptr ? node.inputValue(viewer_->port)
+                                                                 : node.inputs()[viewer_->port].local;
+}
+
+void Editor::jumpTo(std::size_t begin, std::size_t size)
+{
+    bytes_.anchor = begin;
+    bytes_.caret = begin + std::max<std::size_t>(size, 1) - 1;
+    bytes_.follow = true;
+}
+
+void Editor::drawByteViewer()
+{
+    const Bytes& data = viewedData();
+    if (data.empty()) {
+        ImGui::TextDisabled("No data");
+        return;
+    }
+    bytes_.anchor = std::min(bytes_.anchor, data.size() - 1);
+    bytes_.caret = std::min(bytes_.caret, data.size() - 1);
+
+    // Tìm kiếm
+    bool search = bytes_.searched != data.data() || bytes_.size != data.size();
+    bytes_.searched = data.data();
+    bytes_.size = data.size();
+    ImGui::SetNextItemWidth(80.0f * scale_);
+    search |= ImGui::Combo("##kind", &bytes_.searchKind, "Text\0Hex\0");
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(240.0f * scale_);
+    const bool typed = ImGui::InputTextWithHint("##search", bytes_.searchKind == 0 ? "Find text" : "Find hex: de ad be ef", &bytes_.search);
+    // Enter tới chỗ khớp tiếp theo mà không rời ô tìm kiếm.
+    const bool enter = ImGui::IsItemFocused() && (ImGui::IsKeyPressed(ImGuiKey_Enter) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
+    if (enter)
+        ImGui::SetKeyboardFocusHere(-1);
+    if (search || typed) {
+        const std::optional<Bytes> pattern = bytes_.searchKind == 0 ? std::optional(toBytes(bytes_.search)) : parseHex(bytes_.search);
+        bytes_.matches = pattern ? findAll(data, *pattern, maxMatches) : std::vector<std::size_t>{};
+        bytes_.matchSize = pattern ? pattern->size() : 0;
+        bytes_.match = 0;
+        if (typed && !bytes_.matches.empty())
+            jumpTo(bytes_.matches[0], bytes_.matchSize);
+    }
+    const auto step = [&](bool forward) {
+        const std::size_t count = bytes_.matches.size();
+        bytes_.match = (bytes_.match + (forward ? 1 : count - 1)) % count;
+        jumpTo(bytes_.matches[bytes_.match], bytes_.matchSize);
+    };
+    ImGui::SameLine();
+    ImGui::BeginDisabled(bytes_.matches.empty());
+    if (ImGui::ArrowButton("previous", ImGuiDir_Up))
+        step(false);
+    ImGui::SameLine();
+    if (ImGui::ArrowButton("next", ImGuiDir_Down) || (enter && !typed && !bytes_.matches.empty()))
+        step(true);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (!bytes_.matches.empty())
+        ImGui::TextDisabled("%zu of %zu%s", bytes_.match + 1, bytes_.matches.size(), bytes_.matches.size() == maxMatches ? "+" : "");
+    else
+        ImGui::TextDisabled("%s", bytes_.search.empty() ? "" : bytes_.searchKind == 1 && !parseHex(bytes_.search) ? "Not hex" : "Not found");
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - 150.0f * scale_);
+    ImGui::SetNextItemWidth(150.0f * scale_);
+    if (ImGui::InputTextWithHint("##goto", "Go to 100 or 0x64", &bytes_.go))
+        if (const auto offset = parseOffset(bytes_.go); offset && *offset < data.size())
+            jumpTo(*offset, 1);
+
+    // Lưới bên trái, cách hiểu vùng chọn ở bên phải.
+    const float side = 250.0f * scale_;
+    const ImVec2 room = ImGui::GetContentRegionAvail();
+    drawByteGrid(data, ImVec2(room.x - side - ImGui::GetStyle().ItemSpacing.x, room.y));
+    ImGui::SameLine();
+    ImGui::BeginChild("selection", ImVec2(side, room.y));
+    const std::size_t begin = std::min(bytes_.anchor, bytes_.caret);
+    const std::size_t count = std::max(bytes_.anchor, bytes_.caret) - begin + 1;
+    const auto line = [&](const std::string& name, const std::string& value) {
+        ImGui::TextDisabled("%s", name.c_str());
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(value.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::Spacing();
+    };
+    char at[64];
+    std::snprintf(at, sizeof at, "%zu (0x%zX)", begin, begin);
+    line("offset", at);
+    line("selected", std::to_string(count) + (count == 1 ? " byte" : " bytes"));
+    constexpr std::size_t most = 256;
+    const auto from = data.begin() + static_cast<std::ptrdiff_t>(begin);
+    for (const auto& [name, value] : describe(Bytes(from, from + static_cast<std::ptrdiff_t>(std::min(count, most)))))
+        line(count > most ? name + " (first " + std::to_string(most) + " bytes)" : name, value);
+    const Bytes selected = count <= (std::size_t{16} << 20) ? Bytes(from, from + static_cast<std::ptrdiff_t>(count)) : Bytes{};
+    ImGui::BeginDisabled(selected.empty());
+    if (ImGui::Button("Copy as hex", ImVec2(-FLT_MIN, 0))
+        || (!ImGui::IsAnyItemActive() && ImGui::GetIO().KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C, false)))
+        ImGui::SetClipboardText(hexText(selected).c_str());
+    if (ImGui::Button("Copy as text", ImVec2(-FLT_MIN, 0)))
+        ImGui::SetClipboardText(toUtf8(selected).c_str());
+    ImGui::EndDisabled();
+    ImGui::Spacing();
+    ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
+    ImGui::TextWrapped("Drag to select, Shift+click to extend. Select 1, 2, 4 or 8 bytes to read them as a number.");
+    ImGui::PopStyleColor();
+    ImGui::EndChild();
+}
+
+// Tự cuộn theo số hàng: dữ liệu dài thì chiều cao tính bằng pixel vượt quá độ chính xác của float.
+void Editor::drawByteGrid(const Bytes& data, ImVec2 size)
+{
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, theme_.nodeBg);
+    ImGui::BeginChild("bytes", size, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PopStyleColor();
+    const float rowHeight = theme_.hexCellHeight * scale_;
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float bar = ImGui::GetStyle().ScrollbarSize;
+    const ImVec2 area(ImGui::GetContentRegionAvail().x - bar, ImGui::GetContentRegionAvail().y);
+    const auto rows = static_cast<ImS64>((data.size() + viewerColumns - 1) / viewerColumns);
+    const auto visible = std::max<ImS64>(static_cast<ImS64>(area.y / rowHeight), 1);
+
+    ImGui::InvisibleButton("grid", ImVec2(std::max(area.x, 1.0f), std::max(area.y, 1.0f)));
+    const bool hovered = ImGui::IsItemHovered();
+    if (hovered)
+        bytes_.top -= static_cast<ImS64>(ImGui::GetIO().MouseWheel * 3.0f);
+    if (!ImGui::IsAnyItemActive() || ImGui::IsItemActive()) {
+        const auto page = static_cast<std::ptrdiff_t>(visible) * viewerColumns;
+        const std::pair<ImGuiKey, std::ptrdiff_t> keys[] = {{ImGuiKey_LeftArrow, -1},
+                                                           {ImGuiKey_RightArrow, 1},
+                                                           {ImGuiKey_UpArrow, -viewerColumns},
+                                                           {ImGuiKey_DownArrow, viewerColumns},
+                                                           {ImGuiKey_PageUp, -page},
+                                                           {ImGuiKey_PageDown, page}};
+        for (const auto& [key, by] : keys) {
+            if (!ImGui::IsKeyPressed(key))
+                continue;
+            const auto to = static_cast<std::ptrdiff_t>(bytes_.caret) + by;
+            if (to >= 0 && to < static_cast<std::ptrdiff_t>(data.size()))
+                bytes_.caret = static_cast<std::size_t>(to);
+            if (!ImGui::GetIO().KeyShift)
+                bytes_.anchor = bytes_.caret;
+            bytes_.follow = true;
+        }
+    }
+    if (std::exchange(bytes_.follow, false)) {
+        const auto row = static_cast<ImS64>(bytes_.anchor / viewerColumns);
+        const auto last = static_cast<ImS64>(bytes_.caret / viewerColumns);
+        if (row < bytes_.top || row >= bytes_.top + visible)
+            bytes_.top = row - visible / 3;
+        if (last < bytes_.top || last >= bytes_.top + visible)
+            bytes_.top = last - visible / 3;
+    }
+
+    const float text = theme_.textSize * scale_;
+    ImFont* font = ImGui::GetFont();
+    const float letter = font->CalcTextSizeA(text, FLT_MAX, 0.0f, "0").x;
+    const float offsetWidth = letter * 11;
+    const float letters = letter * (viewerColumns + 1);
+    const float cell = std::max((area.x - offsetWidth - letters - letter * 2) / viewerColumns, letter * 2.4f);
+    const float textLeft = offsetWidth + cell * viewerColumns + letter * 2;
+
+    // Chọn bằng chuột, trên cả lưới hex lẫn phần chữ. Kéo ra ngoài mép trên hoặc dưới thì cuộn theo.
+    if (ImGui::IsItemActive()) {
+        const ImVec2 mouse = ImGui::GetMousePos();
+        const float x = mouse.x - origin.x;
+        const float column = x < textLeft ? (x - offsetWidth) / cell : (x - textLeft) / letter;
+        const auto row = std::clamp<ImS64>(bytes_.top + static_cast<ImS64>(std::floor((mouse.y - origin.y) / rowHeight)), 0, rows - 1);
+        const auto index = static_cast<std::size_t>(row) * viewerColumns
+                           + static_cast<std::size_t>(std::clamp(static_cast<int>(column), 0, viewerColumns - 1));
+        bytes_.caret = std::min(index, data.size() - 1);
+        if (ImGui::IsItemClicked() && !ImGui::GetIO().KeyShift)
+            bytes_.anchor = bytes_.caret;
+        if (row < bytes_.top)
+            bytes_.top = row;
+        else if (row >= bytes_.top + visible)
+            bytes_.top = row - visible + 1;
+    }
+    bytes_.top = std::clamp<ImS64>(bytes_.top, 0, std::max<ImS64>(rows - visible, 0));
+
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    const std::size_t begin = std::min(bytes_.anchor, bytes_.caret);
+    const std::size_t end = std::max(bytes_.anchor, bytes_.caret);
+    const auto matched = [&](std::size_t i) {
+        const auto after = std::upper_bound(bytes_.matches.begin(), bytes_.matches.end(), i);
+        return after != bytes_.matches.begin() && i < *(after - 1) + bytes_.matchSize;
+    };
+    for (ImS64 row = bytes_.top; row < std::min(rows, bytes_.top + visible + 1); ++row) {
+        const float y = origin.y + static_cast<float>(row - bytes_.top) * rowHeight;
+        const auto first = static_cast<std::size_t>(row) * viewerColumns;
+        char offset[24];
+        std::snprintf(offset, sizeof offset, "%08zX", first);
+        const float inset = (rowHeight - text) * 0.5f;
+        draw->AddText(font, text, ImVec2(origin.x, y + inset), theme_.previewText, offset);
+        for (std::size_t i = first; i < std::min(data.size(), first + viewerColumns); ++i) {
+            const auto column = static_cast<float>(i - first);
+            const ImVec2 hex(origin.x + offsetWidth + column * cell, y);
+            const ImVec2 character(origin.x + textLeft + column * letter, y);
+            const bool chosen = i >= begin && i <= end;
+            if (chosen || matched(i)) {
+                const ImU32 color = chosen ? withAlpha(theme_.borderSelected, 110) : withAlpha(theme_.portText, 70);
+                draw->AddRectFilled(hex, moved(hex, cell, rowHeight), color);
+                draw->AddRectFilled(character, moved(character, letter, rowHeight), color);
+            }
+            char value[4];
+            std::snprintf(value, sizeof value, "%02X", static_cast<unsigned>(data[i]));
+            draw->AddText(font, text, moved(hex, (cell - letter * 2) * 0.5f, inset),
+                          data[i] == 0 ? theme_.previewText : theme_.titleText, value);
+            const bool printable = data[i] >= 0x20 && data[i] < 0x7F;
+            const char shown[2] = {printable ? static_cast<char>(data[i]) : '.', '\0'};
+            draw->AddText(font, text, moved(character, 0, inset), printable ? theme_.labelText : theme_.previewText, shown);
+        }
+    }
+    if (rows > visible) {
+        const ImRect box(ImVec2(origin.x + area.x, origin.y), ImVec2(origin.x + area.x + bar, origin.y + area.y));
+        ImGui::ScrollbarEx(box, ImGui::GetID("scroll"), ImGuiAxis_Y, &bytes_.top, visible, rows);
+    }
+    ImGui::EndChild();
 }

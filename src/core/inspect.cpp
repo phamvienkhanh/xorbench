@@ -1,0 +1,141 @@
+#include "core/inspect.h"
+
+#include <algorithm>
+#include <charconv>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+
+namespace {
+
+int digitValue(char c)
+{
+    return c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : -1;
+}
+
+template <class Float, class Integer>
+std::string floatText(Integer bits)
+{
+    Float value;
+    std::memcpy(&value, &bits, sizeof value);
+    char text[64];
+    std::snprintf(text, sizeof text, "%.*g", sizeof(Float) == 4 ? 9 : 17, static_cast<double>(value));
+    return text;
+}
+
+}  // namespace
+
+std::optional<Bytes> parseHex(const std::string& text)
+{
+    Bytes bytes;
+    int high = -1;
+    for (std::size_t i = 0; i < text.size(); ++i) {
+        const char c = text[i];
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == ',')
+            continue;
+        if (c == '0' && high < 0 && i + 1 < text.size() && (text[i + 1] == 'x' || text[i + 1] == 'X')) {
+            ++i;
+            continue;
+        }
+        const int digit = digitValue(c);
+        if (digit < 0)
+            return std::nullopt;
+        if (high < 0) {
+            high = digit;
+        } else {
+            bytes.push_back(static_cast<std::uint8_t>(high << 4 | digit));
+            high = -1;
+        }
+    }
+    if (bytes.empty() || high >= 0)
+        return std::nullopt;
+    return bytes;
+}
+
+std::optional<std::size_t> parseOffset(const std::string& text)
+{
+    const std::size_t first = text.find_first_not_of(" \t");
+    if (first == std::string::npos)
+        return std::nullopt;
+    const std::string trimmed = text.substr(first, text.find_last_not_of(" \t") + 1 - first);
+    const bool hex = trimmed.starts_with("0x") || trimmed.starts_with("0X");
+    const char* const begin = trimmed.data() + (hex ? 2 : 0);
+    const char* const end = trimmed.data() + trimmed.size();
+    std::size_t value = 0;
+    const auto parsed = std::from_chars(begin, end, value, hex ? 16 : 10);
+    if (parsed.ec != std::errc{} || parsed.ptr != end)
+        return std::nullopt;
+    return value;
+}
+
+std::vector<std::size_t> findAll(const Bytes& data, const Bytes& pattern, std::size_t limit)
+{
+    std::vector<std::size_t> found;
+    if (pattern.empty())
+        return found;
+    const std::boyer_moore_horspool_searcher searcher(pattern.begin(), pattern.end());
+    auto at = data.begin();
+    while (found.size() < limit) {
+        at = std::search(at, data.end(), searcher);
+        if (at == data.end())
+            break;
+        found.push_back(static_cast<std::size_t>(at - data.begin()));
+        ++at;
+    }
+    return found;
+}
+
+std::vector<std::pair<std::string, std::string>> describe(const Bytes& bytes)
+{
+    std::vector<std::pair<std::string, std::string>> lines;
+    const std::size_t size = bytes.size();
+    if (size == 0)
+        return lines;
+    if (size == 1 || size == 2 || size == 4 || size == 8) {
+        for (const bool little : {true, false}) {
+            std::uint64_t value = 0;
+            for (std::size_t i = 0; i < size; ++i)
+                value = value << 8 | bytes[little ? size - 1 - i : i];
+            const auto shift = 64 - 8 * size;
+            const auto withSign = static_cast<std::int64_t>(value << shift) >> shift;
+            const std::string order = size == 1 ? "" : little ? " LE" : " BE";
+            const std::string bits = std::to_string(size * 8);
+            lines.emplace_back("uint" + bits + order, std::to_string(value));
+            if (withSign < 0)
+                lines.emplace_back("int" + bits + order, std::to_string(withSign));
+            if (size == 4)
+                lines.emplace_back("float" + order, floatText<float>(static_cast<std::uint32_t>(value)));
+            if (size == 8)
+                lines.emplace_back("double" + order, floatText<double>(value));
+            if (size == 1)
+                break;
+        }
+    }
+    if (size <= 4) {
+        std::string bits;
+        for (std::size_t i = 0; i < size; ++i) {
+            if (i > 0)
+                bits += ' ';
+            for (int bit = 7; bit >= 0; --bit)
+                bits += (bytes[i] >> bit & 1) != 0 ? '1' : '0';
+        }
+        lines.emplace_back("binary", bits);
+    }
+    if (isUtf8(bytes))
+        lines.emplace_back("text", toString(bytes));
+    return lines;
+}
+
+std::string hexText(const Bytes& bytes, const char* separator)
+{
+    constexpr char digits[] = "0123456789abcdef";
+    std::string text;
+    for (std::size_t i = 0; i < bytes.size(); ++i) {
+        if (i > 0)
+            text += separator;
+        text += digits[bytes[i] >> 4];
+        text += digits[bytes[i] & 15];
+    }
+    return text;
+}

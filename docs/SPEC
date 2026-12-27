@@ -683,3 +683,9 @@ Chi tiết đã chốt:
 - mỗi hàng một vòng: số vòng, khối hoặc dòng của vòng đó, các output, và lỗi nếu có. Sắp xếp theo cột, lọc theo chữ, ẩn vòng lỗi, xuất CSV phần đang hiện.
 - click một hàng thì mở nhóm và xem vòng đó.
 - giữ 100.000 vòng đầu và 1 KB đầu của mỗi giá trị, tổng cộng tối đa 64 MB.
+
+## Bước 50: Xem dữ liệu trong cửa sổ lớn
+Chi tiết đã chốt:
+- mỗi lưới hex trong panel có chữ `Inspect`, mở cửa sổ lớn: 16 byte mỗi hàng, vị trí và phần chữ bên cạnh. Chỉ để xem, sửa vẫn ở panel.
+- tìm theo text hoặc hex, mọi chỗ khớp được tô màu, `Enter` hoặc mũi tên để tới chỗ tiếp theo. `Go to` nhận số thập phân hoặc hex có `0x`.
+- kéo chuột, `Shift+click` hoặc `Shift` với phím mũi tên để chọn. Chọn 1, 2, 4 hoặc 8 byte thì đọc thành số nguyên và số thực theo LE và BE; đoạn ngắn có thêm dạng nhị phân, đoạn là UTF-8 thì có text. Chép được vùng chọn dạng hex hoặc text.

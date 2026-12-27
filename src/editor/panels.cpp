@@ -423,7 +423,7 @@ void Editor::drawProperties()
             ImGui::InputTextMultiline("##text", &text, size,
                                       ImGuiInputTextFlags_WordWrap | ImGuiInputTextFlags_ReadOnly);
         } else {
-            drawHexGrid(view.outputId, -1, out.outputValue(i), false, height);
+            drawHexGrid(view.outputId, false, i, out.outputValue(i), false, height);
         }
         ImGui::PopID();
         --filling;
@@ -566,7 +566,7 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
             ImGui::TextDisabled("%zu bytes", node.inputValue(i).size());
         break;
     case InputKind::Hex:
-        drawHexGrid(id, i, linked ? node.inputValue(i) : input.local, !linked, height);
+        drawHexGrid(id, true, i, linked ? node.inputValue(i) : input.local, !linked, height);
         break;
     case InputKind::Text: {
         // Chỉ đọc (không disable) khi đã nối, để vẫn cuộn được.
@@ -658,7 +658,7 @@ void Editor::drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node&
     if (plan.table) {
         ImGui::BeginDisabled(static_cast<GroupEndNode&>(out).result() == nullptr);
         if (ImGui::Button("Open table", ImVec2(-FLT_MIN, 0)))
-            openViewer({id});
+            openViewer({ViewerKind::Rounds, id});
         ImGui::EndDisabled();
     }
     if (splits || plan.join || plan.varies)
@@ -760,10 +760,17 @@ void Editor::drawNodeFooter(NodeId id, Node& node)
 
 // Số byte và lưới hex. height tính cả dòng số byte và khoảng cách phía dưới.
 // input chỉ dùng khi editable.
-void Editor::drawHexGrid(NodeId id, int input, const Bytes& data, bool editable, float height)
+void Editor::drawHexGrid(NodeId id, bool input, int port, const Bytes& data, bool editable, float height)
 {
-    const bool focused = editable && hex_.node == id && hex_.input == input;
+    const bool focused = editable && hex_.node == id && hex_.input == port;
     ImGui::TextDisabled("%zu bytes", data.size());
+    if (!data.empty()) {
+        const char* label = "Inspect";
+        ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(label).x);
+        if (ImGui::TextLink(label))
+            openViewer({ViewerKind::Bytes, id, input, port});
+        ImGui::SetItemTooltip("Search, jump and read values in a large window");
+    }
     const float gridHeight =
         std::max(height - ImGui::GetTextLineHeightWithSpacing() - ImGui::GetStyle().ItemSpacing.y, 80.0f * scale_);
 
@@ -803,7 +810,7 @@ void Editor::drawHexGrid(NodeId id, int input, const Bytes& data, bool editable,
             ImGui::InvisibleButton("row", ImVec2(rowWidth, cellHeight));
             if (editable && ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
                 if (const auto cell = hexCellAt(theme_, ImGui::GetMousePos(), grid, cellWidth, scale_, first, 1))
-                    hex_ = {id, input, {std::min(*cell, data.size()), -1}, false};
+                    hex_ = {id, port, {std::min(*cell, data.size()), -1}, false};
             }
             ImGui::PopID();
 

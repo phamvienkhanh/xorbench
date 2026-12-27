@@ -21,6 +21,7 @@
 #include <openssl/sha.h>
 
 #include "core/evaluator.h"
+#include "core/inspect.h"
 #include "core/round.h"
 #include "editor/hex_edit.h"
 #include "editor/wire.h"
@@ -2253,6 +2254,27 @@ void testLongData()
     settle(graph);
 }
 
+void testInspect()
+{
+    CHECK(parseHex("de ad BE,ef") == Bytes({0xDE, 0xAD, 0xBE, 0xEF}) && parseHex("0x01 0x02") == Bytes({1, 2}) && parseHex("00") == Bytes({0}));
+    CHECK(!parseHex("") && !parseHex("abc") && !parseHex("xy") && !parseHex("0x"));
+    CHECK(parseOffset(" 100 ") == 100U && parseOffset("0x64") == 100U && !parseOffset("") && !parseOffset("0x") && !parseOffset("12z") && !parseOffset("-1"));
+    CHECK((findAll(toBytes("aaaa"), toBytes("aa"), 10) == std::vector<std::size_t>{0, 1, 2}) && findAll(toBytes("aaaa"), toBytes("aa"), 2).size() == 2);
+    CHECK(findAll(toBytes("abc"), {}, 10).empty() && findAll({}, toBytes("a"), 10).empty() && findAll(toBytes("ab"), toBytes("abc"), 10).empty());
+    const auto value = [](const Bytes& bytes, const std::string& name) {
+        for (const auto& [key, text] : describe(bytes))
+            if (key == name)
+                return text;
+        return std::string("none");
+    };
+    CHECK(value({0xFE}, "uint8") == "254" && value({0xFE}, "int8") == "-2" && value({0xFE}, "binary") == "11111110" && value({0xFE}, "text") == "none");
+    CHECK(value({0x34, 0x12}, "uint16 LE") == "4660" && value({0x34, 0x12}, "uint16 BE") == "13330" && value({0x34, 0x12}, "int16 LE") == "none");
+    CHECK(value({0, 0, 0x80, 0x3F}, "float LE") == "1" && value({0xC0, 0x49, 0x0F, 0xDB}, "float BE") == "-3.14159274");
+    CHECK(value(Bytes(8, 0xFF), "uint64 LE") == "18446744073709551615" && value(Bytes(8, 0xFF), "int64 BE") == "-1");
+    CHECK(value({0x3F, 0xF8, 0, 0, 0, 0, 0, 0}, "double BE") == "1.5" && value(toBytes("abc"), "text") == "abc" && value(toBytes("abc"), "uint16 LE") == "none");
+    CHECK(hexText({1, 0xAB}, " ") == "01 ab" && hexText({}).empty() && describe({}).empty());
+}
+
 void testGateTypes()
 {
     Graph graph;
@@ -4370,6 +4392,7 @@ int main()
     testGates();
     testSharedValues();
     testLongData();
+    testInspect();
     testGateTypes();
     testProjectBranch();
     testConcat();
