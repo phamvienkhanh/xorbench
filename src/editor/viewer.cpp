@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "editor/editor.h"
+#include "editor/node_view.h"
 #include "editor/widgets.h"
 #include "imgui_internal.h"
 #include "misc/cpp/imgui_stdlib.h"
@@ -877,6 +878,47 @@ void Editor::drawBlocksPage(const Bytes& data)
     bytes_.lit = over;
 }
 
+std::optional<Editor::PortRef> Editor::viewedOutput() const
+{
+    if (!viewer_->input)
+        return PortRef{viewer_->node, viewer_->port};
+    const Link* link = graph_.linkTo(viewer_->node, viewer_->port);
+    return link != nullptr ? std::optional(PortRef{link->from, link->fromPort}) : std::nullopt;
+}
+
+// Thêm một node ở bên phải source, cùng nhóm với nó, chọn node đó và đóng cửa sổ đang xem. Nơi gọi nối dây.
+NodeId Editor::addBehind(const PortRef& source, const char* typeName)
+{
+    const auto type = std::find_if(types_.begin(), types_.end(), [&](const NodeType& t) { return t.name == typeName; });
+    const Placed box = placedOf(boxOf(graph_, placed_, source.node, false));
+    ImVec2 pos(box.pos.x + layoutNode(viewOf(box), theme_, ImVec2(0, 0), 1.0f).frame.max.x + 80.0f, box.pos.y);
+    // Mỗi lần thêm thì xếp xuống dưới node đã có ở chỗ đó.
+    const auto taken = [&] {
+        return std::any_of(placed_.begin(), placed_.end(), [&](const Placed& p) {
+            return p.group == box.group && std::fabs(p.pos.x - pos.x) < 1.0f && std::fabs(p.pos.y - pos.y) < 1.0f;
+        });
+    };
+    while (taken())
+        pos.y += 160.0f;
+    addNode(static_cast<int>(type - types_.begin()), pos);
+    const NodeId id = placed_.back().id;
+    placed_.back().group = box.group;
+    if (box.group != view_)
+        goTo(id);
+    viewer_->node = 0;  // cửa sổ tự đóng ở lần vẽ tới
+    return id;
+}
+
+void Editor::sliceSelection(std::size_t begin, std::size_t size)
+{
+    const PortRef source = *viewedOutput();
+    const NodeId id = addBehind(source, "Slice");
+    Node& slice = *graph_.find(id);
+    slice.setNumber(0, static_cast<std::int64_t>(begin));
+    slice.setNumber(1, static_cast<std::int64_t>(size));
+    graph_.connect(source.node, source.port, id, 0);
+}
+
 void Editor::drawBytesPage(const Bytes& data)
 {
     bytes_.anchor = std::min(bytes_.anchor, data.size() - 1);
@@ -973,6 +1015,12 @@ void Editor::drawBytesPage(const Bytes& data)
         }
         ImGui::EndPopup();
     }
+    ImGui::BeginDisabled(!viewedOutput());
+    if (ImGui::Button("Cut out with a Slice node", ImVec2(-FLT_MIN, 0)))
+        sliceSelection(begin, count);
+    ImGui::EndDisabled();
+    if (!viewedOutput() && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+        ImGui::SetTooltip("This data was typed into the node. Put it in a Hex or Text node to slice it.");
     ImGui::Spacing();
     ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
     ImGui::TextWrapped("Drag to select, Shift+click to extend. Select 1, 2, 4 or 8 bytes to read them as a number.");

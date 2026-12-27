@@ -971,3 +971,9 @@ Chi tiết đã chốt:
 - click một bước để về thẳng đó, danh sách vẫn mở. Các bước sau nó còn nguyên cho tới khi có thay đổi mới, như hoàn tác thường.
 - vẫn giữ tối đa 100 bước và không lưu vào file project.
 - Write File đang bật Auto write thì về một bước cũ không tự ghi file, như hoàn tác thường.
+
+## Bước 99: Tạo Slice từ đoạn đang chọn
+Chi tiết đã chốt:
+- trang `Bytes` của `Inspect` có nút `Cut out with a Slice node`: thêm node Slice cắt đúng các byte đang chọn, đã nối dây, đặt bên phải node nguồn.
+- đang xem một input có dây thì cắt từ output nối vào nó. Input tự gõ thì không có nguồn để nối nên nút bị tắt, rê chuột vào để xem lý do.
+- node mới nằm cùng nhóm với node nguồn. Bấm xong thì cửa sổ đóng và node mới được chọn; `Ctrl+Z` một lần bỏ cả node lẫn dây.

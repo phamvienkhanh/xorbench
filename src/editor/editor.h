@@ -308,6 +308,10 @@ private:
     void drawDiffViewer();
     void moveByteCaret(std::size_t length);
     // other: dữ liệu bên cạnh, xếp theo bytes_.lines; second: data là bên thứ hai. nullptr = không so.
+    // Output mà port đang xem lấy dữ liệu từ đó; không có nếu là input chưa nối.
+    std::optional<PortRef> viewedOutput() const;
+    NodeId addBehind(const PortRef& source, const char* typeName);
+    void sliceSelection(std::size_t begin, std::size_t size);
     void drawByteGrid(const char* name, const Bytes& data, const Bytes* other, bool second, ImVec2 size);
     const Bytes& portData(NodeId id, bool input, int port) const;
     void jumpTo(std::size_t begin, std::size_t size);
