@@ -341,6 +341,13 @@ void Editor::drawProperties()
     if (node.groupRole() == GroupRole::Shell)
         drawRepeat(id, plan, in, out);
     drawChoices(node);
+    if (node.comparesInputs()) {
+        ImGui::Spacing();
+        ImGui::BeginDisabled(node.inputValue(0).empty() && node.inputValue(1).empty());
+        if (ImGui::Button("Side by side", ImVec2(-FLT_MIN, 0)))
+            openViewer({ViewerKind::Diff, id});
+        ImGui::EndDisabled();
+    }
     if (node.body() == BodyKind::Note) {
         ImGui::Spacing();
         ImGui::TextUnformatted("Text");

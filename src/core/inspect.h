@@ -19,6 +19,13 @@ std::optional<std::size_t> parseOffset(const std::string& text);
 // Vị trí mọi chỗ khớp, kể cả chồng lên nhau, tối đa `limit` chỗ.
 std::vector<std::size_t> findAll(const Bytes& data, const Bytes& pattern, std::size_t limit);
 
+// Những đoạn [first, second) mà hai dữ liệu khác nhau, so theo từng vị trí. Phần dư của bên dài hơn cũng là khác.
+struct Differences {
+    std::vector<std::pair<std::size_t, std::size_t>> ranges;  // tối đa `limit` đoạn
+    std::size_t bytes = 0;  // tổng số byte khác nhau, kể cả ngoài các đoạn trên
+};
+Differences differences(const Bytes& a, const Bytes& b, std::size_t limit);
+
 // Các cách hiểu một đoạn byte: số nguyên và số thực LE/BE nếu dài 1, 2, 4, 8 byte, nhị phân nếu ngắn, và text.
 std::vector<std::pair<std::string, std::string>> describe(const Bytes& bytes);
 

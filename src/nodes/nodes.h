@@ -282,6 +282,7 @@ private:
 
 class CompareNode : public Node {
 public:
+    bool comparesInputs() const override { return choices()[0].selected != 2; }
     CompareNode();
     std::string label() const override;
 

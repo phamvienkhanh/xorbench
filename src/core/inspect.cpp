@@ -86,6 +86,33 @@ std::vector<std::size_t> findAll(const Bytes& data, const Bytes& pattern, std::s
     return found;
 }
 
+Differences differences(const Bytes& a, const Bytes& b, std::size_t limit)
+{
+    Differences result;
+    const std::size_t shorter = std::min(a.size(), b.size());
+    const std::size_t longer = std::max(a.size(), b.size());
+    const auto add = [&](std::size_t begin, std::size_t end) {
+        result.bytes += end - begin;
+        if (!result.ranges.empty() && result.ranges.back().second == begin)
+            result.ranges.back().second = end;
+        else if (result.ranges.size() < limit)
+            result.ranges.emplace_back(begin, end);
+    };
+    for (std::size_t i = 0; i < shorter;) {
+        // Nhảy nhanh qua phần giống nhau.
+        i = static_cast<std::size_t>(std::mismatch(a.begin() + static_cast<std::ptrdiff_t>(i), a.begin() + static_cast<std::ptrdiff_t>(shorter),
+                                                   b.begin() + static_cast<std::ptrdiff_t>(i)).first - a.begin());
+        const std::size_t begin = i;
+        while (i < shorter && a[i] != b[i])
+            ++i;
+        if (i > begin)
+            add(begin, i);
+    }
+    if (longer > shorter)
+        add(shorter, longer);
+    return result;
+}
+
 std::vector<std::pair<std::string, std::string>> describe(const Bytes& bytes)
 {
     std::vector<std::pair<std::string, std::string>> lines;

@@ -12,6 +12,7 @@
 
 #include "core/graph.h"
 #include "core/group_end.h"
+#include "core/inspect.h"
 #include "core/registry.h"
 #include "editor/hex_edit.h"
 #include "editor/theme.h"
@@ -112,6 +113,7 @@ private:
     enum class ViewerKind {
         Rounds,  // bảng kết quả từng vòng của nhóm
         Bytes,   // dữ liệu của một port
+        Diff,    // hai input đầu của node, cạnh nhau
     };
     struct Viewer {
         ViewerKind kind;
@@ -126,14 +128,16 @@ private:
         std::size_t caret = 0;
         bool follow = false;  // cuộn tới vùng chọn
         ImS64 top = 0;        // hàng đầu tiên đang thấy
+        ImS64 visible = 1;    // số hàng thấy được ở frame trước
+        Differences different;  // khi xem hai dữ liệu cạnh nhau
+        std::size_t at = 0;     // đoạn khác nhau đang xem
         int searchKind = 0;   // 0 = text, 1 = hex
         std::string search;
         std::string go;
         std::vector<std::size_t> matches;
         std::size_t matchSize = 0;
         std::size_t match = 0;
-        const std::uint8_t* searched = nullptr;  // dữ liệu đã tìm, chỉ để so sánh
-        std::size_t size = 0;
+        std::vector<std::pair<const std::uint8_t*, std::size_t>> seen;  // dữ liệu đã tìm hoặc so, chỉ để biết đã đổi chưa
     };
 
     // Bảng kết quả từng vòng: rows là các hàng còn lại sau khi lọc và sắp xếp.
@@ -190,8 +194,11 @@ private:
     std::string viewerTitle() const;
     void drawRoundTable();
     void drawByteViewer();
-    void drawByteGrid(const Bytes& data, ImVec2 size);
-    const Bytes& viewedData() const;
+    void drawDiffViewer();
+    void moveByteCaret(std::size_t length);
+    // other: dữ liệu bên cạnh, để tô màu những chỗ khác nhau; nullptr = không so.
+    void drawByteGrid(const char* name, const Bytes& data, const Bytes* other, ImVec2 size);
+    const Bytes& portData(NodeId id, bool input, int port) const;
     void jumpTo(std::size_t begin, std::size_t size);
     void applyTheme();
     void drawProjectPrompt();

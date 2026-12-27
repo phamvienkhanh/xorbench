@@ -124,6 +124,7 @@ public:
     // Node nhận mọi kiểu dữ liệu, nhưng các input phải cùng kiểu và output theo kiểu đó. Kiểu theo dây, xem Graph.
     virtual bool adaptsType() const { return false; }
     BodyKind body() const { return body_; }
+    virtual bool comparesInputs() const { return false; }  // xem được hai input đầu cạnh nhau
     const std::vector<InputPort>& inputs() const { return inputs_; }
     const std::vector<OutputPort>& outputs() const { return outputs_; }
     const std::vector<Toggle>& toggles() const { return toggles_; }

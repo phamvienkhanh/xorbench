@@ -4,7 +4,6 @@
 #include <cstdio>
 #include <utility>
 
-#include "core/inspect.h"
 #include "editor/editor.h"
 #include "editor/widgets.h"
 #include "imgui_internal.h"
@@ -43,6 +42,8 @@ void Editor::drawViewer()
         const bool escaped = ImGui::IsKeyPressed(ImGuiKey_Escape) && !ImGui::IsAnyItemActive();
         if (alive && viewer_->kind == ViewerKind::Rounds)
             drawRoundTable();
+        else if (alive && viewer_->kind == ViewerKind::Diff)
+            drawDiffViewer();
         else if (alive)
             drawByteViewer();
         if (!alive || outside || escaped || !viewer_)
@@ -62,8 +63,10 @@ std::string Editor::viewerTitle() const
     const std::string name = node.name().empty() ? node.label() : node.name();
     if (viewer_->kind == ViewerKind::Rounds)
         return "Rounds of " + name;
+    if (viewer_->kind == ViewerKind::Diff)
+        return name;
     return name + ", " + (viewer_->input ? node.inputs()[viewer_->port].shownName() : node.outputs()[viewer_->port].shownName())
-           + ": " + std::to_string(viewedData().size()) + " bytes";
+           + ": " + std::to_string(portData(viewer_->node, viewer_->input, viewer_->port).size()) + " bytes";
 }
 
 void Editor::drawRoundTable()
@@ -168,14 +171,13 @@ ImVec2 moved(ImVec2 p, float x, float y)
 
 }  // namespace
 
-// Dữ liệu đang xem: của một input (nối dây thì lấy từ dây) hoặc một output.
-const Bytes& Editor::viewedData() const
+// Dữ liệu của một input (nối dây thì lấy từ dây) hoặc một output.
+const Bytes& Editor::portData(NodeId id, bool input, int port) const
 {
-    const Node& node = *graph_.nodes().at(viewer_->node);
-    if (!viewer_->input)
-        return node.outputValue(viewer_->port);
-    return graph_.linkTo(viewer_->node, viewer_->port) != nullptr ? node.inputValue(viewer_->port)
-                                                                 : node.inputs()[viewer_->port].local;
+    const Node& node = *graph_.nodes().at(id);
+    if (!input)
+        return node.outputValue(port);
+    return graph_.linkTo(id, port) != nullptr ? node.inputValue(port) : node.inputs()[port].local;
 }
 
 void Editor::jumpTo(std::size_t begin, std::size_t size)
@@ -187,7 +189,7 @@ void Editor::jumpTo(std::size_t begin, std::size_t size)
 
 void Editor::drawByteViewer()
 {
-    const Bytes& data = viewedData();
+    const Bytes& data = portData(viewer_->node, viewer_->input, viewer_->port);
     if (data.empty()) {
         ImGui::TextDisabled("No data");
         return;
@@ -196,9 +198,9 @@ void Editor::drawByteViewer()
     bytes_.caret = std::min(bytes_.caret, data.size() - 1);
 
     // Tìm kiếm
-    bool search = bytes_.searched != data.data() || bytes_.size != data.size();
-    bytes_.searched = data.data();
-    bytes_.size = data.size();
+    const decltype(bytes_.seen) seen = {{data.data(), data.size()}};
+    bool search = bytes_.seen != seen;
+    bytes_.seen = seen;
     ImGui::SetNextItemWidth(80.0f * scale_);
     search |= ImGui::Combo("##kind", &bytes_.searchKind, "Text\0Hex\0");
     ImGui::SameLine();
@@ -243,7 +245,8 @@ void Editor::drawByteViewer()
     // Lưới bên trái, cách hiểu vùng chọn ở bên phải.
     const float side = 250.0f * scale_;
     const ImVec2 room = ImGui::GetContentRegionAvail();
-    drawByteGrid(data, ImVec2(room.x - side - ImGui::GetStyle().ItemSpacing.x, room.y));
+    moveByteCaret(data.size());
+    drawByteGrid("bytes", data, nullptr, ImVec2(room.x - side - ImGui::GetStyle().ItemSpacing.x, room.y));
     ImGui::SameLine();
     ImGui::BeginChild("selection", ImVec2(side, room.y));
     const std::size_t begin = std::min(bytes_.anchor, bytes_.caret);
@@ -278,25 +281,11 @@ void Editor::drawByteViewer()
     ImGui::EndChild();
 }
 
-// Tự cuộn theo số hàng: dữ liệu dài thì chiều cao tính bằng pixel vượt quá độ chính xác của float.
-void Editor::drawByteGrid(const Bytes& data, ImVec2 size)
+// Phím mũi tên và PageUp, PageDown dời con trỏ; giữ Shift thì chọn thêm. Rồi cuộn tới vùng chọn nếu cần.
+void Editor::moveByteCaret(std::size_t length)
 {
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, theme_.nodeBg);
-    ImGui::BeginChild("bytes", size, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
-    ImGui::PopStyleColor();
-    const float rowHeight = theme_.hexCellHeight * scale_;
-    const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const float bar = ImGui::GetStyle().ScrollbarSize;
-    const ImVec2 area(ImGui::GetContentRegionAvail().x - bar, ImGui::GetContentRegionAvail().y);
-    const auto rows = static_cast<ImS64>((data.size() + viewerColumns - 1) / viewerColumns);
-    const auto visible = std::max<ImS64>(static_cast<ImS64>(area.y / rowHeight), 1);
-
-    ImGui::InvisibleButton("grid", ImVec2(std::max(area.x, 1.0f), std::max(area.y, 1.0f)));
-    const bool hovered = ImGui::IsItemHovered();
-    if (hovered)
-        bytes_.top -= static_cast<ImS64>(ImGui::GetIO().MouseWheel * 3.0f);
-    if (!ImGui::IsAnyItemActive() || ImGui::IsItemActive()) {
-        const auto page = static_cast<std::ptrdiff_t>(visible) * viewerColumns;
+    if (!ImGui::IsAnyItemActive()) {
+        const auto page = static_cast<std::ptrdiff_t>(bytes_.visible) * viewerColumns;
         const std::pair<ImGuiKey, std::ptrdiff_t> keys[] = {{ImGuiKey_LeftArrow, -1},
                                                            {ImGuiKey_RightArrow, 1},
                                                            {ImGuiKey_UpArrow, -viewerColumns},
@@ -307,22 +296,40 @@ void Editor::drawByteGrid(const Bytes& data, ImVec2 size)
             if (!ImGui::IsKeyPressed(key))
                 continue;
             const auto to = static_cast<std::ptrdiff_t>(bytes_.caret) + by;
-            if (to >= 0 && to < static_cast<std::ptrdiff_t>(data.size()))
+            if (to >= 0 && to < static_cast<std::ptrdiff_t>(length))
                 bytes_.caret = static_cast<std::size_t>(to);
             if (!ImGui::GetIO().KeyShift)
                 bytes_.anchor = bytes_.caret;
             bytes_.follow = true;
         }
     }
-    if (std::exchange(bytes_.follow, false)) {
-        const auto row = static_cast<ImS64>(bytes_.anchor / viewerColumns);
-        const auto last = static_cast<ImS64>(bytes_.caret / viewerColumns);
-        if (row < bytes_.top || row >= bytes_.top + visible)
-            bytes_.top = row - visible / 3;
-        if (last < bytes_.top || last >= bytes_.top + visible)
-            bytes_.top = last - visible / 3;
+    if (!std::exchange(bytes_.follow, false))
+        return;
+    for (const std::size_t end : {bytes_.anchor, bytes_.caret}) {
+        const auto row = static_cast<ImS64>(end / viewerColumns);
+        if (row < bytes_.top || row >= bytes_.top + bytes_.visible)
+            bytes_.top = row - bytes_.visible / 3;
     }
+}
 
+// Tự cuộn theo số hàng: dữ liệu dài thì chiều cao tính bằng pixel vượt quá độ chính xác của float.
+void Editor::drawByteGrid(const char* name, const Bytes& data, const Bytes* other, ImVec2 size)
+{
+    const std::size_t length = std::max(data.size(), other != nullptr ? other->size() : 0);
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, theme_.nodeBg);
+    ImGui::BeginChild(name, size, ImGuiChildFlags_Borders, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    ImGui::PopStyleColor();
+    const float rowHeight = theme_.hexCellHeight * scale_;
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float bar = ImGui::GetStyle().ScrollbarSize;
+    const ImVec2 area(ImGui::GetContentRegionAvail().x - bar, ImGui::GetContentRegionAvail().y);
+    const auto rows = static_cast<ImS64>((length + viewerColumns - 1) / viewerColumns);
+    const auto visible = std::max<ImS64>(static_cast<ImS64>(area.y / rowHeight), 1);
+    bytes_.visible = visible;
+
+    ImGui::InvisibleButton("grid", ImVec2(std::max(area.x, 1.0f), std::max(area.y, 1.0f)));
+    if (ImGui::IsItemHovered())
+        bytes_.top -= static_cast<ImS64>(ImGui::GetIO().MouseWheel * 3.0f);
     const float text = theme_.textSize * scale_;
     ImFont* font = ImGui::GetFont();
     const float letter = font->CalcTextSizeA(text, FLT_MAX, 0.0f, "0").x;
@@ -339,7 +346,7 @@ void Editor::drawByteGrid(const Bytes& data, ImVec2 size)
         const auto row = std::clamp<ImS64>(bytes_.top + static_cast<ImS64>(std::floor((mouse.y - origin.y) / rowHeight)), 0, rows - 1);
         const auto index = static_cast<std::size_t>(row) * viewerColumns
                            + static_cast<std::size_t>(std::clamp(static_cast<int>(column), 0, viewerColumns - 1));
-        bytes_.caret = std::min(index, data.size() - 1);
+        bytes_.caret = std::min(index, length - 1);
         if (ImGui::IsItemClicked() && !ImGui::GetIO().KeyShift)
             bytes_.anchor = bytes_.caret;
         if (row < bytes_.top)
@@ -368,8 +375,11 @@ void Editor::drawByteGrid(const Bytes& data, ImVec2 size)
             const ImVec2 hex(origin.x + offsetWidth + column * cell, y);
             const ImVec2 character(origin.x + textLeft + column * letter, y);
             const bool chosen = i >= begin && i <= end;
-            if (chosen || matched(i)) {
-                const ImU32 color = chosen ? withAlpha(theme_.borderSelected, 110) : withAlpha(theme_.portText, 70);
+            const bool differs = other != nullptr && (i >= other->size() || (*other)[i] != data[i]);
+            if (chosen || differs || matched(i)) {
+                const ImU32 color = differs  ? withAlpha(theme_.error, chosen ? 190 : 110)
+                                    : chosen ? withAlpha(theme_.borderSelected, 110)
+                                             : withAlpha(theme_.portText, 70);
                 draw->AddRectFilled(hex, moved(hex, cell, rowHeight), color);
                 draw->AddRectFilled(character, moved(character, letter, rowHeight), color);
             }
@@ -387,4 +397,69 @@ void Editor::drawByteGrid(const Bytes& data, ImVec2 size)
         ImGui::ScrollbarEx(box, ImGui::GetID("scroll"), ImGuiAxis_Y, &bytes_.top, visible, rows);
     }
     ImGui::EndChild();
+}
+
+void Editor::drawDiffViewer()
+{
+    const Bytes& a = portData(viewer_->node, true, 0);
+    const Bytes& b = portData(viewer_->node, true, 1);
+    const std::size_t length = std::max(a.size(), b.size());
+    if (length == 0 || !graph_.find(viewer_->node)->comparesInputs()) {
+        ImGui::TextDisabled("No data");
+        return;
+    }
+    bytes_.anchor = std::min(bytes_.anchor, length - 1);
+    bytes_.caret = std::min(bytes_.caret, length - 1);
+    const auto show = [this](std::size_t index) {
+        bytes_.at = index;
+        const auto [begin, end] = bytes_.different.ranges[index];
+        jumpTo(begin, end - begin);
+    };
+    const decltype(bytes_.seen) seen = {{a.data(), a.size()}, {b.data(), b.size()}};
+    if (bytes_.seen != seen) {
+        const bool first = bytes_.seen.empty();
+        bytes_.seen = seen;
+        bytes_.different = differences(a, b, maxMatches);
+        bytes_.at = 0;
+        if (first && !bytes_.different.ranges.empty())
+            show(0);
+    }
+
+    const std::size_t count = bytes_.different.ranges.size();
+    ImGui::BeginDisabled(count == 0);
+    if (ImGui::ArrowButton("previous", ImGuiDir_Up))
+        show((bytes_.at + count - 1) % count);
+    ImGui::SameLine();
+    if (ImGui::ArrowButton("next", ImGuiDir_Down) || (count > 0 && ImGui::IsKeyPressed(ImGuiKey_Enter)))
+        show((bytes_.at + 1) % count);
+    ImGui::EndDisabled();
+    ImGui::SameLine();
+    if (count == 0)
+        ImGui::TextDisabled("a and b are the same");
+    else
+        ImGui::TextDisabled("Difference %zu of %zu%s, %zu of %zu bytes differ", bytes_.at + 1, count,
+                            count == maxMatches ? "+" : "", bytes_.different.bytes, length);
+
+    moveByteCaret(length);
+    const float line = ImGui::GetTextLineHeightWithSpacing();
+    const ImVec2 room = ImGui::GetContentRegionAvail();
+    const ImVec2 half((room.x - ImGui::GetStyle().ItemSpacing.x) * 0.5f, room.y - line * 2);
+    ImGui::TextDisabled("a, %zu bytes", a.size());
+    ImGui::SameLine(half.x + ImGui::GetStyle().ItemSpacing.x + ImGui::GetStyle().WindowPadding.x);
+    ImGui::TextDisabled("b, %zu bytes", b.size());
+    drawByteGrid("a", a, &b, half);
+    ImGui::SameLine();
+    drawByteGrid("b", b, &a, half);
+
+    const auto at = [&](const Bytes& data) {
+        if (bytes_.caret >= data.size())
+            return std::string("none");
+        char text[32];
+        std::snprintf(text, sizeof text, "0x%02X (%u)", static_cast<unsigned>(data[bytes_.caret]), static_cast<unsigned>(data[bytes_.caret]));
+        return std::string(text);
+    };
+    char tail[32] = "";
+    if (bytes_.caret < std::min(a.size(), b.size()))
+        std::snprintf(tail, sizeof tail, "   xor = 0x%02X", static_cast<unsigned>(a[bytes_.caret] ^ b[bytes_.caret]));
+    ImGui::TextDisabled("Byte %zu (0x%zX):  a = %s   b = %s%s", bytes_.caret, bytes_.caret, at(a).c_str(), at(b).c_str(), tail);
 }

@@ -2272,6 +2272,13 @@ void testInspect()
     CHECK(value({0, 0, 0x80, 0x3F}, "float LE") == "1" && value({0xC0, 0x49, 0x0F, 0xDB}, "float BE") == "-3.14159274");
     CHECK(value(Bytes(8, 0xFF), "uint64 LE") == "18446744073709551615" && value(Bytes(8, 0xFF), "int64 BE") == "-1");
     CHECK(value({0x3F, 0xF8, 0, 0, 0, 0, 0, 0}, "double BE") == "1.5" && value(toBytes("abc"), "text") == "abc" && value(toBytes("abc"), "uint16 LE") == "none");
+    using Ranges = std::vector<std::pair<std::size_t, std::size_t>>;
+    const Differences some = differences(toBytes("abcdefgh"), toBytes("aXYdefgZ!!"), 10);
+    CHECK((some.ranges == Ranges{{1, 3}, {7, 10}}) && some.bytes == 5);
+    CHECK(differences(toBytes("abc"), toBytes("abc"), 10).ranges.empty() && differences({}, {}, 10).bytes == 0);
+    CHECK((differences({}, toBytes("ab"), 10).ranges == Ranges{{0, 2}}) && (differences(toBytes("abcd"), toBytes("ab"), 10).ranges == Ranges{{2, 4}}));
+    const Differences cut = differences(toBytes("a.a.a."), toBytes("b.b.b."), 2);
+    CHECK((cut.ranges == Ranges{{0, 1}, {2, 3}}) && cut.bytes == 3);
     CHECK(hexText({1, 0xAB}, " ") == "01 ab" && hexText({}).empty() && describe({}).empty());
 }
 
