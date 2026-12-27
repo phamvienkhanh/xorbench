@@ -43,6 +43,7 @@ void repeatTests();
 void projectTests();
 void historyTests();
 void canvasTests();
+void stateTests();
 
 template <class T>
 NodeId add(Graph& graph)

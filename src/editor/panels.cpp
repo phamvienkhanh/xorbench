@@ -266,6 +266,18 @@ void Editor::drawProperties()
             node.setName(text);
     }
 
+    if (node.body() == BodyKind::State) {
+        const bool linked = graph_.linkTo(id, 0) != nullptr;
+        drawNumbers(node, -1 - node.choices()[0].selected);  // Array: số phần tử, Matrix: hàng và cột
+        portLabel(theme_, node.inputs()[0].shownName(), ValueType::Bytes, linked ? "connected" : nullptr, scale_);
+        drawStateGrid(id, 0, node.outputValue(0), !linked, ImGui::GetContentRegionAvail().y - footerHeight_);
+        const float top = ImGui::GetCursorPosY();
+        drawNodeFooter(id, node);
+        footerHeight_ = ImGui::GetCursorPosY() - top;
+        ImGui::PopID();
+        return;
+    }
+
     const auto shownOutputs = static_cast<int>(
         showsOutput(node) ? std::count_if(out.outputs().begin(), out.outputs().end(),
                                           [](const OutputPort& output) {
@@ -344,6 +356,8 @@ void Editor::drawProperties()
             std::string text = longText(out.outputValue(i), rest);
             const ImVec2 size(-FLT_MIN, std::max(rest - ImGui::GetStyle().ItemSpacing.y, 80.0f * scale_));
             textBox("##text", &text, size, true);
+        } else if (output.type == ValueType::State) {
+            drawStateGrid(view.outputId, i, out.outputValue(i), false, height);
         } else {
             drawHexGrid(view.outputId, false, i, out.outputValue(i), false, height);
         }

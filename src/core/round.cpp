@@ -25,15 +25,17 @@ PreviousRoundNode::PreviousRoundNode()
     : RoundNode("Previous Round", BodyKind::Preview,
                 {{"start", ValueType::Bytes, InputKind::Hex},
                  {.name = "next", .type = ValueType::Bytes, .kind = InputKind::Data, .nextRound = true}},
-                {{"value", ValueType::Bytes}}, {}, {{"Type", {"Bytes", "Text", "Number"}}})
+                {{"value", ValueType::Bytes}}, {}, {{"Type", {"Bytes", "Text", "Number", "State"}}})
 {
 }
 
 void PreviousRoundNode::choiceChanged()
 {
-    constexpr ValueType types[] = {ValueType::Bytes, ValueType::Text, ValueType::Number};
-    constexpr InputKind kinds[] = {InputKind::Hex, InputKind::Text, InputKind::Line};
+    constexpr ValueType types[] = {ValueType::Bytes, ValueType::Text, ValueType::Number, ValueType::State};
+    constexpr InputKind kinds[] = {InputKind::Hex, InputKind::Text, InputKind::Line, InputKind::Data};
     const int selected = choices()[0].selected;
+    if (isStrict(types[selected]) && outputs()[0].type != types[selected])
+        setLocal(0, {});  // byte đã nhập không đọc được như một số hay một state
     setInputType(0, types[selected], kinds[selected]);
     setInputType(next, types[selected], InputKind::Data);
     setOutputType(0, types[selected]);
@@ -44,7 +46,10 @@ std::string PreviousRoundNode::compute(const std::vector<bool>& connected, std::
     out[0] = given_ ? *given_ : inputValue(0);
     if (out[0].empty() && outputs()[0].type == ValueType::Number)
         out[0] = toBytes("0");
-    if (!connected[next])
+    if (outputs()[0].type == ValueType::State && out[0].empty()) {
+        setOutputState(0, OutputState::Waiting);  // không biết hình dạng nên không có giá trị mặc định
+        setStatus("Connect start");
+    } else if (!connected[next])
         setStatus("Connect next");
     else if (owner_ == 0)
         setStatus(repeatOff);

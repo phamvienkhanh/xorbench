@@ -172,15 +172,15 @@ bool Graph::undecided(NodeId id, std::set<NodeId>& seen) const
     return true;
 }
 
-// Output này đi tới (kể cả qua các node chuyển tiếp) một input bool hoặc number thì trả về kiểu đó, không thì None.
-ValueType Graph::shortTarget(NodeId id, int port) const
+// Output này đi tới (kể cả qua các node chuyển tiếp) một input chỉ nhận một kiểu thì trả về kiểu đó, không thì None.
+ValueType Graph::strictTarget(NodeId id, int port) const
 {
     for (const Link& l : linksFrom(id)) {
         if (l.fromPort != port)
             continue;
         const Node& target = *nodes_.at(l.to);
-        const ValueType type = target.forwards() ? shortTarget(l.to, l.toPort) : target.inputs()[l.toPort].type;
-        if (isShort(type))
+        const ValueType type = target.forwards() ? strictTarget(l.to, l.toPort) : target.inputs()[l.toPort].type;
+        if (isStrict(type))
             return type;
     }
     return ValueType::None;
@@ -201,6 +201,15 @@ bool Graph::suits(NodeId id, int port, ValueType from, std::set<NodeId>& changin
         return suitsTargets(port);
     if (!node.adaptsType())
         return canConvert(from, node.inputs()[port].type);
+    // Cổng logic đưa ra state thì phải còn một input là state.
+    if (!isStrict(from) && node.outputs()[0].type == ValueType::State && strictTarget(id, 0) == ValueType::State) {
+        bool other = false;
+        for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i)
+            if (const Link* link = i == port ? nullptr : linkTo(id, i); link != nullptr)
+                other = other || sourceType(link->from, link->fromPort) == ValueType::State;
+        if (!other)
+            return false;
+    }
     if (sameFamily(from, node.inputs()[port].type) || !changing.insert(id).second)
         return true;
     for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
@@ -227,13 +236,13 @@ bool Graph::compatible(const Link& link) const
     }
 
     // Chưa có nguồn: một port không thể vừa là bool vừa là number.
-    const ValueType to = target.forwards()     ? shortTarget(link.to, link.toPort)
+    const ValueType to = target.forwards()     ? strictTarget(link.to, link.toPort)
                          : undecided(link.to) ? ValueType::None
                                               : target.inputs()[link.toPort].type;
-    if (!isShort(to))
+    if (!isStrict(to))
         return true;
     const Origin source = origin(link.from, link.fromPort);
-    const ValueType other = shortTarget(source.id, source.port);
+    const ValueType other = strictTarget(source.id, source.port);
     return other == ValueType::None || other == to;
 }
 
@@ -297,7 +306,8 @@ void Graph::updateAdaptedTypes()
                 continue;
             if (type && !sameFamily(*type, source))
                 return node.outputs()[0].type;  // dây không hợp sẽ bị ngắt, xem dropHiddenLinks()
-            type = type && *type != source ? ValueType::Bytes : source;
+            const bool state = type == ValueType::State || source == ValueType::State;
+            type = state ? ValueType::State : type && *type != source ? ValueType::Bytes : source;
         }
         if (type || known.contains(id))
             return type;
@@ -314,7 +324,7 @@ void Graph::updateAdaptedTypes()
             }
             return found;
         };
-        const ValueType needed = shortTarget(id, 0);
+        const ValueType needed = strictTarget(id, 0);
         return needed != ValueType::None ? needed : target(id, 0);
     };
     // Node này đổi kiểu thì node kề nó có thể đổi theo; mỗi lượt đi được ít nhất một node.
@@ -328,6 +338,21 @@ void Graph::updateAdaptedTypes()
             const ValueType before = node->outputs()[0].type;
             node->adoptType(type.value_or(before), type.has_value());
             changed = changed || node->outputs()[0].type != before;
+        }
+    }
+    // Cổng đưa ra state nhận state ở input này và bytes ở input kia, nên kiểu của từng input theo dây của nó.
+    for (const auto& [id, node] : nodes_) {
+        if (!node->adaptsType() || node->outputs()[0].type != ValueType::State)
+            continue;
+        for (int i = 0; i < static_cast<int>(node->inputs_.size()); ++i) {
+            const Link* link = linkTo(id, i);
+            const bool state = link != nullptr && typeFrom(*link) == ValueType::State;
+            InputPort& input = node->inputs_[i];
+            if (state == (input.type == ValueType::State))
+                continue;
+            input.type = state ? ValueType::State : ValueType::Bytes;
+            input.kind = state ? InputKind::Data : InputKind::Hex;
+            node->dirty_ = true;
         }
     }
 }
@@ -349,9 +374,9 @@ void Graph::updateGroupTypes()
             return known->second;
         return input ? nodes_.at(id)->inputs_[port].type : nodes_.at(id)->outputs_[port].type;
     };
-    // Có nơi nhận bool hoặc number thì cả port phải là kiểu đó. unknown: có node nhận chưa rõ kiểu.
+    // Có nơi chỉ nhận một kiểu thì cả port phải là kiểu đó. unknown: có node nhận chưa rõ kiểu.
     const auto fromTargets = [&](NodeId id, int port, bool& unknown) {
-        ValueType best = shortTarget(id, port);
+        ValueType best = strictTarget(id, port);
         if (best != ValueType::None)
             return best;
         for (const Link& l : linksFrom(id)) {

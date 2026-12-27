@@ -230,6 +230,10 @@ void Editor::handleCanvasClick(ImVec2 origin)
                                                      theme_.hexCellWidth * worldScale(), worldScale(), 0, nodeHexRows)
                                          : std::nullopt) {
             clickHex(id, 0, *cell, true, hexColumns);
+        } else if (const auto state = graph_.linkTo(id, 0) == nullptr ? stateBody(node, theme_, layout.body, worldScale()) : std::nullopt;
+                   state && stateCellAt(theme_, state->shape, state->grid, layout.body.min, 0, state->rows, mouse, worldScale())) {
+            clickHex(id, 0, *stateCellAt(theme_, state->shape, state->grid, layout.body.min, 0, state->rows, mouse, worldScale()), true,
+                     state->grid.columns);
         } else if (node.body() != BodyKind::Group && renamable(id) && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)
                    && mouse.y < layout.frame.min.y + theme_.headerHeight * worldScale()) {
             startRename(id);

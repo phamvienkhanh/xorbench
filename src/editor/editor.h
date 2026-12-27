@@ -300,6 +300,7 @@ private:
     std::string actionTarget(NodeId id) const;
     void drawGroupPorts(NodeId id, Node& end);
     void drawHexGrid(NodeId id, bool input, int port, const Bytes& data, bool editable, float height);
+    void drawStateGrid(NodeId id, int output, const Bytes& value, bool editable, float height);
     void drawCanvas();
     void handleCanvasClick(ImVec2 origin);
     void handleContextClick(ImVec2 origin);
@@ -368,6 +369,7 @@ private:
     void unpackMarks(const std::string& layout);
     void drawByteGrid(const char* name, const Bytes& data, const Bytes* other, bool second, ImVec2 size);
     const Bytes& portData(NodeId id, bool input, int port) const;
+    const SharedBytes& plainValue(NodeId id, bool input, int port) const;
     void jumpTo(std::size_t begin, std::size_t size);
     void applyTheme();
     void drawProjectPrompt();
@@ -464,6 +466,7 @@ private:
     void restorePlaced(const std::vector<ProjectNode>& nodes);
     void handleKeys();
     void handleHexKeys(Node& node);
+    void handleStateKeys(Node& node);
     void clickHex(NodeId id, int input, std::size_t index, bool follow, int columns);
     void openDialog(NodeId id, int input);
     void pollDialog();
@@ -525,6 +528,8 @@ private:
     std::optional<Link> wireUnder_;    // dây dưới con trỏ ở frame trước
     std::optional<Link> menuWire_;     // dây đang mở menu
     std::optional<PortHover> menuPort_;   // port đang mở menu
+    // Dữ liệu của các state đang xem, đã bỏ phần ghi hình dạng: giá trị gốc rồi tới dữ liệu. Xem plainValue().
+    mutable std::map<std::tuple<NodeId, bool, int>, std::pair<SharedBytes, SharedBytes>> plainStates_;
     std::map<std::pair<NodeId, int>, SharedBytes> remembered_;  // giá trị đã nhớ của output, để xem sau đó nó đổi gì
     std::optional<PortRef> compareWith_;  // output đã chọn để so với một output khác
     NodeId changing_ = 0;              // node sẽ đổi sang loại chọn từ menu

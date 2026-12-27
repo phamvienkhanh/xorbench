@@ -106,7 +106,7 @@ bool Editor::comparable(const PortRef& a, const PortRef& b) const
     const NodeView viewB = viewOf(placedOf(b.node));
     if (!watchable(viewA, a.port) || !watchable(viewB, b.port))
         return false;
-    const auto data = [](ValueType type) { return type == ValueType::Bytes || type == ValueType::Text; };
+    const auto data = [](ValueType type) { return type == ValueType::Bytes || type == ValueType::Text || type == ValueType::State; };
     const ValueType typeA = portType(viewA, false, a.port);
     const ValueType typeB = portType(viewB, false, b.port);
     return (data(typeA) && data(typeB)) || (typeA == ValueType::Number && typeB == ValueType::Number);
@@ -151,7 +151,7 @@ void Editor::drawPortMenu()
         const NodeView view = viewOf(placedOf(box));
         const Node& node = input ? view.in : view.out;
         const NodeId id = input ? view.inputId : view.outputId;
-        const Bytes& value = input ? node.inputValue(port) : node.outputValue(port);
+        const Bytes& value = portData(id, input, port);
         ImGui::TextDisabled("%s", (input ? node.inputs()[port].shownName() : node.outputs()[port].shownName()).c_str());
         if (ImGui::MenuItem("Inspect data", nullptr, false, !value.empty()))
             openViewer({ViewerKind::Bytes, id, input, port}, portType(view, input, port) == ValueType::Text ? BytesPage::Text : BytesPage::Bytes);
@@ -178,7 +178,7 @@ void Editor::drawPortMenu()
                 notify("Now right-click the other output and choose Compare", false);
             }
             if (ImGui::MenuItem("Remember this value", nullptr, false, !value.empty()))
-                remembered_[{id, port}] = node.sharedOutput(port);
+                remembered_[{id, port}] = plainValue(id, false, port);
             if (const ValueType type = portType(view, false, port);
                 ImGui::MenuItem("Keep this value in a new node", nullptr, false,
                                 !value.empty() && value.size() <= std::size_t{16} << 20 && (type == ValueType::Bytes || type == ValueType::Text)))

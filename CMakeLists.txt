@@ -39,6 +39,7 @@ add_library(xorbench_core STATIC
     src/core/evaluator.cpp
     src/core/group_end.cpp
     src/core/round.cpp
+    src/core/state.cpp
     src/core/port_help.cpp
     src/core/node_search.cpp
     src/core/round_table.cpp
@@ -86,6 +87,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/chacha.cpp
     src/nodes/pkey.cpp
     src/nodes/rsa.cpp
+    src/nodes/state.cpp
     src/nodes/ec.cpp
     src/nodes/curve25519.cpp
     src/nodes/registry.cpp
@@ -163,6 +165,7 @@ if(BUILD_TESTING)
         tests/logic_tests.cpp
         tests/project_tests.cpp
         tests/repeat_tests.cpp
+        tests/state_tests.cpp
     )
     target_include_directories(xorbench_tests SYSTEM PRIVATE ${JSON_DIR})
     target_link_libraries(xorbench_tests PRIVATE xorbench_nodes xorbench_project)

@@ -87,6 +87,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Strings", "Readable text inside data", "Misc", NodeIcon::Strings, make<StringsNode>},
         {"Detect", "Guess the format of data", "Misc", NodeIcon::Detect, make<DetectNode>},
         {"Randomness", "Does data look random", "Analysis", NodeIcon::Randomness, make<RandomnessNode>},
+        {"State", "Array or matrix of words", "Design", NodeIcon::State, make<StateNode>},
     };
     return types;
 }

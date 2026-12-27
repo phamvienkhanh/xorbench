@@ -10,7 +10,8 @@
 // Mọi giá trị đi qua dây đều là một dãy byte; kiểu của port cho biết cách hiểu nó.
 // Bytes và Text nối được với nhau theo cả hai chiều, dữ liệu giữ nguyên từng byte.
 // Bool nối vào Bytes hoặc Text thì thành chữ "true"/"false"; Number thì thành chữ số thập phân.
-// Port Bool chỉ nhận Bool, port Number chỉ nhận Number.
+// State nối vào Bytes hoặc Text thì còn lại dữ liệu, không có hình dạng.
+// Port Bool, Number và State chỉ nhận đúng kiểu của nó.
 using Bytes = std::vector<std::uint8_t>;
 // Giá trị trên dây không đổi sau khi tạo ra, nên các node và các luồng dùng chung một bản thay vì chép.
 using SharedBytes = std::shared_ptr<const Bytes>;
@@ -26,6 +27,7 @@ enum class ValueType {
     Text,  // UTF-8
     Bool,  // một byte 0 hoặc 1; rỗng = chưa có kết quả
     Number,  // số nguyên viết bằng chữ số thập phân; rỗng = chưa có kết quả
+    State,  // mảng hoặc ma trận, xem core/state.h; rỗng = chưa có kết quả
     None,  // port của nhóm chưa nối vào đâu nên chưa biết kiểu
 };
 
@@ -59,7 +61,13 @@ inline bool isShort(ValueType type)
     return type == ValueType::Bool || type == ValueType::Number;
 }
 
-// Text và bytes coi như cùng kiểu.
+// Port kiểu này không nhận kiểu khác.
+inline bool isStrict(ValueType type)
+{
+    return isShort(type) || type == ValueType::State;
+}
+
+// Text, bytes và state coi như cùng kiểu: đều là một dãy byte.
 inline bool sameFamily(ValueType a, ValueType b)
 {
     return a == b || (!isShort(a) && !isShort(b));
@@ -67,13 +75,10 @@ inline bool sameFamily(ValueType a, ValueType b)
 
 inline bool canConvert(ValueType from, ValueType to)
 {
-    return from == to || from == ValueType::None || (to != ValueType::Bool && to != ValueType::Number);
+    return from == to || from == ValueType::None || !isStrict(to);
 }
 
-inline SharedBytes convert(const SharedBytes& value, ValueType from, ValueType to)
-{
-    return from == ValueType::Bool && to != ValueType::Bool ? share(toBytes(boolText(*value))) : value;
-}
+SharedBytes convert(const SharedBytes& value, ValueType from, ValueType to);
 
 // "1 byte", "16 bytes".
 inline std::string byteCount(std::size_t n)

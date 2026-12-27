@@ -1,4 +1,5 @@
 #include "editor/editor.h"
+#include "editor/state_edit.h"
 
 #include <algorithm>
 #include <cfloat>
@@ -432,12 +433,77 @@ void Editor::clickHex(NodeId id, int input, std::size_t index, bool follow, int 
 {
     const bool extend = ImGui::GetIO().KeyShift && hex_.left == id && hex_.input == input;
     hex_ = {id, input, hex_.cursor, follow, columns};
+    if (graph_.find(id)->body() == BodyKind::State) {
+        hex_.cursor = {index, -1};
+        return;
+    }
     moveHex(graph_.find(id)->inputs()[input].local.size(), hex_.cursor, index, extend);
 }
 
 // Phím khi con trỏ đang ở trong một lưới hex nhập được.
+// Nhập vào lưới của node State.
+void Editor::handleStateKeys(Node& node)
+{
+    const std::optional<StateShape> shape = shapeOf(node.outputValue(0));
+    if (!shape)
+        return;
+    const ImGuiIO& io = ImGui::GetIO();
+    HexCursor& cursor = hex_.cursor;
+    const auto last = static_cast<std::size_t>(shape->size()) - 1;
+    const auto columns = static_cast<std::size_t>(hex_.columns);
+    std::optional<std::size_t> target;
+    if (ImGui::IsKeyPressed(ImGuiKey_LeftArrow))
+        target = cursor.index - std::min<std::size_t>(cursor.index, 1);
+    else if (ImGui::IsKeyPressed(ImGuiKey_RightArrow))
+        target = cursor.index + 1;
+    else if (ImGui::IsKeyPressed(ImGuiKey_UpArrow))
+        target = cursor.index >= columns ? cursor.index - columns : cursor.index;
+    else if (ImGui::IsKeyPressed(ImGuiKey_DownArrow))
+        target = cursor.index + columns <= last ? cursor.index + columns : cursor.index;
+    else if (ImGui::IsKeyPressed(ImGuiKey_Home))
+        target = 0;
+    else if (ImGui::IsKeyPressed(ImGuiKey_End))
+        target = last;
+    if (target) {
+        cursor = {std::min(*target, last), -1};
+        hex_.follow = true;
+        return;
+    }
+
+    Bytes data = stateData(node.outputValue(0));
+    bool changed = false;
+    if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_C, false)) {
+        ImGui::SetClipboardText(stateText(*shape, data, shape->matrix ? shape->cols : hex_.columns).c_str());
+        return;
+    }
+    if (io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_V, false)) {
+        const char* text = ImGui::GetClipboardText();
+        changed = pasteState(*shape, data, cursor, text != nullptr ? text : "");
+        if (!changed)
+            notify("The clipboard does not hold elements of this size", true);
+    } else if (ImGui::IsKeyPressed(ImGuiKey_Backspace)) {
+        changed = backspaceState(*shape, data, cursor);
+    } else if (ImGui::IsKeyPressed(ImGuiKey_Delete)) {
+        changed = cursor.index <= last;
+        if (changed)
+            setStateElement(*shape, data, shape->elementOf(static_cast<int>(cursor.index)), 0);
+        cursor.nibble = -1;
+    } else if (!io.KeyCtrl) {
+        for (const ImWchar c : io.InputQueueCharacters)
+            changed |= typeState(*shape, data, cursor, c);
+    }
+    if (!changed)
+        return;
+    node.setLocal(0, std::move(data));
+    hex_.follow = true;
+}
+
 void Editor::handleHexKeys(Node& node)
 {
+    if (node.body() == BodyKind::State) {
+        handleStateKeys(node);
+        return;
+    }
     const ImGuiIO& io = ImGui::GetIO();
     HexCursor& cursor = hex_.cursor;
     const Bytes& local = node.inputs()[hex_.input].local;

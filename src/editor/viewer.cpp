@@ -83,10 +83,24 @@ std::string Editor::viewerTitle() const
 // Dữ liệu của một input (nối dây thì lấy từ dây) hoặc một output.
 const Bytes& Editor::portData(NodeId id, bool input, int port) const
 {
+    if (!input || graph_.linkTo(id, port) != nullptr)
+        return *plainValue(id, input, port);
+    return graph_.nodes().at(id)->inputs()[port].local;
+}
+
+// Giá trị của một input đang nối hoặc một output, với state thì chỉ còn dữ liệu. Giá trị chưa đổi thì trả về cùng một bản.
+const SharedBytes& Editor::plainValue(NodeId id, bool input, int port) const
+{
     const Node& node = *graph_.nodes().at(id);
-    if (!input)
-        return node.outputValue(port);
-    return graph_.linkTo(id, port) != nullptr ? node.inputValue(port) : node.inputs()[port].local;
+    const SharedBytes& value = input ? node.sharedInput(port) : node.sharedOutput(port);
+    if ((input ? node.inputs()[port].type : node.outputs()[port].type) != ValueType::State)
+        return value;
+    auto& [from, plain] = plainStates_[{id, input, port}];
+    if (from != value) {
+        from = value;
+        plain = convert(value, ValueType::State, ValueType::Bytes);
+    }
+    return plain;
 }
 
 void Editor::jumpTo(std::size_t begin, std::size_t size)
@@ -125,8 +139,7 @@ void Editor::drawByteViewer()
 // Giữ dữ liệu đang xem cho việc chạy nền, kể cả khi node đổi hoặc bị xóa.
 SharedBytes Editor::keepViewed(const Bytes& data) const
 {
-    const Node& node = *graph_.nodes().at(viewer_->node);
-    const SharedBytes& kept = viewer_->input ? node.sharedInput(viewer_->port) : node.sharedOutput(viewer_->port);
+    const SharedBytes& kept = plainValue(viewer_->node, viewer_->input, viewer_->port);
     return kept && kept->data() == data.data() ? kept : share(Bytes(data));
 }
 

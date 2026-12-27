@@ -7,7 +7,7 @@ namespace {
 // Luật nối dây đầy đủ nằm trong Graph::connect(); đây chỉ để chọn port.
 bool fits(ValueType from, ValueType to)
 {
-    return from == to || from == ValueType::None || to == ValueType::None || (!isShort(from) && !isShort(to));
+    return from == to || from == ValueType::None || to == ValueType::None || (!isStrict(from) && !isStrict(to));
 }
 
 // Thiết lập trùng tên thì giữ. Lựa chọn quyết định port nào hiện nên phải đặt trước khi ghép port.

@@ -12,6 +12,7 @@ int main()
     projectTests();
     historyTests();
     canvasTests();
+    stateTests();
     fs::remove_all(tempDir());
     if (failures == 0)
         std::puts("all tests passed");

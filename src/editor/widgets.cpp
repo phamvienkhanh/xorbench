@@ -82,6 +82,70 @@ std::optional<std::size_t> hexCellAt(const Theme& theme, ImVec2 mouse, ImVec2 or
     return first + static_cast<std::size_t>(static_cast<int>(y) * columns + static_cast<int>(x));
 }
 
+float stateCellWidth(const Theme& theme, const StateShape& shape)
+{
+    return theme.hexCellWidth * (0.28f + 0.36f * static_cast<float>(shape.digits()));
+}
+
+StateGrid stateGrid(const Theme& theme, const StateShape& shape, float width, float scale, bool labels)
+{
+    const float least = stateCellWidth(theme, shape) * scale;
+    const float label = labels ? 34.0f * scale : 0.0f;
+    const float room = std::max(width - label, least);
+    int columns = shape.cols;
+    if (!shape.matrix) {
+        columns = 1;
+        while (columns < 64 && columns < shape.size() && least * static_cast<float>(columns * 2) <= room)
+            columns *= 2;
+    }
+    return {columns, (shape.size() + columns - 1) / columns, std::clamp(room / static_cast<float>(columns), least, least * 1.8f), label};
+}
+
+void drawStateRows(ImDrawList* draw, const Theme& theme, const StateShape& shape, const Bytes& data, const StateGrid& grid, ImVec2 origin,
+                   int first, int rows, const HexCursor* cursor, bool enabled, float scale)
+{
+    const float cellHeight = theme.hexCellHeight * scale;
+    const float fontSize = theme.textSize * scale;
+    ImFont* font = ImGui::GetFont();
+    for (int row = first; row < std::min(first + rows, grid.rows); ++row) {
+        const float y = origin.y + static_cast<float>(row - first) * cellHeight;
+        if (grid.labelWidth > 0)
+            draw->AddText(font, fontSize, ImVec2(origin.x, y + 2.0f * scale), theme.previewText,
+                          std::to_string(shape.matrix ? row : row * grid.columns).c_str());
+        for (int column = 0; column < grid.columns; ++column) {
+            const int cell = row * grid.columns + column;
+            if (cell >= shape.size())
+                break;
+            const ImVec2 min(origin.x + grid.labelWidth + static_cast<float>(column) * grid.cellWidth, y);
+            const ImVec2 max(min.x + grid.cellWidth - scale, y + cellHeight - scale);
+            draw->AddRectFilled(min, max, theme.previewBg, 3.0f * scale);
+            const std::string text = elementText(shape, data, shape.elementOf(cell));
+            const ImVec2 size = font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, text.c_str());
+            const ImVec2 at((min.x + max.x - size.x) * 0.5f, (min.y + max.y - size.y) * 0.5f);
+            draw->AddText(font, fontSize, at, enabled ? theme.titleText : theme.previewText, text.c_str());
+            if (cursor == nullptr || cursor->index != static_cast<std::size_t>(cell))
+                continue;
+            draw->AddRect(min, max, theme.borderSelected, 3.0f * scale, scale);
+            // Gạch dưới chữ số sẽ gõ tiếp.
+            const auto typed = static_cast<std::size_t>(std::max(cursor->nibble, 0));
+            const float left = at.x + font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, text.substr(0, typed).c_str()).x;
+            const float right = at.x + font->CalcTextSizeA(fontSize, FLT_MAX, 0.0f, text.substr(0, typed + 1).c_str()).x;
+            draw->AddLine(ImVec2(left, max.y - 2.0f * scale), ImVec2(right, max.y - 2.0f * scale), theme.borderSelected, scale);
+        }
+    }
+}
+
+std::optional<std::size_t> stateCellAt(const Theme& theme, const StateShape& shape, const StateGrid& grid, ImVec2 origin, int first, int rows,
+                                       ImVec2 mouse, float scale)
+{
+    const float x = (mouse.x - origin.x - grid.labelWidth) / grid.cellWidth;
+    const float y = (mouse.y - origin.y) / (theme.hexCellHeight * scale);
+    if (x < 0 || y < 0 || x >= static_cast<float>(grid.columns) || y >= static_cast<float>(rows))
+        return std::nullopt;
+    const int cell = (first + static_cast<int>(y)) * grid.columns + static_cast<int>(x);
+    return cell < shape.size() ? std::optional(static_cast<std::size_t>(cell)) : std::nullopt;
+}
+
 std::string ellipsizeStart(const std::string& text, float fontSize, float width)
 {
     if (text.size() <= 512 && textWidth(text, fontSize) <= width)
@@ -155,6 +219,8 @@ std::string lineText(const Bytes& data, ValueType type)
 {
     if (isShort(type))
         return shortText(type, data);
+    if (type == ValueType::State)
+        return shapeOf(data) ? lineText(stateData(data), ValueType::Bytes) : "no result";
     if (data.empty())
         return "0 bytes";
     const Bytes start(data.begin(), data.begin() + static_cast<std::ptrdiff_t>(std::min<std::size_t>(data.size(), 48)));
@@ -479,6 +545,16 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.38f, 0.30f), at(0.50f, 0.42f));
         stroke(at(0.62f, 0.30f), at(0.50f, 0.42f));
         break;
+    case NodeIcon::State: {
+        // Ma trận: hai dấu ngoặc vuông quanh bốn phần tử.
+        const ImVec2 left[] = {at(0.34f, 0.18f), at(0.20f, 0.18f), at(0.20f, 0.82f), at(0.34f, 0.82f)};
+        const ImVec2 right[] = {at(0.66f, 0.18f), at(0.80f, 0.18f), at(0.80f, 0.82f), at(0.66f, 0.82f)};
+        draw->AddPolyline(left, 4, ink, line);
+        draw->AddPolyline(right, 4, ink, line);
+        for (const ImVec2 dot : {at(0.40f, 0.38f), at(0.60f, 0.38f), at(0.40f, 0.62f), at(0.60f, 0.62f)})
+            draw->AddCircleFilled(dot, size * 0.06f, ink);
+        break;
+    }
     case NodeIcon::Patch:
         // Miếng băng dán chéo: hai đầu đặc, giữa rỗng.
         draw->AddLine(at(0.18f, 0.82f), at(0.38f, 0.62f), ink, size * 0.34f);

@@ -32,6 +32,8 @@ std::string ellipsizeEnd(const std::string& text, float fontSize, float width)
 namespace {
 
 constexpr int nodeTextLines = 3;
+constexpr int nodeStateRows = 8;
+constexpr float widestState = 460.0f;  // node không tự rộng ra quá mức này
 
 // Output để xem trước: cái đầu tiên không nằm ở nhánh bị tắt.
 int previewOutput(const Node& node)
@@ -123,13 +125,26 @@ void drawNote(ImDrawList* draw, const Theme& theme, const Node& note, const Node
     draw->PopClipRect();
 }
 
+std::optional<StateBody> stateBody(const Node& node, const Theme& theme, const Box& body, float scale)
+{
+    const std::optional<StateShape> shape = node.body() == BodyKind::State ? shapeOf(node.outputValue(0)) : std::nullopt;
+    if (!shape)
+        return std::nullopt;
+    const bool wraps = !shape->matrix && static_cast<float>(shape->size()) * stateCellWidth(theme, *shape) * scale > body.max.x - body.min.x;
+    const StateGrid grid = stateGrid(theme, *shape, body.max.x - body.min.x, scale, wraps);
+    return StateBody{*shape, grid, std::min(grid.rows, nodeStateRows)};
+}
+
 NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, float scale)
 {
     const Node& node = view.node;
     if (node.body() == BodyKind::Note)
         return layoutNote(node, theme, min, scale);
     const float pad = theme.padding * scale;
-    const float width = std::max(theme.nodeWidth, view.shape.width) * scale;
+    float least = theme.nodeWidth;
+    if (const auto shape = node.body() == BodyKind::State ? shapeOf(node.outputValue(0)) : std::nullopt; shape && shape->matrix)
+        least = std::clamp(static_cast<float>(shape->cols) * stateCellWidth(theme, *shape) + theme.padding * 2, least, widestState);
+    const float width = std::max(least, view.shape.width) * scale;
     const float textSize = theme.textSize * scale;
     const float rowHeight = theme.rowHeight * scale;
     const float kindTop = min.y + theme.headerHeight * scale + pad * 0.6f;
@@ -180,6 +195,13 @@ NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, floa
         y += textSize + pad * 0.5f;
         layout.body = box(nodeHexRows * theme.hexCellHeight * scale);
         break;
+    case BodyKind::State: {
+        layout.countTop = y;
+        y += textSize + pad * 0.5f;
+        const auto state = stateBody(node, theme, {ImVec2(min.x + pad, y), ImVec2(min.x + width - pad, y)}, scale);
+        layout.body = box(static_cast<float>(state ? state->rows : 1) * theme.hexCellHeight * scale);
+        break;
+    }
     case BodyKind::Text:
         layout.body = box(nodeTextLines * textSize + pad * 2);
         break;
@@ -265,6 +287,9 @@ void drawPort(ImDrawList* draw, const Theme& theme, ImVec2 c, ValueType type, bo
     if (type == ValueType::Bytes || type == ValueType::None) {
         draw->AddCircleFilled(c, r, fill);
         draw->AddCircle(c, r, color, 0, line);
+    } else if (type == ValueType::State) {
+        draw->AddNgonFilled(c, r * 1.15f, fill, 6);
+        draw->AddNgon(c, r * 1.15f, color, 6, line);
     } else if (type == ValueType::Bool) {
         const float h = r * 1.2f;
         const ImVec2 points[] = {offset(c, 0, -h), offset(c, h, 0), offset(c, 0, h), offset(c, -h, 0)};
@@ -336,9 +361,11 @@ void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
                           shortColor(theme, type, node.outputValue(shown)), text.c_str());
             break;
         }
-        const std::string count = byteCount(node.outputValue(shown).size());
+        const bool state = type == ValueType::State;
+        const std::optional<StateShape> shape = state ? shapeOf(node.outputValue(shown)) : std::nullopt;
+        const std::string count = shape ? shape->text() : state ? "no result" : byteCount(node.outputValue(shown).size());
         draw->AddText(font, textSize, ImVec2(body.min.x, layout.countTop), theme.labelText, count.c_str());
-        const std::string text = previewText(node.outputValue(shown), type, (layout.frame.max.x - layout.frame.min.x) / (theme.nodeWidth * scale));
+        const std::string text = previewText(state ? stateData(node.outputValue(shown)) : node.outputValue(shown), type, (layout.frame.max.x - layout.frame.min.x) / (theme.nodeWidth * scale));
         draw->AddText(font, textSize, offset(body.min, pad, (body.max.y - body.min.y - textSize) * 0.5f),
                       theme.previewText, text.c_str(), nullptr, 0.0f, &clip);
         break;
@@ -356,6 +383,20 @@ void drawBody(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
         const std::string count = byteCount(data.size());
         draw->AddText(font, textSize, ImVec2(body.min.x, layout.countTop), theme.labelText, count.c_str());
         drawHexRows(draw, theme, body.min, theme.hexCellWidth * scale, scale, data, 0, nodeHexRows, state.hex, !linked);
+        break;
+    }
+    case BodyKind::State: {
+        const auto shown = stateBody(node, theme, body, scale);
+        if (!shown)
+            break;
+        std::string count = byteCount(shown->shape.bytes());
+        if (shown->rows < shown->grid.rows)
+            count += ", first " + std::to_string(shown->rows) + " rows";
+        draw->AddText(font, textSize, ImVec2(body.min.x, layout.countTop), theme.labelText, count.c_str());
+        draw->PushClipRect(body.min, body.max, true);  // ma trận rộng thì các cột cuối bị khuất, xem đủ ở panel
+        drawStateRows(draw, theme, shown->shape, stateData(node.outputValue(0)), shown->grid, body.min, 0, shown->rows,
+                      state.hex, graph.linkTo(id, 0) == nullptr, scale);
+        draw->PopClipRect();
         break;
     }
     case BodyKind::Text: {

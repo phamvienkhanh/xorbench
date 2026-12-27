@@ -41,6 +41,7 @@ void portLabel(const Theme& theme, const std::string& name, ValueType valueType,
     const char* type = valueType == ValueType::Text     ? "text"
                        : valueType == ValueType::Bool   ? "bool"
                        : valueType == ValueType::Number ? "number"
+                       : valueType == ValueType::State  ? "state"
                        : valueType == ValueType::None   ? "no type"
                                                         : "bytes";
     ImGui::Spacing();
@@ -196,6 +197,8 @@ void Editor::drawInput(NodeId id, Node& node, int i, float height)
             ImGui::TextDisabled("Kept for the next round");
         else if (isShort(input.type))
             shortLine(theme_, input.type, node.inputValue(i));
+        else if (input.type == ValueType::State)
+            ImGui::TextDisabled("%s", !linked ? "Connect a State node" : shapeOf(node.inputValue(i)) ? shapeOf(node.inputValue(i))->text().c_str() : "No result yet");
         else
             ImGui::TextDisabled("%s", byteCount(node.inputValue(i).size()).c_str());
         break;
@@ -300,6 +303,60 @@ void Editor::drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node&
     ImGui::TextWrapped("Every round does the same work. Add a Previous Round or Round Number node inside the group, "
                        "or join all rounds.");
     ImGui::PopStyleColor();
+}
+
+// Hình dạng và lưới của một state. editable: đang gõ thẳng vào node State, dữ liệu là input đầu tiên của nó.
+void Editor::drawStateGrid(NodeId id, int output, const Bytes& value, bool editable, float height)
+{
+    const std::optional<StateShape> shape = shapeOf(value);
+    if (!shape) {
+        ImGui::TextDisabled("No result yet");
+        return;
+    }
+    ImGui::TextDisabled("%s, %s", shape->text().c_str(), byteCount(shape->bytes()).c_str());
+    const char* label = "Inspect";
+    ImGui::SameLine(ImGui::GetContentRegionMax().x - ImGui::CalcTextSize(label).x);
+    if (ImGui::TextLink(label))
+        openViewer({ViewerKind::Bytes, id, false, output});
+    ImGui::SetItemTooltip("Search, jump and read values in a large window");
+    const float gridHeight = std::max(height - ImGui::GetTextLineHeightWithSpacing() - ImGui::GetStyle().ItemSpacing.y, 80.0f * scale_);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, theme_.nodeBg);
+    ImGui::BeginChild("state", ImVec2(0, gridHeight), ImGuiChildFlags_Borders, ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+    const StateGrid grid = stateGrid(theme_, *shape, ImGui::GetContentRegionAvail().x, scale_, true);
+    const float cellHeight = theme_.hexCellHeight * scale_;
+    const bool focused = editable && hex_.node == id;
+    if (focused && hex_.follow) {
+        const float top = static_cast<float>(hex_.cursor.index / static_cast<std::size_t>(grid.columns)) * cellHeight;
+        const float visible = ImGui::GetWindowHeight() - 16.0f * scale_;
+        if (top < ImGui::GetScrollY())
+            ImGui::SetScrollY(top);
+        else if (top + cellHeight > ImGui::GetScrollY() + visible)
+            ImGui::SetScrollY(top + cellHeight - visible);
+        hex_.follow = false;
+    }
+    const Bytes data = stateData(value);
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0, 0));
+    ImGuiListClipper clipper;
+    clipper.Begin(grid.rows, cellHeight);
+    while (clipper.Step()) {
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        const int rows = clipper.DisplayEnd - clipper.DisplayStart;
+        if (rows <= 0)
+            continue;
+        ImGui::PushID(clipper.DisplayStart);
+        ImGui::InvisibleButton("rows", ImVec2(grid.labelWidth + grid.cellWidth * static_cast<float>(grid.columns), cellHeight * static_cast<float>(rows)));
+        if (editable && ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+            if (const auto cell = stateCellAt(theme_, *shape, grid, at, clipper.DisplayStart, rows, ImGui::GetMousePos(), scale_))
+                clickHex(id, 0, *cell, false, grid.columns);
+        ImGui::PopID();
+        drawStateRows(ImGui::GetWindowDrawList(), theme_, *shape, data, grid, at, clipper.DisplayStart, rows, focused ? &hex_.cursor : nullptr,
+                      editable, scale_);
+    }
+    ImGui::PopStyleVar();
+    ImGui::EndChild();
 }
 
 // Số byte và lưới hex. height tính cả dòng số byte và khoảng cách phía dưới.

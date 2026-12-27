@@ -1,5 +1,16 @@
 #include "core/value.h"
 
+#include "core/state.h"
+
+SharedBytes convert(const SharedBytes& value, ValueType from, ValueType to)
+{
+    if (from == to)
+        return value;
+    if (from == ValueType::Bool)
+        return share(toBytes(boolText(*value)));
+    return from == ValueType::State ? share(stateData(*value)) : value;
+}
+
 std::size_t charSize(const Bytes& b, std::size_t i)
 {
     const std::uint8_t c = b[i];
