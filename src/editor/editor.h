@@ -252,6 +252,7 @@ private:
     void insertInto(NodeId id, const Link& link);
     bool addMenuItem(int type, const char* shortcut);
     void addFromMenu(int type);
+    void offerTypes(NodeId id);
     void drawFooter();
     void drawProjectMenu(ImVec2 corner);
     void drawSettings();
@@ -418,9 +419,10 @@ private:
     ImVec2 pointer_;                     // con trỏ chuột, hoặc giữa canvas nếu chuột ở ngoài, tọa độ world
     std::optional<Link> wireUnder_;    // dây dưới con trỏ ở frame trước
     std::optional<Link> menuWire_;     // dây đang mở menu
+    NodeId changing_ = 0;              // node sẽ đổi sang loại chọn từ menu
     std::optional<Link> addInto_;      // dây sẽ nhận node sắp thêm từ menu vào giữa
     std::optional<WireDrag> addWire_;  // dây chờ nối vào node sắp thêm từ menu
-    std::vector<int> addPorts_;        // với addWire_ và addInto_: port nối được của từng loại node, -1 = không có
+    std::vector<int> addPorts_;        // với addWire_, addInto_ và changing_: port nối được của từng loại node, -1 = không có
     ImVec2 addPos_;                      // chỗ đặt node chọn từ menu trên nền canvas, tọa độ world
 
     bool libraryCollapsed_ = false;

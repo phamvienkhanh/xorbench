@@ -30,6 +30,7 @@
 #include "editor/wire.h"
 #include "nodes/nodes.h"
 #include "project/arrange.h"
+#include "project/change_type.h"
 #include "project/drafts.h"
 #include "project/group.h"
 #include "project/history.h"
@@ -4313,6 +4314,59 @@ void testLibrary()
 }
 
 // Bản sao của Write File không tự ghi file.
+void testChangeType()
+{
+    Bench bench;
+    Graph& graph = bench.graph;
+    const auto& types = builtinNodes();
+    const NodeId data = bench.add("Text");
+    const NodeId key = bench.add("Random");
+    const NodeId encrypt = bench.add("AES Encrypt", 300);
+    const NodeId hash = bench.add("Hash", 600);
+    graph.find(data)->setLocal(0, toBytes("secret text"));
+    graph.find(key)->runAction();
+    graph.find(encrypt)->setName("Seal");
+    const auto portOf = [](const auto& ports, const std::string& name) {
+        return static_cast<int>(std::find_if(ports.begin(), ports.end(), [&](const auto& p) { return p.name == name; }) - ports.begin());
+    };
+    const auto in = [&](NodeId id, const std::string& name) { return portOf(graph.find(id)->inputs(), name); };
+    const auto out = [&](NodeId id, const std::string& name) { return portOf(graph.find(id)->outputs(), name); };
+    CHECK(graph.connect(data, 0, encrypt, in(encrypt, "plaintext")) && graph.connect(key, 0, encrypt, in(encrypt, "key")));
+    CHECK(graph.connect(encrypt, out(encrypt, "ciphertext"), hash, 0));
+    bench.record();
+
+    const auto can = [&](NodeId id, const std::string& name) { return canChangeType(graph, id, types[typeNamed(name)].make()); };
+    CHECK(can(encrypt, "ChaCha20 Encrypt") && can(encrypt, "HMAC") && !can(encrypt, "AES Encrypt"));
+    CHECK(!can(encrypt, "Text") && !can(encrypt, "Compare") && !can(encrypt, "Note"));  // thiếu input, output là bool
+    CHECK(graph.nodes().size() == 4 && graph.links().size() == 3);
+
+    // Node mới đúng chỗ cũ, giữ tên, dây vào đúng port cùng tên.
+    const TypeChange change = changeType(graph, bench.placed, encrypt, typeNamed("ChaCha20 Encrypt"), types);
+    const NodeId sealed = change.id;
+    CHECK(change.lost == 0 && graph.find(encrypt) == nullptr && graph.find(sealed)->name() == "Seal");
+    CHECK(bench.placed.size() == 4 && bench.placed[2].id == sealed && bench.placed[2].x == 300);
+    CHECK(graph.linkTo(sealed, in(sealed, "plaintext"))->from == data && graph.linkTo(sealed, in(sealed, "key"))->from == key);
+    CHECK(graph.linkTo(hash, 0)->from == sealed && graph.linkTo(hash, 0)->fromPort == out(sealed, "ciphertext"));
+    bench.record();
+    bench.undo();
+    CHECK(graph.find(encrypt) != nullptr && graph.find(sealed) == nullptr && graph.links().size() == 3);
+    bench.redo();
+    CHECK(graph.find(sealed) != nullptr && graph.links().size() == 3);
+
+    // Giá trị gõ tay đi theo, kể cả khi port khác tên; lựa chọn cùng tên cũng vậy.
+    const NodeId hex = changeType(graph, bench.placed, data, typeNamed("Hex"), types).id;
+    evaluate(graph);
+    CHECK(graph.find(hex)->outputValue(0) == toBytes("secret text") && graph.linkTo(sealed, in(sealed, "plaintext"))->from == hex);
+    const NodeId encode = bench.add("Encode");
+    choose(*graph.find(encode), "Hex");
+    const std::string format = graph.find(encode)->choices()[0].value();
+    const NodeId decode = changeType(graph, bench.placed, encode, typeNamed("Decode"), types).id;
+    CHECK(graph.find(decode)->choices()[0].value() == format);
+
+    // Không đủ chỗ thì dây bị bỏ và được đếm.
+    CHECK(changeType(graph, bench.placed, sealed, typeNamed("Text"), types).lost == 1);
+}
+
 void testCopyAutoWrite()
 {
     const fs::path out = tempDir() / "copy.bin";
@@ -5006,6 +5060,7 @@ int main()
     testGroupRandom();
     testGroupFiles();
     testCopyAutoWrite();
+    testChangeType();
     testLibrary();
     testDrafts();
     testAnalyze();

@@ -1104,6 +1104,7 @@ void Editor::applyProject(Project project)
     carried_.clear();
     addWire_.reset();
     addInto_.reset();
+    changing_ = 0;
     menuWire_.reset();
     wireUnder_.reset();
     palette_ = {};

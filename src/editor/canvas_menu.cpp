@@ -3,6 +3,7 @@
 #include "editor/node_view.h"
 #include "editor/widgets.h"
 #include "misc/cpp/imgui_stdlib.h"
+#include "project/change_type.h"
 #include "project/group.h"
 
 // Các menu mở bằng click phải trên canvas.
@@ -24,6 +25,7 @@ void Editor::handleContextClick(ImVec2 origin)
     addPos_ = ImVec2((mouse.x - origin.x) / worldScale(), (mouse.y - origin.y) / worldScale());
     addWire_.reset();
     addInto_.reset();
+    changing_ = 0;
     menuWire_ = wireUnder_;
     ImGui::OpenPopup(menuWire_ ? "wire_menu" : "add_menu");
 }
@@ -100,6 +102,15 @@ bool Editor::addMenuItem(int type, const char* shortcut)
 // Thêm node. Có dây đang chờ thì nối luôn, và đặt node sao cho port nằm đúng đầu dây.
 void Editor::addFromMenu(int type)
 {
+    if (changing_ != 0) {
+        std::vector<ProjectNode> nodes = projectNodes();
+        const TypeChange change = changeType(graph_, nodes, changing_, type, types_);
+        restorePlaced(nodes);
+        selection_ = {change.id};
+        if (change.lost > 0)
+            notify(std::to_string(change.lost) + (change.lost == 1 ? " wire does not fit" : " wires do not fit") + " the new node", true);
+        return;
+    }
     addNode(type, addPos_);
     Placed& added = placed_.back();
     if (addInto_) {
@@ -134,10 +145,12 @@ void Editor::drawAddMenu()
             ImGui::CloseCurrentPopup();
 
         const auto offered = [this](int type) {
-            return !types_[type].group.empty() && ((!addWire_ && !addInto_) || addPorts_[static_cast<std::size_t>(type)] >= 0);
+            return !types_[type].group.empty() && ((!addWire_ && !addInto_ && changing_ == 0) || addPorts_[static_cast<std::size_t>(type)] >= 0);
         };
         if (addSearch_.empty()) {
-            if (addWire_ || addInto_)
+            if (changing_ != 0)
+                ImGui::TextDisabled("Change to");
+            else if (addWire_ || addInto_)
                 ImGui::TextDisabled("Add a node to this wire");
             for (const std::string group : nodeGroups) {
                 bool any = false;
@@ -150,7 +163,7 @@ void Editor::drawAddMenu()
                         addMenuItem(i, nullptr);
                 ImGui::EndMenu();
             }
-            if (!addWire_ && !addInto_) {
+            if (!addWire_ && !addInto_ && changing_ == 0) {
                 ImGui::Separator();
                 if (ImGui::MenuItem("Arrange all", nullptr, false, graph_.nodes().size() > 1)) {
                     selection_.clear();
@@ -184,14 +197,26 @@ void Editor::drawAddMenu()
     } else {
         addWire_.reset();
         addInto_.reset();
+        changing_ = 0;
     }
     ImGui::PopStyleVar();
+}
+
+// Mở menu những loại node mà node này đổi sang được mà không mất dây nào.
+void Editor::offerTypes(NodeId id)
+{
+    changing_ = id;
+    addPorts_.clear();
+    for (const NodeType& type : types_)
+        addPorts_.push_back(!type.group.empty() && canChangeType(graph_, id, type.make()) ? 0 : -1);
+    ImGui::OpenPopup("add_menu");
 }
 
 void Editor::drawContextMenu()
 {
     // Canvas có padding bằng 0, menu thì không.
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(8.0f * scale_, 8.0f * scale_));
+    NodeId change = 0;
     if (ImGui::BeginPopup("node_menu")) {
         const bool linked = std::any_of(graph_.links().begin(), graph_.links().end(), [this](const Link& l) {
             return touches(l, selection_);
@@ -220,8 +245,12 @@ void Editor::drawContextMenu()
             collapseSelected();
         if (selection_.size() == 1 && renamable(*selection_.begin()) && ImGui::MenuItem("Rename", "F2"))
             startRename(*selection_.begin());
-        if (selection_.size() == 1)
+        if (selection_.size() == 1) {
+            const Node& node = *graph_.find(*selection_.begin());
+            if (node.groupRole() == GroupRole::None && node.body() != BodyKind::Note && ImGui::MenuItem("Change type..."))
+                change = *selection_.begin();
             drawWatchMenu(*selection_.begin());
+        }
         if (selection_.size() > 1) {
             ImGui::Separator();
             if (ImGui::MenuItem("Arrange", "Ctrl+L"))
@@ -243,4 +272,6 @@ void Editor::drawContextMenu()
         ImGui::EndPopup();
     }
     ImGui::PopStyleVar();
+    if (change != 0)
+        offerTypes(change);
 }

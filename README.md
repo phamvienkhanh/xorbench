@@ -65,6 +65,7 @@ ctest --preset debug
 - Click phải vào node: nhân bản, ngắt mọi dây, xóa. Click phải vào nền canvas: thêm node, có ô tìm kiếm (gõ tên rồi `Enter` để thêm kết quả đầu tiên).
 - Mũi tên ở cuối thanh tiêu đề (hiện khi rê chuột vào node) thu gọn node chỉ còn tiêu đề; kéo mép phải của node để đổi độ rộng.
 - Double-click vào tiêu đề, nhấn `F2`, hoặc click vào tiêu đề của panel để đặt tên cho node; loại node vẫn hiện ở dòng nhỏ bên dưới. Random, Text, Hex, Read File chưa đặt tên thì tiêu đề kèm tên port mà nó nối tới, ví dụ `Random → key`.
+- Click phải vào node, chọn `Change type...` để đổi sang loại khác mà giữ dây và thiết lập, ví dụ AES Encrypt thành ChaCha20 Encrypt.
 - Chọn node thì các dây của node sáng lên, các dây khác mờ đi.
 - Panel thuộc tính hiện khi có node được chọn; nút mũi tên ở hai mép canvas để đóng/mở panel.
 - Click tên project ở footbar: New (`Ctrl+N`), Open (`Ctrl+O`), Save (`Ctrl+S`), Save As (`Ctrl+Shift+S`). Chấm tròn cạnh tên là có thay đổi chưa lưu.
