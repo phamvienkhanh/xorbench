@@ -108,6 +108,14 @@ private:
         int port;
     };
 
+    // Port đang nằm dưới chuột; chú thích hiện trễ một chút để không vướng khi nối dây.
+    struct PortHover {
+        NodeId node;  // node hoặc khung nhóm trên canvas
+        bool input;
+        int port;
+        double since;
+    };
+
     // Hiệu ứng dữ liệu chạy của một dây: bắt đầu lại khi nguồn hoặc giá trị đổi.
     struct Flow {
         NodeId from;
@@ -269,6 +277,8 @@ private:
     std::optional<Link> linkNear(const LinkEnds& ends, ImVec2 point, float radius) const;
     std::optional<std::pair<int, int>> insertPorts(NodeId id, const Link& link) const;
     void drawLinkTooltip(const Link& link);
+    void drawPortTooltip(const PortHover& hover);
+    void drawValue(ValueType type, const Bytes& data, OutputState state);
     void toggleLibrary();
     void setZoom(float zoom, ImVec2 anchor);
     float worldScale() const { return scale_ * zoom_; }  // số pixel trên một đơn vị world
@@ -394,6 +404,7 @@ private:
     NodeId resizeNode_ = 0;             // đang kéo mép phải của node này
     NodeId dropped_ = 0;                // node vừa được thả xuống, có thể trúng một dây
     std::optional<WireDrag> wireDrag_;
+    std::optional<PortHover> portHover_;
     NodeId dragNode_ = 0;
     std::optional<ImVec2> marquee_;  // góc bắt đầu của vùng khoanh chọn, tọa độ world
     std::set<NodeId> carried_;  // những node nằm gọn trong ghi chú đang kéo, đi theo nó

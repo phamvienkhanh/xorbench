@@ -783,3 +783,9 @@ Chi tiết đã chốt:
 - thả file từ trình quản lý file vào cửa sổ: mỗi file thành một node Read File ở chỗ con trỏ, nhiều file thì xếp thành cột và được chọn sẵn.
 - thả đúng một file project thì mở project đó, vẫn hỏi nếu đang có thay đổi chưa lưu. Thả nhiều file cùng lúc thì file project cũng thành node Read File.
 - thư mục, hoặc thả khi đang mở một cửa sổ khác trong app, thì báo và không thêm gì.
+
+## Bước 67: Chú thích của port
+Chi tiết đã chốt:
+- rê chuột vào port thì sau 0,3 giây hiện tên, kiểu, một câu nói port dùng làm gì và một ít dữ liệu hiện tại. Trễ để không vướng khi bắt đầu nối dây.
+- port tên đã đủ rõ (`data`, `a`, `result`...) và port của nhóm thì không có câu giải thích.
+- khi chuột vừa ở trên port vừa ở trên dây thì chỉ hiện chú thích của port. Node đang thu gọn thì không có chú thích.

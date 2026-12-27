@@ -5,6 +5,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/port_help.h"
 #include "editor/canvas_overlay.h"
 #include "editor/widgets.h"
 #include "misc/cpp/imgui_stdlib.h"
@@ -214,6 +215,25 @@ void Editor::drawCanvas()
             ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNWSE);
     }
 
+    // Port nằm dưới chuột, của node trên cùng.
+    const bool pointing = hovered && !ImGui::IsMouseDown(ImGuiMouseButton_Left) && !panReady && !overMinimap && !overPath && !overZoomBar
+                          && !overPanelButton && !overLibraryButton;
+    std::optional<PortHover> under;
+    for (auto p = placed_.rbegin(); pointing && !under && p != placed_.rend(); ++p) {
+        if (!shown(*p) || isNote(p->id))
+            continue;
+        for (const bool input : {true, false})
+            if (const int port = portAt(views.at(p->id), layouts.at(p->id), theme_, worldScale(), input, mousePos); port >= 0)
+                under = PortHover{p->id, input, port, ImGui::GetTime()};
+        if (layouts.at(p->id).frame.contains(mousePos))
+            break;
+    }
+    if (under && portHover_ && under->node == portHover_->node && under->input == portHover_->input && under->port == portHover_->port)
+        under->since = portHover_->since;
+    portHover_ = under;
+    if (portHover_ && ImGui::GetTime() - portHover_->since > 0.3)
+        drawPortTooltip(*portHover_);
+
     // Dây sẽ nhận node đang kéo, hoặc dây nằm dưới chuột.
     std::optional<Link> lit;
     const ImVec2 dragged = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
@@ -226,8 +246,7 @@ void Editor::drawCanvas()
         lit = linkNear(ends, center, std::min(frame.max.x - frame.min.x, frame.max.y - frame.min.y) * 0.5f);
         if (lit && !insertPorts(id, *lit))
             lit.reset();
-    } else if (hovered && !ImGui::IsMouseDown(ImGuiMouseButton_Left) && !panReady && !overMinimap && !overPath && !overZoomBar
-               && !overPanelButton && !overLibraryButton
+    } else if (pointing && !portHover_
                && std::none_of(layouts.begin(), layouts.end(),
                                [&](const auto& item) { return !isNote(item.first) && item.second.frame.contains(mousePos); })) {
         lit = linkNear(ends, mousePos, 6.0f * scale_);
@@ -398,19 +417,58 @@ void Editor::drawLinkTooltip(const Link& link)
         return;
     ImGui::Text("%s, %s", label(link.from, false).c_str(), output.shownName().c_str());
     ImGui::Text("to %s, %s", label(link.to, true).c_str(), target.inputs()[link.toPort].shownName().c_str());
-    const Bytes& data = source.outputValue(link.fromPort);
-    const OutputState state = source.outputState(link.fromPort);
+    drawValue(output.type, source.outputValue(link.fromPort), source.outputState(link.fromPort));
+    ImGui::EndTooltip();
+}
+
+// Tên, kiểu, công dụng và giá trị hiện tại của một port.
+void Editor::drawPortTooltip(const PortHover& hover)
+{
+    const NodeView view = viewOf(placedOf(hover.node));
+    const Node& node = hover.input ? view.in : view.out;
+    const NodeId id = hover.input ? view.inputId : view.outputId;
+    const std::string& name = hover.input ? node.inputs()[hover.port].name : node.outputs()[hover.port].name;
+    const std::string& shown = hover.input ? node.inputs()[hover.port].shownName() : node.outputs()[hover.port].shownName();
+    const ValueType type = portType(view, hover.input, hover.port);
+    if (!ImGui::BeginTooltip())
+        return;
+    const char* kind = type == ValueType::Bytes  ? "bytes"
+                       : type == ValueType::Text ? "text"
+                       : type == ValueType::Bool ? "true or false"
+                       : type == ValueType::Number ? "number"
+                                                   : "any type";
+    ImGui::Text("%s, %s", shown.c_str(), kind);
+    if (const char* help = node.groupRole() == GroupRole::None ? portHelp(name, hover.input) : nullptr) {
+        ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24);
+        ImGui::TextUnformatted(help);
+        ImGui::PopTextWrapPos();
+    }
+    if (!hover.input) {
+        drawValue(type, node.outputValue(hover.port), node.outputState(hover.port));
+    } else if (const Link* link = graph_.linkTo(id, hover.port)) {
+        drawValue(type, node.inputValue(hover.port), graph_.find(link->from)->outputState(link->fromPort));
+    } else if (node.inputValue(hover.port).empty()) {
+        ImGui::TextDisabled("Not connected");
+    } else {
+        drawValue(type, node.inputValue(hover.port), OutputState::Ready);
+    }
+    ImGui::EndTooltip();
+}
+
+// Một ít dữ liệu đầu tiên, cho các chú thích.
+void Editor::drawValue(ValueType type, const Bytes& data, OutputState state)
+{
     ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
     if (state != OutputState::Ready) {
         ImGui::TextUnformatted(state == OutputState::Inactive ? "Not used by this branch" : "No data yet");
-    } else if (isShort(output.type)) {
-        ImGui::TextUnformatted(shortText(output.type, data).c_str());
+    } else if (isShort(type)) {
+        ImGui::TextUnformatted(shortText(type, data).c_str());
     } else {
         ImGui::Text("%zu bytes", data.size());
-        const std::size_t most = output.type == ValueType::Text ? 400 : 64;
+        const std::size_t most = type == ValueType::Text ? 400 : 64;
         const Bytes first(data.begin(), data.begin() + static_cast<std::ptrdiff_t>(std::min(data.size(), most)));
         std::string shown;
-        if (output.type == ValueType::Text) {
+        if (type == ValueType::Text) {
             for (const std::string& line : wrapLines(toUtf8(first), ImGui::GetFontSize(), 380.0f * scale_, 6))
                 shown += line + "\n";
         } else {
@@ -425,7 +483,6 @@ void Editor::drawLinkTooltip(const Link& link)
         ImGui::TextUnformatted(shown.c_str());
     }
     ImGui::PopStyleColor();
-    ImGui::EndTooltip();
 }
 
 // lit: dây cần làm nổi, ngoài dây của các node đang chọn.

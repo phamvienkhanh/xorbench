@@ -22,6 +22,7 @@
 
 #include "core/evaluator.h"
 #include "core/inspect.h"
+#include "core/port_help.h"
 #include "core/round.h"
 #include "core/statistics.h"
 #include "editor/hex_edit.h"
@@ -272,6 +273,25 @@ int typeNamed(const std::string& name)
     const auto& types = builtinNodes();
     return static_cast<int>(std::find_if(types.begin(), types.end(), [&](const NodeType& t) { return t.name == name; })
                             - types.begin());
+}
+
+// Mỗi tên trong bảng chú thích phải là tên port có thật, và các port khó hiểu đều có chú thích.
+void testPortHelp()
+{
+    int found = 0;
+    std::set<std::pair<std::string, bool>> names;
+    for (const NodeType& type : builtinNodes()) {
+        const auto node = type.make();
+        for (const InputPort& port : node->inputs())
+            names.insert({port.name, true});
+        for (const OutputPort& port : node->outputs())
+            names.insert({port.name, false});
+    }
+    for (const auto& [name, input] : names)
+        found += portHelp(name, input) != nullptr ? 1 : 0;
+    CHECK(found == 50);  // số dòng trong bảng: tên gõ sai thì không khớp port nào
+    CHECK(portHelp("iv", true) != nullptr && portHelp("iv", false) == nullptr && portHelp("data", true) == nullptr);
+    CHECK(std::string(portHelp("tag", true)) != portHelp("tag", false));
 }
 
 void testLooksLikeProject()
@@ -4764,6 +4784,7 @@ int main()
     testUtf8();
     testBytesToText();
     testWriteFile();
+    testPortHelp();
     testLooksLikeProject();
     testProject();
     testProjectChoices();

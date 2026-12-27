@@ -39,6 +39,7 @@ add_library(xorbench_core STATIC
     src/core/evaluator.cpp
     src/core/group_end.cpp
     src/core/round.cpp
+    src/core/port_help.cpp
     src/core/round_table.cpp
     src/core/inspect.cpp
     src/core/statistics.cpp
