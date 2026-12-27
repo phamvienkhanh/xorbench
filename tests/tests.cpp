@@ -20,6 +20,7 @@
 #include <nlohmann/json.hpp>
 #include <openssl/sha.h>
 
+#include "core/der.h"
 #include "core/evaluator.h"
 #include "core/inspect.h"
 #include "core/png.h"
@@ -3498,6 +3499,33 @@ void testPng()
     }
 }
 
+void testDer()
+{
+    // openssl genpkey -algorithm ed25519
+    const Bytes key = *parseHex("302e020100300506032b657004220420e174e9fb7f9a05a03836c16742dfe0ebbeaaf331d0931f61bdd785592032a720");
+    const DerTree tree = readDer(key);
+    CHECK(tree.error.empty() && tree.items.size() == 6);
+    CHECK(tree.items[0].type == "SEQUENCE" && tree.items[0].size == 46 && tree.items[0].value.empty());
+    CHECK(tree.items[1].type == "INTEGER" && tree.items[1].value == "0" && tree.items[1].depth == 1);
+    CHECK(tree.items[3].type == "OBJECT ID" && tree.items[3].value == "1.3.101.112  Ed25519" && tree.items[3].depth == 2);
+    CHECK(tree.items[4].type == "OCTET STRING" && tree.items[4].value.empty());  // chứa một OCTET STRING nữa
+    CHECK(tree.items[5].begin == 14 && tree.items[5].header == 2 && tree.items[5].size == 32 && tree.items[5].depth == 2);
+    CHECK(decodePem(toBytes("-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEIOF06ft/mgWgODbBZ0Lf4Ou+qvMx0JMfYb3XhVkgMqcg\n-----END PRIVATE KEY-----")) == key);
+    CHECK(!decodePem(toBytes("hello")) && !decodePem(toBytes("-----BEGIN X-----\n??\n-----END X-----")));
+
+    const DerTree cut = readDer(Bytes(key.begin(), key.end() - 5));
+    CHECK(cut.items.size() == 5 && cut.items[4].size == 29 && cut.error.find("5 bytes too early") != std::string::npos);
+    CHECK(readDer({}).items.empty() && readDer(toBytes("hello world")).error.find("offset 0") != std::string::npos);
+    const Bytes values = {0x02, 0x01, 0xFF, 0x02, 0x02, 0x01, 0x00, 0x01, 0x01, 0xFF, 0x0C, 0x02, 'h', 'i', 0x80, 0x01, 0xAB};
+    const DerTree flat = readDer(values);
+    CHECK(flat.items.size() == 5 && flat.items[0].value == "-1" && flat.items[1].value == "256" && flat.items[2].value == "true");
+    CHECK(flat.items[3].value == "hi" && flat.items[4].type == "[0]" && flat.items[4].value == "ab");
+    Bytes deep;
+    for (int i = 0; i < 100'000; ++i)
+        deep.insert(deep.end(), {0x30, 0x80});
+    CHECK(!readDer(deep).error.empty());
+}
+
 void testMarks()
 {
     const std::vector<Mark> marks = {{4, 8, "iv"}, {0, 2, "magic"}, {5, 2, "inner"}};
@@ -5644,6 +5672,7 @@ int main()
     testHistorySaved();
     testReplaceFile();
     testHistoryLimit();
+    testDer();
     testHistoryAutoWrite();
     testBackgroundJob();
     testSettings();

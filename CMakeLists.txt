@@ -42,6 +42,7 @@ add_library(xorbench_core STATIC
     src/core/port_help.cpp
     src/core/node_search.cpp
     src/core/round_table.cpp
+    src/core/der.cpp
     src/core/inspect.cpp
     src/core/marks.cpp
     src/core/png.cpp

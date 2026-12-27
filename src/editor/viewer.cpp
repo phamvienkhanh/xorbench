@@ -110,6 +110,7 @@ void Editor::drawByteViewer()
     page("Blocks", BytesPage::Blocks, &Editor::drawBlocksPage);
     page("Picture", BytesPage::Picture, &Editor::drawPicturePage);
     page("Columns", BytesPage::Columns, &Editor::drawColumnsPage);
+    page("Structure", BytesPage::Structure, &Editor::drawStructurePage);
     ImGui::EndTabBar();
 }
 

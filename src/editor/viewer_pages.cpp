@@ -493,3 +493,61 @@ void Editor::drawBlocksPage(const Bytes& data)
     ImGui::EndChild();
     bytes_.lit = over;
 }
+
+// Các phần tử của khóa, chứng chỉ, chữ ký dạng DER hoặc PEM.
+void Editor::drawStructurePage(const Bytes& data)
+{
+    if (const std::pair now(data.data(), data.size()); bytes_.structured != now) {
+        bytes_.structured = now;
+        const std::optional<Bytes> decoded = decodePem(data);
+        bytes_.treeInPem = decoded.has_value();
+        bytes_.tree = readDer(decoded ? *decoded : data);
+    }
+    const DerTree& tree = bytes_.tree;
+    if (tree.items.empty()) {
+        ImGui::TextDisabled("This is not DER or PEM, the formats of keys, certificates and signatures");
+        return;
+    }
+    ImGui::TextDisabled("%zu elements%s", tree.items.size(), bytes_.treeInPem ? ", offsets are inside the decoded PEM" : "");
+    if (!tree.error.empty()) {
+        ImGui::SameLine();
+        ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(theme_.error), "%s", tree.error.c_str());
+    }
+
+    if (!ImGui::BeginTable("elements", 4, ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersOuter | ImGuiTableFlags_Resizable))
+        return;
+    const float letter = ImGui::CalcTextSize("0").x;
+    ImGui::TableSetupScrollFreeze(0, 1);
+    ImGui::TableSetupColumn("Offset", ImGuiTableColumnFlags_WidthFixed, letter * 9);
+    ImGui::TableSetupColumn("Bytes", ImGuiTableColumnFlags_WidthFixed, letter * 9);
+    ImGui::TableSetupColumn("Element", ImGuiTableColumnFlags_WidthFixed, letter * 40);
+    ImGui::TableSetupColumn("Value", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableHeadersRow();
+    ImGuiListClipper clipper;
+    clipper.Begin(static_cast<int>(tree.items.size()));
+    while (clipper.Step())
+        for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; ++i) {
+            const DerItem& item = tree.items[static_cast<std::size_t>(i)];
+            ImGui::TableNextRow();
+            ImGui::TableNextColumn();
+            ImGui::PushID(i);
+            if (ImGui::Selectable("##row", false, ImGuiSelectableFlags_SpanAllColumns) && !bytes_.treeInPem) {
+                // Chọn phần nội dung; phần tử rỗng thì chọn cả phần đầu.
+                jumpTo(item.size > 0 ? item.begin + item.header : item.begin, item.size > 0 ? item.size : item.header);
+                bytes_.page = BytesPage::Bytes;
+            }
+            if (!bytes_.treeInPem)
+                ImGui::SetItemTooltip("Click to see these bytes");
+            ImGui::PopID();
+            ImGui::SameLine(0, 0);
+            ImGui::TextDisabled("%zu", item.begin);
+            ImGui::TableNextColumn();
+            ImGui::TextDisabled("%zu", item.size);
+            ImGui::TableNextColumn();
+            ImGui::SetCursorPosX(ImGui::GetCursorPosX() + letter * 2 * static_cast<float>(item.depth));
+            ImGui::TextUnformatted(item.type.c_str());
+            ImGui::TableNextColumn();
+            ImGui::TextUnformatted(item.value.c_str());
+        }
+    ImGui::EndTable();
+}

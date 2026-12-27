@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "core/der.h"
 #include "core/align.h"
 #include "core/graph.h"
 #include "core/group_end.h"
@@ -162,6 +163,7 @@ private:
         Picture,
         Columns,
         Text,
+        Structure,
     };
 
     // Trạng thái khi xem dữ liệu của một port. Vùng chọn gồm cả hai đầu.
@@ -199,6 +201,9 @@ private:
         int columnWidth = 16;       // độ dài bản ghi của trang Columns
         std::vector<ColumnStats> columns;
         std::pair<const std::uint8_t*, int> columned;  // dữ liệu và độ dài bản ghi của columns
+        DerTree tree;               // các phần tử của trang Structure
+        bool treeInPem = false;     // vị trí trong tree tính theo dữ liệu đã giải PEM
+        std::pair<const std::uint8_t*, std::size_t> structured;  // dữ liệu của tree
         std::uint32_t lit = 0;      // nhóm khối đang được làm nổi
         std::vector<std::pair<const std::uint8_t*, std::size_t>> seen;  // dữ liệu đã tìm hoặc so, chỉ để biết đã đổi chưa
     };
@@ -309,6 +314,7 @@ private:
     void drawBlocksPage(const Bytes& data);
     void drawPicturePage(const Bytes& data);
     void drawColumnsPage(const Bytes& data);
+    void drawStructurePage(const Bytes& data);
     void drawTextPage(const Bytes& data);
     SharedBytes keepViewed(const Bytes& data) const;
     void drawDiffViewer();

@@ -1010,3 +1010,14 @@ Chi tiết đã chốt:
 - dán chữ thường trên canvas thì tạo node Text chứa chữ đó. Nếu là hex từ 4 byte trở lên thì tạo node Hex.
 - chữ quá 4 MB thì báo, không dán; khi đó dùng Read File.
 - không chọn node nào thì `Ctrl+C` giữ nguyên clipboard. Đánh dấu và ghim không được chép theo.
+
+## Bước 104: Cấu trúc của khóa và chứng chỉ
+- Inspect có thêm trang `Structure`, liệt kê các phần tử bên trong khóa, chứng chỉ, chữ ký dạng DER.
+
+Chi tiết đã chốt:
+- mỗi dòng có vị trí, độ dài, loại và giá trị; phần tử con thụt vào trong. Click vào một dòng thì chọn các byte đó ở trang `Bytes`.
+- PEM được giải ra trước. Khi đó vị trí tính theo dữ liệu đã giải, nên không click được.
+- OCTET STRING và BIT STRING có chứa cấu trúc khác thì mở luôn, ví dụ khóa RSA trong PKCS#8.
+- các OID hay gặp có thêm tên, ví dụ `rsaEncryption`, `P-256`.
+- dữ liệu bị cắt cụt thì vẫn hiện phần đọc được và báo dừng ở đâu.
+- đã đối chiếu với `openssl asn1parse` trên một chứng chỉ và một khóa RSA.
