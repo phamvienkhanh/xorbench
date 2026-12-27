@@ -89,6 +89,7 @@ ctest --preset debug
 - Bảng kết quả các vòng của nhóm lặp có thêm trang `Chart`, vẽ một cột theo số thứ tự vòng.
 - Node Compare có nút `Side by side` để xem hai dữ liệu cạnh nhau, byte khác nhau tô đỏ. Chỗ một bên bị chèn hoặc mất byte thì bên kia để trống, nên phần sau vẫn khớp.
 - Nhóm Analysis còn có Find (tìm mẫu byte, có thể dùng `??`), Strings (các chuỗi đọc được), Detect (đoán định dạng) và Randomness (dữ liệu có giống ngẫu nhiên không).
-- `Delete`: xóa các node đang chọn.
+- `Delete`: xóa các node đang chọn. `Ctrl+D` nhân bản. Phím mũi tên dịch các node đang chọn 10 đơn vị, thêm `Shift` thì dịch 1.
+- `F1` hiện danh sách phím tắt.
 - `Ctrl+Z` hoàn tác, `Ctrl+Shift+Z` hoặc `Ctrl+Y` làm lại; cũng có trong menu click phải vào nền canvas.
 - Ô hex: click rồi gõ 2 ký tự; `Backspace` xóa và lùi; `Esc` thoát ô. Chọn nhiều ô bằng cách kéo chuột trong panel, `Shift`+click hoặc `Shift`+mũi tên; `Ctrl+A`, `Ctrl+C`, `Ctrl+X`, `Ctrl+V` và `Delete` dùng như ô text. Dán được hex có dấu cách, dấu phẩy, xuống dòng hoặc `0x`.

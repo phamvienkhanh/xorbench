@@ -53,13 +53,14 @@ void Editor::openPalette()
     });
     if (!selection_.empty() && canGroup()) {
         command("Group selected nodes", "Ctrl+G", [this] { groupSelected(); });
-        command("Duplicate selected nodes", "", [this] { duplicateSelected(); });
+        command("Duplicate selected nodes", "Ctrl+D", [this] { duplicateSelected(); });
     }
     if (!selection_.empty())
         command(allCollapsed() ? "Expand selected nodes" : "Collapse selected nodes", "", [this] { collapseSelected(); });
     command("Show or hide the node library", "", [this] { toggleLibrary(); });
     command("Show or hide the properties panel", "", [this] { propertiesCollapsed_ = !propertiesCollapsed_; });
     command("Settings", "", [this] { openSettings_ = true; });
+    command("Keyboard shortcuts", "F1", [this] { showShortcuts(); });
     for (int i = 0; i < static_cast<int>(std::size(themes)); ++i)
         command((std::string("Theme: ") + themes[i].name).c_str(), "", [this, i] {
             settings_.theme = static_cast<ThemeId>(i);

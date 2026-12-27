@@ -253,6 +253,7 @@ private:
     void drawFooter();
     void drawProjectMenu(ImVec2 corner);
     void drawSettings();
+    void showShortcuts();
     void openPalette();
     void drawPalette();
     std::vector<int> matchingItems() const;
@@ -333,6 +334,8 @@ private:
     void addFiles(const std::vector<std::string>& paths);
     void removeSelected();
     void duplicateSelected();
+    void nudgeSelected();
+    bool nudging() const;
     void copySelected();
     void paste();
     void insertNodes(const Project& source, const std::set<NodeId>& ids, ImVec2 move);

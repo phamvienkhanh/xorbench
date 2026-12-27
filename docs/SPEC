@@ -839,3 +839,9 @@ Chi tiết đã chốt:
 - thử hàng chục nghìn thao tác chuột, phím và file project hỏng, dừng ở lỗi đầu tiên. Công cụ nằm trong thư mục local, không đi theo mã nguồn.
 - file project có dây nối hai nhóm khác nhau thì báo lỗi khi mở, trước đây app bị tắt.
 - mở project khác trong lúc cửa sổ `Inspect`, bảng `Ctrl+P` hoặc menu thêm node đang mở: các chỗ này không còn trỏ tới node của project cũ, trước đây app bị tắt.
+
+## Bước 76: Phím tắt
+Chi tiết đã chốt:
+- phím mũi tên dịch các node đang chọn 10 đơn vị, `Shift`+mũi tên dịch 1. Ghi chú mang theo các node nằm trong nó. Giữ phím bao lâu cũng chỉ là một bước hoàn tác.
+- `Ctrl+D` nhân bản các node đang chọn.
+- `F1` mở trang `Shortcuts` trong Settings, liệt kê mọi phím tắt; cũng có trong bảng lệnh.

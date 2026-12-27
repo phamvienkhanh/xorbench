@@ -105,6 +105,59 @@ bool pageButton(const Theme& theme, const char* name, bool selected, float scale
     return clicked;
 }
 
+constexpr int shortcutsPage = 3;
+
+struct Shortcut {
+    const char* keys;  // nullptr = tiêu đề của một nhóm phím
+    const char* action;
+};
+
+constexpr Shortcut shortcuts[] = {
+    {nullptr, "PROJECT"},
+    {"Ctrl+N", "New project"},
+    {"Ctrl+O", "Open a project"},
+    {"Ctrl+S", "Save"},
+    {"Ctrl+Shift+S", "Save as"},
+    {"Ctrl+Z", "Undo"},
+    {"Ctrl+Shift+Z, Ctrl+Y", "Redo"},
+    {nullptr, "NODES"},
+    {"Ctrl+A", "Select all"},
+    {"Ctrl+C, X, V", "Copy, cut, paste"},
+    {"Ctrl+D", "Duplicate"},
+    {"Delete", "Delete"},
+    {"Arrow keys", "Move by 10"},
+    {"Shift+arrow keys", "Move by 1"},
+    {"F2", "Rename"},
+    {"Ctrl+G", "Group"},
+    {"Ctrl+Shift+G", "Ungroup"},
+    {"Ctrl+L", "Arrange"},
+    {nullptr, "VIEW"},
+    {"Ctrl+P, Ctrl+F", "Find a node or a command"},
+    {"F", "Show all nodes"},
+    {"Mouse wheel", "Zoom"},
+    {"Space+drag", "Move the canvas"},
+    {"F1", "This list"},
+    {nullptr, "HEX CELLS"},
+    {"Shift+arrow keys", "Select more bytes"},
+    {"Ctrl+C, X, V", "Copy, cut, paste bytes"},
+    {"Escape", "Leave the cells"},
+};
+
+void drawShortcuts(float scale)
+{
+    for (const Shortcut& shortcut : shortcuts) {
+        if (shortcut.keys == nullptr) {
+            if (&shortcut != shortcuts)
+                ImGui::Spacing();
+            ImGui::TextDisabled("%s", shortcut.action);
+            continue;
+        }
+        ImGui::TextUnformatted(shortcut.keys);
+        ImGui::SameLine(190.0f * scale);
+        ImGui::TextUnformatted(shortcut.action);
+    }
+}
+
 }  // namespace
 
 std::string Editor::projectName() const
@@ -257,6 +310,12 @@ void Editor::drawProjectMenu(ImVec2 corner)
     ImGui::PopStyleVar();
 }
 
+void Editor::showShortcuts()
+{
+    settingsPage_ = shortcutsPage;
+    openSettings_ = true;
+}
+
 void Editor::drawSettings()
 {
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
@@ -276,9 +335,9 @@ void Editor::drawSettings()
             ImGui::CloseCurrentPopup();
 
         // Danh mục bên trái, nội dung bên phải.
-        constexpr const char* pages[] = {"Theme", "Wires", "Display"};
+        constexpr const char* pages[] = {"Theme", "Wires", "Display", "Shortcuts"};
         ImGui::BeginChild("pages", ImVec2(140.0f * scale_, 0));
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < static_cast<int>(std::size(pages)); ++i)
             if (pageButton(theme_, pages[i], settingsPage_ == i, scale_))
                 settingsPage_ = i;
         ImGui::EndChild();
@@ -321,9 +380,11 @@ void Editor::drawSettings()
             ImGui::TextDisabled("DRAGGING NODES");
             changed |= toggleSwitch("Insert a node dropped on a wire", &settings_.insertOnWire);
             changed |= toggleSwitch("Snap to line up with other nodes", &settings_.snapNodes);
-        } else {
+        } else if (settingsPage_ == 2) {
             ImGui::TextDisabled("FOOTER");
             changed |= toggleSwitch("Show FPS", &settings_.showFps);
+        } else {
+            drawShortcuts(scale_);
         }
         if (changed && !saveSettings(settingsFile_, settings_))
             notify("Cannot save settings to " + settingsFile_.string(), true);

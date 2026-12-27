@@ -241,6 +241,29 @@ void Editor::removeSelected()
 }
 
 // Bản sao giữ giá trị và công tắc, không giữ dây nối.
+// Giữ phím mũi tên để dịch các node đang chọn; cả lần giữ là một bước hoàn tác.
+bool Editor::nudging() const
+{
+    if (selection_.empty() || hex_.node != 0 || ImGui::GetIO().WantTextInput || ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopup))
+        return false;
+    return ImGui::IsKeyDown(ImGuiKey_LeftArrow) || ImGui::IsKeyDown(ImGuiKey_RightArrow) || ImGui::IsKeyDown(ImGuiKey_UpArrow)
+           || ImGui::IsKeyDown(ImGuiKey_DownArrow);
+}
+
+void Editor::nudgeSelected()
+{
+    const auto pressed = [](ImGuiKey key) { return ImGui::IsKeyPressed(key) ? 1.0f : 0.0f; };
+    const float step = ImGui::GetIO().KeyShift ? 1.0f : 10.0f;
+    const ImVec2 by((pressed(ImGuiKey_RightArrow) - pressed(ImGuiKey_LeftArrow)) * step,
+                    (pressed(ImGuiKey_DownArrow) - pressed(ImGuiKey_UpArrow)) * step);
+    if (by.x == 0 && by.y == 0)
+        return;
+    startDrag(0);  // ghi chú mang theo những node nằm trong nó
+    for (Placed& p : placed_)
+        if (selection_.contains(p.id) || carried_.contains(p.id))
+            p.pos = offset(p.pos, by.x, by.y);
+}
+
 void Editor::duplicateSelected()
 {
     std::vector<ProjectNode> nodes = projectNodes();
@@ -559,7 +582,7 @@ std::vector<ProjectNode> Editor::projectNodes() const
 // Một lần kéo hoặc một lần nhập text là một bước, nên chờ thao tác xong mới ghi.
 void Editor::recordHistory()
 {
-    if (dragNode_ != 0 || wireDrag_)
+    if (dragNode_ != 0 || wireDrag_ || nudging())
         return;
     // Click mới có thể bắt đầu thao tác khác: ghi phần đã nhập trước đó thành bước riêng.
     if (!ImGui::IsMouseClicked(ImGuiMouseButton_Left)
@@ -617,6 +640,8 @@ void Editor::handleKeys()
         else if (ImGui::IsKeyPressed(ImGuiKey_P, false) || ImGui::IsKeyPressed(ImGuiKey_F, false))
             openPalette();
     }
+    if (ImGui::IsKeyPressed(ImGuiKey_F1, false))
+        showShortcuts();
     // Đang nhập text thì Ctrl+Z là của ô text.
     if (io.WantTextInput)
         return;
@@ -642,6 +667,7 @@ void Editor::handleKeys()
         if (dragging)
             return;
         if (!io.KeyCtrl) {
+            nudgeSelected();
             if (ImGui::IsKeyPressed(ImGuiKey_F, false))
                 fitView();
             if (ImGui::IsKeyPressed(ImGuiKey_F2, false) && selection_.size() == 1 && renamable(*selection_.begin()))
@@ -655,6 +681,8 @@ void Editor::handleKeys()
         } else if (ImGui::IsKeyPressed(ImGuiKey_X, false) && canGroup()) {
             copySelected();
             removeSelected();
+        } else if (ImGui::IsKeyPressed(ImGuiKey_D, false) && canGroup()) {
+            duplicateSelected();
         } else if (ImGui::IsKeyPressed(ImGuiKey_V, false)) {
             paste();
         }

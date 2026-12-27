@@ -147,7 +147,7 @@ void Editor::drawContextMenu()
         if (ImGui::MenuItem("Ungroup", "Ctrl+Shift+G", false, shell))
             ungroupSelected();
         ImGui::Separator();
-        if (ImGui::MenuItem("Duplicate", nullptr, false, removable))
+        if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, removable))
             duplicateSelected();
         if (ImGui::MenuItem("Disconnect all", nullptr, false, linked))
             disconnectSelected();
