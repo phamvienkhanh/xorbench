@@ -1171,3 +1171,10 @@ Chi tiết đã chốt:
 
 Chi tiết đã chốt:
 - dùng phần trăm thay vì số lần, nên so được hai dữ liệu khác độ dài.
+
+## Bước 124: Node đang chọn không bị panel phải che
+- chọn một node ở gần mép phải khi panel đang đóng: panel mở ra và canvas dời sang trái vừa đủ để node vẫn nhìn thấy trọn vẹn.
+- sửa lỗi có từ đầu: canvas đã dời nhưng node bị kéo ngược lại đúng đoạn đó, nên vẫn nằm dưới panel và vị trí của nó trong project bị đổi dù chỉ click. Kéo node, đổi độ rộng hoặc thả dây ở gần mép phải cũng bị lệch vì cùng nguyên nhân.
+
+Chi tiết đã chốt:
+- panel mở sau khi thao tác chuột đã xong hẳn, chậm hơn trước một khung hình.

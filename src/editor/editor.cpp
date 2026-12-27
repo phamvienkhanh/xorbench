@@ -155,8 +155,9 @@ void Editor::updatePropertiesVisibility(float canvasWidth)
         propertiesShown_ = false;
         return;
     }
-    // Chờ thả chuột để panel không bật ra giữa lúc đang kéo.
-    if (propertiesShown_ || ImGui::IsMouseDown(ImGuiMouseButton_Left))
+    // Chờ thả chuột để panel không bật ra giữa lúc đang kéo. Lúc vừa thả cũng chờ: canvas còn phải kết thúc
+    // thao tác kéo theo vị trí chuột, dời nó trước thì node, dây hay độ rộng đang kéo bị lệch theo.
+    if (propertiesShown_ || ImGui::IsMouseDown(ImGuiMouseButton_Left) || ImGui::IsMouseReleased(ImGuiMouseButton_Left))
         return;
     propertiesShown_ = true;
 
