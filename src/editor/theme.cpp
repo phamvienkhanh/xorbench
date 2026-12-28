@@ -105,8 +105,8 @@ Theme darkTheme()
                     IM_COL32(250, 150, 120, 255), IM_COL32(170, 200, 120, 255),
                     // Last Round Attack, Integral Test
                     IM_COL32(235, 110, 110, 255), IM_COL32(120, 190, 235, 255),
-                    // Matrix
-                    IM_COL32(200, 160, 240, 255)},
+                    // Matrix, Active S-boxes
+                    IM_COL32(200, 160, 240, 255), IM_COL32(240, 200, 100, 255)},
 
         .nodeWidth = 200.0f,
         .rounding = 8.0f,

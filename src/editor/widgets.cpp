@@ -648,6 +648,18 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
             for (const float y : {0.35f, 0.65f})
                 draw->AddCircleFilled(at(x, y), size * 0.07f, ink);
         break;
+    case NodeIcon::ActiveSboxes:
+        // Lưới 3x3, vài ô tô đặc là S-box hoạt động.
+        for (int r = 0; r < 3; ++r)
+            for (int c = 0; c < 3; ++c) {
+                const ImVec2 min = at(0.16f + 0.25f * static_cast<float>(c), 0.16f + 0.25f * static_cast<float>(r));
+                const ImVec2 max(min.x + size * 0.18f, min.y + size * 0.18f);
+                if ((r + c) % 3 == 0)
+                    draw->AddRectFilled(min, max, ink, size * 0.03f);
+                else
+                    draw->AddRect(min, max, ink, size * 0.03f, 0, line * 0.6f);
+            }
+        break;
     case NodeIcon::Patch:
         // Miếng băng dán chéo: hai đầu đặc, giữa rỗng.
         draw->AddLine(at(0.18f, 0.82f), at(0.38f, 0.62f), ink, size * 0.34f);

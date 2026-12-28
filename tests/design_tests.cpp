@@ -915,6 +915,53 @@ void testIntegral()
     CHECK(error(" ") == "Type the active elements, such as 0 or 0 5 10 15");
 }
 
+void testActiveSboxes()
+{
+    // AES: SubBytes, ShiftRows, MixColumns, AddRoundKey lặp 4 vòng. Wide trail: 1, 5, 9, 25 S-box hoạt động.
+    using A = ActiveSboxesNode;
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId start = bench.add("State"), key = bench.add("State"), box = bench.add("S-box"), rows = bench.add("Permutation"),
+                 mix = bench.add("Matrix"), add = bench.add("XOR"), view = bench.add("Hex");
+    for (const NodeId id : {start, key})
+        graph.find(id)->setChoice(3, 1);
+    graph.find(key)->setLocal(0, unhex("000102030405060708090a0b0c0d0e0f"));
+    CHECK(graph.connect(start, 0, box, 0) && graph.connect(box, 0, rows, 0) && graph.connect(rows, 0, mix, 0) && graph.connect(mix, 0, add, 0)
+          && graph.connect(key, 0, add, 1) && graph.connect(add, 0, view, 0));
+    evaluate(graph);
+    const NodeId group = makeGroup(graph, bench.placed, {box, rows, mix, add}, builtinNodes()).id;
+    const NodeId in = endOf(graph, bench.placed, group, GroupRole::Inputs);
+    const Link first = *graph.linkTo(box, 0);
+    const NodeId previous = addInside(bench, group, "Previous Round");
+    graph.find(previous)->setChoice(0, 3);
+    graph.disconnect(box, 0);
+    CHECK(graph.connect(in, first.fromPort, previous, 0) && graph.connect(previous, 0, box, 0) && graph.connect(add, 0, previous, 1));
+    Node& out = *graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs));
+    out.setChoice(0, 1);
+    out.setNumber(Rounds, 4);
+
+    Node& node = *graph.find(bench.add("Active S-boxes"));
+    node.setNumber(A::Group, group);
+    finishRepeats(graph, bench.placed);
+    const std::string report = toString(node.outputValue(A::Report));
+    std::printf("%s", report.c_str());
+    CHECK(node.error().empty() && toString(node.outputValue(A::Active)) == "25");
+    CHECK(report.find("\n    1             1") != std::string::npos && report.find("\n    2             5") != std::string::npos);
+    CHECK(report.find("\n    3             9") != std::string::npos && report.find("2^-150") != std::string::npos);
+    CHECK(node.status() == "At least 25 active S-boxes in 4 rounds, so a differential trail has p at most 2^-150");
+
+    // Bỏ MixColumns thì mỗi vòng chỉ cần 1 S-box hoạt động.
+    graph.find(mix)->setBypassed(true);
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().empty() && toString(node.outputValue(A::Active)) == "4");
+    graph.find(mix)->setBypassed(false);
+
+    // Hoán vị bit như PRESENT thì chưa đọc được.
+    graph.find(rows)->setChoice(0, 1);
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().find("moves bits") != std::string::npos);
+}
+
 void testMatrix()
 {
     // Phép nhân trên trường và các chỉ số của ma trận.
@@ -976,5 +1023,6 @@ void designTests()
     testLinear();
     testLastRoundAttack();
     testIntegral();
+    testActiveSboxes();
     testMatrix();
 }

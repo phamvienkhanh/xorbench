@@ -134,6 +134,15 @@ void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
         ImGui::PopStyleColor();
         return;
     }
+    if (dynamic_cast<ActiveSboxesNode*>(&node) != nullptr) {
+        drawGroupCombo(id, node, ActiveSboxesNode::Group, "Group of one round, repeated N times");
+        ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
+        ImGui::TextWrapped("Reads the round from Previous Round back to its \"next\" input: S-box, Permutation moving elements, Matrix and XOR. "
+                           "It counts whole elements, as in the wide trail strategy of AES: the S-box must be as wide as an element. "
+                           "The count is a lower bound for every trail, it does not run the group.");
+        ImGui::PopStyleColor();
+        return;
+    }
     using D = DecryptionTestNode;
     drawGroupCombo(id, node, D::EncryptGroup, "Encrypt with");
     drawTestedPort(node, D::Plaintext, D::EncryptGroup, true, "plaintext goes into");

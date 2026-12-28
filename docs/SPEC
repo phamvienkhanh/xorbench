@@ -1580,3 +1580,17 @@ Việc cần làm:
 
 Tiêu chí hoàn thành:
 - unit test: PRESENT 5 vòng ít nhất 10 S-box hoạt động, AES 4 vòng ít nhất 25.
+
+Chốt khi tới (28/12/2026): bước này đếm theo từng phần tử của state, như wide trail của AES; phần đếm theo bit cho PRESENT tách thành bước 152.
+- node `Active S-boxes` đọc vòng từ Previous Round ngược về input `next` của nó: S-box (rộng bằng một phần tử), Permutation dời phần tử, Matrix (theo branch number vi sai và tuyến tính), XOR. Node khác, hoán vị bit, hay hai input cùng phụ thuộc state (Feistel, ARX) thì báo lỗi. Không chạy nhóm.
+- state tới 20 phần tử; mỗi vòng duyệt mọi tập phần tử hoạt động.
+- ra bảng theo vòng: số S-box ít nhất cho vi sai và tuyến tính, cùng xác suất và tương quan lớn nhất suy ra từ S-box; output `active` là số của vòng cuối.
+- tiêu chí đổi thành: unit test AES 4 vòng ra 1, 5, 9, 25 (p tối đa 2^-150, tương quan 2^-75); bỏ MixColumns thì 4 vòng ra 4; hoán vị bit báo lỗi.
+
+## Bước 152: S-box hoạt động theo bit (để sau)
+Việc cần làm:
+- mở rộng `Active S-boxes` cho thuật toán hoán vị bit như PRESENT: tìm kiếm có cắt nhánh trên DDT và LAT, theo từng bit của state.
+- có thể chạy lâu, cần thanh tiến độ và nút hủy.
+
+Tiêu chí hoàn thành:
+- unit test: PRESENT 5 vòng ít nhất 10 S-box hoạt động.

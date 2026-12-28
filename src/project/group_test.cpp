@@ -1,6 +1,8 @@
 #include "project/group_test.h"
 
 #include <algorithm>
+#include <functional>
+#include <set>
 #include <bit>
 #include <cmath>
 #include <cstdio>
@@ -9,7 +11,10 @@
 #include <mutex>
 #include <sstream>
 
+#include "core/evaluator.h"
 #include "core/inspect.h"
+#include "core/round.h"
+#include "core/table_node.h"
 #include "core/state.h"
 #include "project/group.h"
 
@@ -1092,6 +1097,267 @@ GroupTestRun testIntegral(const Graph& graph, const std::vector<ProjectNode>& pl
     return {"", key, inputs, run};
 }
 
+
+constexpr int maxWords = 20;
+
+// Một lớp của vòng, theo phần tử của state.
+struct Layer {
+    enum class Kind { Sbox, Move, Mix } kind;
+    std::vector<int> from{};                  // Move: phần tử i lấy từ phần tử from[i]
+    std::vector<std::vector<int>> columns{};  // Mix: các phần tử của từng cột
+    int differential = 0;                     // Mix: branch number
+    int linear = 0;
+};
+
+std::string factValue(const Node& node, const char* name)
+{
+    for (const TableNode::Fact& fact : dynamic_cast<const TableNode&>(node).facts())
+        if (fact.name == name)
+            return fact.value;
+    return {};
+}
+
+// Phần tử thứ i của state đi đâu khi qua node Permutation: thử với state mà phần tử i có giá trị i.
+std::string probeMoves(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, NodeId id,
+                       const StateShape& shape, std::vector<int>& from)
+{
+    if ((1LL << std::min(shape.bits, 62)) < shape.size())
+        return "Elements of " + std::to_string(shape.bits) + " bits are too small to follow " + std::to_string(shape.size()) + " elements";
+    Graph probe;
+    std::vector<ProjectNode> nodes;
+    const NodeId copy = *copyNodes(graph, placed, {id}, false, probe, nodes, 0, 0, types).begin();
+    int stateType = -1;
+    for (int i = 0; i < static_cast<int>(types.size()); ++i)
+        if (types[static_cast<std::size_t>(i)].name == "State")
+            stateType = i;
+    const NodeId source = probe.add(types[static_cast<std::size_t>(stateType)].make());
+    Node& state = *probe.find(source);
+    constexpr int sizes[] = {1, 4, 8, 16, 32, 64};
+    state.setChoice(0, shape.matrix ? 1 : 0);
+    state.setChoice(1, static_cast<int>(std::find(std::begin(sizes), std::end(sizes), shape.bits) - std::begin(sizes)));
+    state.setChoice(2, shape.little ? 1 : 0);
+    state.setChoice(3, shape.byColumns ? 1 : 0);
+    state.setNumber(0, shape.rows);
+    state.setNumber(1, shape.rows);
+    state.setNumber(2, shape.cols);
+    Bytes data(shape.bytes());
+    for (int i = 0; i < shape.size(); ++i)
+        setStateElement(shape, data, i, static_cast<std::uint64_t>(i));
+    state.setLocal(0, data);
+    if (!probe.connect(source, 0, copy, 0))
+        return "Cannot follow the elements through \"" + nameOf(graph, id) + "\"";
+    evaluate(probe);
+    const Node& moved = *probe.find(copy);
+    if (!moved.error().empty())
+        return "\"" + nameOf(graph, id) + "\": " + moved.error();
+    const Bytes out = stateData(moved.outputValue(0));
+    if (out.size() != data.size())
+        return "\"" + nameOf(graph, id) + "\" has no result";
+    from.clear();
+    for (int i = 0; i < shape.size(); ++i)
+        from.push_back(static_cast<int>(stateElement(shape, out, i)));
+    return {};
+}
+
+// Số S-box hoạt động ít nhất sau từng vòng. Mỗi trạng thái là một tập phần tử đang hoạt động.
+std::vector<int> fewestActive(const std::vector<Layer>& layers, int words, std::int64_t rounds, bool linear, const RepeatProgress& progress)
+{
+    constexpr int none = 1 << 29;
+    const std::size_t count = std::size_t{1} << words;
+    std::vector<int> f(count, 0);
+    f[0] = none;  // input khác 0
+    std::vector<int> result;
+    for (std::int64_t r = 0; r < rounds && !progress.cancel; ++r) {
+        for (const Layer& layer : layers) {
+            std::vector<int> g(count, none);
+            if (layer.kind == Layer::Kind::Sbox) {
+                for (std::size_t p = 0; p < count; ++p)
+                    g[p] = f[p] >= none ? none : f[p] + std::popcount(p);
+            } else if (layer.kind == Layer::Kind::Move) {
+                for (std::size_t p = 0; p < count; ++p) {
+                    std::size_t q = 0;
+                    for (int i = 0; i < words; ++i)
+                        q |= (p >> layer.from[static_cast<std::size_t>(i)] & 1) << i;
+                    g[q] = std::min(g[q], f[p]);
+                }
+            } else {
+                g = f;
+                const int branch = linear ? layer.linear : layer.differential;
+                for (const std::vector<int>& column : layer.columns) {
+                    std::size_t mask = 0;
+                    for (const int i : column)
+                        mask |= std::size_t{1} << i;
+                    const auto weight = [&](std::size_t p) { return std::popcount(p & mask); };
+                    std::vector<int> h(count, none);
+                    for (std::size_t p = 0; p < count; ++p) {
+                        if (g[p] >= none)
+                            continue;
+                        const int a = weight(p);
+                        // Mọi cách chọn phần tử hoạt động ở cột ra.
+                        for (std::size_t sub = mask;; sub = (sub - 1) & mask) {
+                            const int b = std::popcount(sub);
+                            if ((a == 0 && b == 0) || (a > 0 && b > 0 && a + b >= branch)) {
+                                const std::size_t q = (p & ~mask) | sub;
+                                h[q] = std::min(h[q], g[p]);
+                            }
+                            if (sub == 0)
+                                break;
+                        }
+                    }
+                    g = std::move(h);
+                }
+            }
+            f = std::move(g);
+        }
+        result.push_back(*std::min_element(f.begin() + 1, f.end()));
+    }
+    return result;
+}
+
+GroupTestRun testActive(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, const GroupTestNode& node)
+{
+    const auto group = static_cast<NodeId>(*node.numbers()[ActiveSboxesNode::Group].value);
+    const RepeatPlan plan = repeatPlan(graph, placed, group);
+    if (!plan.error.empty())
+        return {"\"" + nameOf(graph, group) + "\": " + plan.error};
+    if (!plan.on || plan.splitPort >= 0 || plan.roundsPort >= 0)
+        return {"Choose a group that repeats N times, with a Previous Round node that carries the state"};
+    const std::int64_t rounds = std::min<std::int64_t>(plan.rounds, maxMeasuredRounds);
+    // Node Previous Round mang state của nhóm này.
+    NodeId previous = 0;
+    for (const ProjectNode& p : placed)
+        if (p.group == group && graph.nodes().at(p.id)->title() == "Previous Round") {
+            if (previous != 0)
+                return {"\"" + nameOf(graph, group) + "\" has more than one Previous Round node"};
+            previous = p.id;
+        }
+    if (previous == 0)
+        return {"\"" + nameOf(graph, group) + "\" needs a Previous Round node that carries the state"};
+    const auto shape = shapeOf(graph.nodes().at(previous)->outputValue(0));
+    if (!shape)
+        return {"Previous Round must carry a state, so the elements are known"};
+    const int words = shape->size();
+    if (words > maxWords)
+        return {"The state has " + std::to_string(words) + " elements, this count works with at most " + std::to_string(maxWords)};
+
+    // Đi ngược từ input next của Previous Round về output của nó, qua đúng một đường.
+    const std::function<bool(NodeId, std::set<NodeId>&)> reaches = [&](NodeId id, std::set<NodeId>& seen) {
+        if (id == previous)
+            return true;
+        if (!seen.insert(id).second)
+            return false;
+        for (const Link& link : graph.links())
+            if (link.to == id && reaches(link.from, seen))
+                return true;
+        return false;
+    };
+    std::vector<NodeId> chain;
+    const Link* into = graph.linkTo(previous, PreviousRoundNode::next);
+    if (into == nullptr)
+        return {"Connect the end of the round to \"next\" of Previous Round"};
+    for (NodeId at = into->from; at != previous;) {
+        chain.push_back(at);
+        NodeId back = 0;
+        for (int i = 0; i < static_cast<int>(graph.nodes().at(at)->inputs().size()); ++i) {
+            const Link* link = graph.linkTo(at, i);
+            std::set<NodeId> seen;
+            if (link == nullptr || !reaches(link->from, seen))
+                continue;
+            if (back != 0)
+                return {"Two inputs of \"" + nameOf(graph, at) + "\" depend on the state. This count follows one path, so it does not read Feistel or ARX rounds"};
+            back = link->from;
+        }
+        if (back == 0)
+            return {"\"" + nameOf(graph, at) + "\" does not get the state from Previous Round"};
+        if (chain.size() > 64)
+            return {"The round is too long to read"};
+        at = back;
+    }
+    std::reverse(chain.begin(), chain.end());
+
+    std::vector<Layer> layers;
+    std::string key = std::to_string(rounds) + " " + shape->text() + (shape->byColumns ? "c" : "") + (shape->little ? "l" : "");
+    int boxBits = 0;
+    double probability = 0;  // log2 xác suất lớn nhất qua một S-box
+    double correlation = 0;  // log2 tương quan lớn nhất
+    for (const NodeId id : chain) {
+        const Node& n = *graph.nodes().at(id);
+        const std::string type = n.title();
+        const std::string name = nameOf(graph, id);
+        if (n.bypassed())
+            continue;
+        if (type == "XOR") {
+            key += " x";
+        } else if (type == "S-box") {
+            const std::string size = factValue(n, "Size");
+            if (size.empty())
+                return {"\"" + name + "\" has no valid table"};
+            boxBits = std::stoi(size);
+            if (boxBits != shape->bits)
+                return {"\"" + name + "\" is a " + size + " S-box, but the state has elements of " + std::to_string(shape->bits)
+                        + " bits. Use elements as wide as the S-box"};
+            const int uniformity = std::stoi(factValue(n, "Differential uniformity"));
+            const int bias = std::stoi(factValue(n, "Largest linear bias"));
+            const double entries = std::ldexp(1.0, boxBits);
+            probability = std::max(probability == 0 ? -1e9 : probability, std::log2(uniformity / entries));
+            correlation = std::max(correlation == 0 ? -1e9 : correlation, bias == 0 ? -1e9 : std::log2(2.0 * bias / entries));
+            layers.push_back({Layer::Kind::Sbox});
+            key += " s" + std::to_string(uniformity) + "/" + std::to_string(bias);
+        } else if (type == "Permutation") {
+            if (n.choices()[0].selected != 0)
+                return {"\"" + name + "\" moves bits. This count follows whole elements, so it does not read bit permutations such as PRESENT"};
+            Layer layer{Layer::Kind::Move};
+            if (std::string error = probeMoves(graph, placed, types, id, *shape, layer.from); !error.empty())
+                return {error};
+            for (const int from : layer.from)
+                key += " " + std::to_string(from);
+            layers.push_back(std::move(layer));
+        } else if (type == "Matrix") {
+            const std::string differential = factValue(n, "Differential branch number");
+            const std::string linear = factValue(n, "Linear branch number");
+            if (differential.empty() || differential == "too large")
+                return {"\"" + name + "\": " + (differential.empty() ? std::string("the matrix is not valid") : "the matrix is too large to find its branch number")};
+            Layer layer{Layer::Kind::Mix, {}, {}, std::stoi(differential), std::stoi(linear)};
+            const int length = shape->matrix ? shape->rows : words;
+            const int columns = shape->matrix ? shape->cols : 1;
+            for (int c = 0; c < columns; ++c) {
+                std::vector<int> column;
+                for (int r = 0; r < length; ++r)
+                    column.push_back(!shape->matrix ? r : shape->byColumns ? c * shape->rows + r : r * shape->cols + c);
+                layer.columns.push_back(std::move(column));
+            }
+            key += " m" + differential + "/" + linear;
+            layers.push_back(std::move(layer));
+        } else {
+            return {"\"" + name + "\" is a " + type + " node. This count reads only S-box, Permutation (moving elements), Matrix and XOR"};
+        }
+    }
+    if (boxBits == 0)
+        return {"The round has no S-box"};
+
+    const auto run = [=](GroupTestProgress& progress) {
+        const std::vector<int> differential = fewestActive(layers, words, rounds, false, progress.repeat);
+        const std::vector<int> linear = fewestActive(layers, words, rounds, true, progress.repeat);
+        progress.done = rounds;
+        if (progress.repeat.cancel)
+            return GroupTestResult{};
+        std::string report = "Fewest active S-boxes, counting whole elements of " + std::to_string(shape->bits)
+                             + " bits (a lower bound for every trail)\nround  differential  max probability  linear  max correlation\n";
+        for (std::size_t r = 0; r < differential.size(); ++r) {
+            char line[96];
+            std::snprintf(line, sizeof line, "%5zu  %12d  %15s  %6d  %15s\n", r + 1, differential[r],
+                          ("2^" + std::to_string(static_cast<int>(std::lround(differential[r] * probability)))).c_str(), linear[r],
+                          ("2^" + std::to_string(static_cast<int>(std::lround(linear[r] * correlation)))).c_str());
+            report += line;
+        }
+        const int last = differential.back();
+        const std::string status = "At least " + std::to_string(last) + " active S-boxes in " + std::to_string(rounds) + (rounds == 1 ? " round" : " rounds")
+                                   + ", so a differential trail has p at most 2^" + std::to_string(static_cast<int>(std::lround(last * probability)));
+        return GroupTestResult{"", status, {toBytes(report), toBytes(std::to_string(last))}};
+    };
+    return {"", key, rounds, run};
+}
+
 }  // namespace
 
 int testedPort(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId group, bool input, const Number& number)
@@ -1177,5 +1443,7 @@ GroupTestRun prepareTest(const Graph& graph, const std::vector<ProjectNode>& pla
         return testLastRound(graph, placed, types, node);
     if (dynamic_cast<const IntegralTestNode*>(&node) != nullptr)
         return testIntegral(graph, placed, types, node);
+    if (dynamic_cast<const ActiveSboxesNode*>(&node) != nullptr)
+        return testActive(graph, placed, types, node);
     return checkDecryption(graph, placed, types, node);
 }

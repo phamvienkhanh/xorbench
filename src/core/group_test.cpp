@@ -264,3 +264,21 @@ const std::vector<int>& IntegralTestNode::portNumbers(int) const
     static const std::vector<int> ports = {Input, Output};
     return ports;
 }
+
+ActiveSboxesNode::ActiveSboxesNode()
+    : GroupTestNode("Active S-boxes", BodyKind::None, {}, {{"report", ValueType::Text}, {"active", ValueType::Number}}, {}, {},
+                    {{"group", -2, ""}, {"seed", -2, "", 1}})
+{
+}
+
+const std::vector<int>& ActiveSboxesNode::groupNumbers() const
+{
+    static const std::vector<int> groups = {Group};
+    return groups;
+}
+
+const std::vector<int>& ActiveSboxesNode::portNumbers(int) const
+{
+    static const std::vector<int> ports = {};
+    return ports;
+}

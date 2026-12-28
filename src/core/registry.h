@@ -67,6 +67,7 @@ enum class NodeIcon {
     LastRound,
     Integral,
     Matrix,
+    ActiveSboxes,
     Group,
     GroupInputs,
     GroupOutputs,

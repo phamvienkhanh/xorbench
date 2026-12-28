@@ -225,3 +225,20 @@ public:
 private:
     int seedNumber() const override { return Seed; }
 };
+
+// Chặn dưới số S-box hoạt động của mọi đường đi vi sai và tuyến tính, đếm theo từng phần tử của state như wide trail.
+// Chỉ đọc nhóm dựng bằng S-box, Permutation theo phần tử, Matrix và XOR, không chạy nhóm.
+class ActiveSboxesNode : public GroupTestNode {
+public:
+    enum { Group, Seed };
+    enum { Report, Active };
+
+    ActiveSboxesNode();
+    const std::vector<int>& groupNumbers() const override;
+    const std::vector<int>& portNumbers(int group) const override;
+    const char* actionLabel() const override { return nullptr; }
+    bool canAct() const override { return false; }
+
+private:
+    int seedNumber() const override { return Seed; }
+};
