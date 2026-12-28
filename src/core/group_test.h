@@ -47,6 +47,15 @@ struct OutputDifferences {
     std::vector<Round> rounds{};
 };
 
+// Xấp xỉ tuyến tính đúng bao nhiêu lần sau từng vòng, của node Linear Test.
+struct LinearCounts {
+    std::int64_t samples = 0;  // với mỗi khóa
+    int keys = 0;
+    std::vector<std::vector<std::int64_t>> holds{};  // [vòng][khóa]: số input mà mặt nạ vào và mặt nạ ra cùng tính chẵn lẻ
+
+    double bias(std::size_t round, std::size_t key) const;  // từ -0.5 tới 0.5
+};
+
 // "268 of 10000 pairs, p = 0.0268 = 2^-5.22".
 std::string probabilityText(std::int64_t count, std::int64_t total, const char* unit);
 
@@ -56,6 +65,7 @@ struct GroupTestResult {
     std::vector<Bytes> values{};  // của từng output
     std::shared_ptr<const Diffusion> diffusion{};
     std::shared_ptr<const OutputDifferences> differences{};
+    std::shared_ptr<const LinearCounts> linear{};
 };
 
 // Một lần chạy thử trên bản sao của các nhóm. Hai lần có cùng key thì cho cùng kết quả.
@@ -146,6 +156,22 @@ public:
     static constexpr int everyInput = 0;  // công tắc
 
     DifferentialTestNode();
+    const std::vector<int>& groupNumbers() const override;
+    const std::vector<int>& portNumbers(int group) const override;
+
+private:
+    int seedNumber() const override { return Seed; }
+};
+
+// Độ lệch của một xấp xỉ tuyến tính giữa input và output, sau từng vòng.
+class LinearTestNode : public GroupTestNode {
+public:
+    enum { Group, Input, Output, Samples, Keys, Seed };
+    enum { InputMask, OutputMask };  // input
+    enum { Bias, Report };
+    static constexpr int everyInput = 0;  // công tắc
+
+    LinearTestNode();
     const std::vector<int>& groupNumbers() const override;
     const std::vector<int>& portNumbers(int group) const override;
 

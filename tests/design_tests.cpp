@@ -664,6 +664,65 @@ void testDifferential()
     CHECK(spnFound.rounds.size() == 3 && p > 0.021 && p < 0.032);
 }
 
+void testLinear()
+{
+    using L = LinearTestNode;
+    // Một S-box Heys trên 2 phần tử 4 bit, thử mọi input: đúng bằng LAT.
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId start = bench.add("State"), box = bench.add("S-box"), view = bench.add("Hex");
+    graph.find(start)->setChoice(0, 0);
+    graph.find(start)->setChoice(1, 1);
+    graph.find(start)->setNumber(0, 2);
+    static_cast<TableNode&>(*graph.find(box)).usePreset(3);
+    CHECK(graph.connect(start, 0, box, 0) && graph.connect(box, 0, view, 0));
+    evaluate(graph);
+    const NodeId group = makeGroup(graph, bench.placed, {box}, builtinNodes()).id;
+    Node& node = *graph.find(bench.add("Linear Test"));
+    node.setNumber(L::Group, group);
+    node.setLocal(L::InputMask, unhex("b0"));
+    node.setToggle(L::everyInput, true);
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().find("Type an output mask of 1 byte") == 0);
+    node.setLocal(L::OutputMask, unhex("40"));
+    finishRepeats(graph, bench.placed);
+    const auto result = dynamic_cast<GroupTestNode&>(node).result();
+    CHECK(node.error().empty() && result != nullptr && result->linear != nullptr);
+    if (result == nullptr || result->linear == nullptr)
+        return;
+    CHECK(result->linear->samples == 256 && result->linear->holds[0][0] == 192 && toString(node.outputValue(L::Bias)) == "0.25");
+    CHECK(node.status() == "Bias: +0.2500 (correlation +0.5000, |bias| = 2^-2.00)");
+    node.setLocal(L::OutputMask, unhex("50"));  // LAT (B, 5) = 0
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().empty() && toString(node.outputValue(L::Bias)) == "0");
+
+    // SPN của Heys, 3 vòng: mặt nạ 0B00 và 0505 lệch khoảng 1/32, dấu đổi theo khóa.
+    HeysGroup heys(3);
+    Node& tester = *heys.graph.find(heys.bench.add("Linear Test"));
+    tester.setNumber(L::Group, heys.group);
+    tester.setNumber(L::Input, heys.plaintext);
+    tester.setLocal(L::InputMask, unhex("0b00"));
+    tester.setLocal(L::OutputMask, unhex("0505"));
+    tester.setNumber(L::Keys, 3);
+    finishRepeats(heys.graph, heys.bench.placed);
+    const auto spn = dynamic_cast<GroupTestNode&>(tester).result();
+    CHECK(tester.error().empty() && spn != nullptr && spn->linear != nullptr);
+    if (spn == nullptr || spn->linear == nullptr)
+        return;
+    std::printf("Heys 3 rounds: %s\n", tester.status().c_str());
+    bool near = spn->linear->holds.size() == 3;
+    for (std::size_t k = 0; k < 3; ++k)
+        near = near && std::abs(std::abs(spn->linear->bias(2, k)) - 1.0 / 32) < 0.015;
+    CHECK(near);
+    // Một khóa: dùng khóa đang nối.
+    tester.setNumber(L::Keys, 1);
+    finishRepeats(heys.graph, heys.bench.placed);
+    CHECK(tester.error().empty() && std::abs(std::abs(dynamic_cast<GroupTestNode&>(tester).result()->linear->bias(2, 0)) - 1.0 / 32) < 0.015);
+    heys.graph.find(heys.key)->setLocal(0, {});
+    finishRepeats(heys.graph, heys.bench.placed);
+    CHECK(tester.error().find("Connect a value to") == 0);
+}
+
 // Các vòng của AES: S-box, ShiftRows, MixColumns, cộng khóa. Khuếch tán hết sau 2 vòng.
 void testAesDiffusion()
 {
@@ -735,4 +794,5 @@ void designTests()
     testDiffusion();
     testAesDiffusion();
     testDifferential();
+    testLinear();
 }

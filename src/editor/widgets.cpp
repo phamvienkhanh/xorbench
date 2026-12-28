@@ -616,6 +616,12 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.16f, 0.82f), at(0.84f, 0.82f));
         stroke(at(0.84f, 0.82f), at(0.50f, 0.18f));
         break;
+    case NodeIcon::Linear:
+        // Đường thẳng giữa các điểm lệch về một phía.
+        stroke(at(0.14f, 0.80f), at(0.86f, 0.20f));
+        for (const auto& [x, y] : {std::pair(0.28f, 0.58f), std::pair(0.50f, 0.42f), std::pair(0.70f, 0.30f), std::pair(0.40f, 0.74f)})
+            draw->AddCircleFilled(at(x, y), size * 0.07f, ink);
+        break;
     case NodeIcon::Patch:
         // Miếng băng dán chéo: hai đầu đặc, giữa rỗng.
         draw->AddLine(at(0.18f, 0.82f), at(0.38f, 0.62f), ink, size * 0.34f);

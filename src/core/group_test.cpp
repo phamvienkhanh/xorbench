@@ -183,3 +183,29 @@ const std::vector<int>& DifferentialTestNode::portNumbers(int) const
     static const std::vector<int> ports = {Input, Output};
     return ports;
 }
+
+double LinearCounts::bias(std::size_t round, std::size_t key) const
+{
+    return static_cast<double>(holds[round][key]) / static_cast<double>(samples) - 0.5;
+}
+
+LinearTestNode::LinearTestNode()
+    : GroupTestNode("Linear Test", BodyKind::None,
+                    {{"input mask", ValueType::Bytes, InputKind::Hex}, {"output mask", ValueType::Bytes, InputKind::Hex}},
+                    {{"bias", ValueType::Text}, {"report", ValueType::Text}}, {{"Every input"}}, {},
+                    {{"group", -2, ""}, {"input", -2, ""}, {"output", -2, ""}, {"samples", -1, "10000", 10000}, {"keys", -1, "1", 1},
+                     {"seed", -2, "", 1}})
+{
+}
+
+const std::vector<int>& LinearTestNode::groupNumbers() const
+{
+    static const std::vector<int> groups = {Group};
+    return groups;
+}
+
+const std::vector<int>& LinearTestNode::portNumbers(int) const
+{
+    static const std::vector<int> ports = {Input, Output};
+    return ports;
+}

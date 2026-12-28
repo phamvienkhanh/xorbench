@@ -92,6 +92,19 @@ void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
         ImGui::PopStyleColor();
         return;
     }
+    if (dynamic_cast<LinearTestNode*>(&node) != nullptr) {
+        using T = LinearTestNode;
+        drawGroupCombo(id, node, T::Group, "Group to test");
+        drawTestedPort(node, T::Input, T::Group, true, "mask the bits of");
+        drawTestedPort(node, T::Output, T::Group, false, "watch");
+        ImGui::Spacing();
+        drawNumbers(node, -1);
+        ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
+        ImGui::TextWrapped("Counts how often the bits picked by \"input mask\" and by \"output mask\" have the same parity. With one key, other "
+                           "inputs keep the value now connected, because the sign of the bias depends on the key. With more keys, each one is random.");
+        ImGui::PopStyleColor();
+        return;
+    }
     using D = DecryptionTestNode;
     drawGroupCombo(id, node, D::EncryptGroup, "Encrypt with");
     drawTestedPort(node, D::Plaintext, D::EncryptGroup, true, "plaintext goes into");

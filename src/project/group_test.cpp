@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <bit>
+#include <cmath>
 #include <cstdio>
 #include <map>
 #include <memory>
@@ -265,6 +266,7 @@ struct Measure {
     std::size_t size = 0;            // số byte của input được đo
     std::size_t column = 0;          // của output trong bảng các vòng
     std::string key{};
+    std::vector<SharedBytes> now{};  // giá trị đang nối vào từng input của nhóm
 };
 
 Measure measure(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, NodeId group, const Number& inputNumber,
@@ -297,6 +299,8 @@ Measure measure(const Graph& graph, const std::vector<ProjectNode>& placed, cons
         m.key += "\n" + std::to_string(i) + " " + data.key();
         m.made.emplace(i, data);
     }
+    for (int i = 0; i < maxGroupPorts; ++i)
+        m.now.push_back(in.sharedInput(i));
     m.size = m.made.at(flipped).size();
     if (m.size > maxMeasuredBytes)
         return {"\"" + m.inputName + "\" has " + byteCount(m.size) + ", this test needs at most " + std::to_string(maxMeasuredBytes)};
@@ -538,6 +542,144 @@ GroupTestRun testDifferential(const Graph& graph, const std::vector<ProjectNode>
     return {"", key, pairs * 2, run};
 }
 
+
+int parity(const Bytes& data, std::size_t at, const Bytes& mask)
+{
+    int ones = 0;
+    for (std::size_t i = 0; i < mask.size(); ++i)
+        ones += std::popcount(static_cast<unsigned>(data[at + i] & mask[i]));
+    return ones % 2;
+}
+
+std::string biasText(double bias, std::int64_t samples)
+{
+    char text[64];
+    std::snprintf(text, sizeof text, "%+.4f (correlation %+.4f", bias, 2 * bias);
+    std::string result = text;
+    if (bias != 0) {
+        std::snprintf(text, sizeof text, ", |bias| = 2^%.2f", std::log2(std::abs(bias)));
+        result += text;
+    }
+    return result + ")" + (std::abs(bias) * std::sqrt(static_cast<double>(samples)) < 1 ? ", within noise" : "");
+}
+
+GroupTestRun testLinear(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, const GroupTestNode& node)
+{
+    using L = LinearTestNode;
+    const auto number = [&](int i) -> const Number& { return node.numbers()[i]; };
+    const auto group = static_cast<NodeId>(*number(L::Group).value);
+    const bool every = node.toggles()[L::everyInput].on;
+    const Measure m = measure(graph, placed, types, group, number(L::Input), number(L::Output));
+    if (!m.error.empty())
+        return {m.error};
+    const Bytes inMask = node.inputValue(L::InputMask);
+    const Bytes outMask = node.inputValue(L::OutputMask);
+    if (inMask.size() != m.size)
+        return {"Type an input mask of " + byteCount(m.size) + " for \"" + m.inputName + "\", now it has " + byteCount(inMask.size())};
+    const std::size_t bits = m.size * 8;
+    if (every && bits > 16)
+        return {"\"Every input\" works with inputs of at most 16 bits. \"" + m.inputName + "\" has " + std::to_string(bits)};
+    const std::int64_t samples = every ? std::int64_t{1} << bits : number(L::Samples).value.value_or(10000);
+    if (samples < 1 || samples > maxPairs)
+        return {"Samples must be 1 to " + std::to_string(maxPairs)};
+    const std::int64_t keys = number(L::Keys).value.value_or(1);
+    if (keys < 1 || keys > 100)
+        return {"Keys must be 1 to 100"};
+    std::string key = std::to_string(samples) + " " + std::to_string(keys) + " " + std::to_string(number(L::Seed).value.value_or(1)) + " "
+                      + std::to_string(every) + " " + hexText(inMask) + " " + hexText(outMask) + "\n" + m.key;
+    // Một khóa: các input khác giữ giá trị đang nối.
+    if (keys == 1)
+        for (const auto& [port, data] : m.made) {
+            if (port == m.input)
+                continue;
+            const SharedBytes& value = m.now[static_cast<std::size_t>(port)];
+            if (value->empty())
+                return {"Connect a value to \"" + graph.nodes().at(endOf(graph, placed, group, GroupRole::Inputs))->inputs()[port].shownName()
+                        + "\" of the group, or test more than one key"};
+            key += "\n" + hexText(*value);
+        }
+    const std::int64_t seed = number(L::Seed).value.value_or(1);
+
+    const auto run = [=](GroupTestProgress& progress) {
+        std::mutex guard;
+        std::string error;
+        std::size_t rounds = 0;
+        std::size_t outputSize = 0;
+        std::vector<std::vector<std::int64_t>> holds;
+        const auto fail = [&](const std::string& reason) {
+            if (error.empty())
+                error = reason;
+            return false;
+        };
+        inParallel(samples * keys, progress.repeat, [&](std::int64_t i) {
+            const std::int64_t k = i / samples;
+            const std::int64_t sample = i % samples;
+            std::mt19937_64 keyRandom = testRandom(seed, -1 - k);
+            std::mt19937_64 random = testRandom(seed, i);
+            std::vector<SharedBytes> given(maxGroupPorts);
+            for (const auto& [port, data] : m.made)
+                given[static_cast<std::size_t>(port)] = port == m.input ? data.make(TestData::Fill::Random, random)
+                                                        : keys == 1     ? m.now[static_cast<std::size_t>(port)]
+                                                                        : data.make(TestData::Fill::Random, keyRandom);
+            Bytes data = *given[static_cast<std::size_t>(m.input)];
+            const std::size_t at = data.size() - m.size;
+            if (every)
+                for (std::size_t b = 0; b < m.size; ++b)
+                    data[at + b] = static_cast<std::uint8_t>(sample >> (8 * (m.size - 1 - b)));
+            const int left = parity(data, at, inMask);
+            given[static_cast<std::size_t>(m.input)] = share(std::move(data));
+            std::vector<Bytes> values;
+            const std::string reason = readRounds(m.call->run(given, progress.repeat, maxMeasuredRounds), m.column, values);
+            ++progress.done;
+            const std::lock_guard lock(guard);
+            if (progress.repeat.cancel)
+                return false;
+            if (!reason.empty())
+                return fail(reason);
+            if (holds.empty()) {
+                rounds = values.size();
+                outputSize = values[0].size();
+                if (outMask.size() != outputSize)
+                    return fail("Type an output mask of " + byteCount(outputSize) + " for \"" + m.outputName + "\", now it has "
+                                + byteCount(outMask.size()));
+                holds.assign(rounds, std::vector<std::int64_t>(static_cast<std::size_t>(keys)));
+            }
+            rounds = std::min(rounds, values.size());
+            for (std::size_t r = 0; r < rounds; ++r) {
+                if (values[r].size() != outputSize)
+                    return fail("\"" + m.outputName + "\" does not always have the same length");
+                holds[r][static_cast<std::size_t>(k)] += parity(values[r], 0, outMask) == left ? 1 : 0;
+            }
+            return true;
+        });
+        if (!error.empty() || progress.repeat.cancel)
+            return GroupTestResult{error};
+        holds.resize(rounds);
+        const auto counts = std::make_shared<LinearCounts>(LinearCounts{samples, static_cast<int>(keys), holds});
+        std::string report = "Input mask " + hexText(inMask) + " on \"" + m.inputName + "\", output mask " + hexText(outMask) + " on \"" + m.outputName
+                             + "\", " + std::to_string(samples) + (every ? " inputs (every input)" : " random inputs")
+                             + (keys == 1 ? ", the key now connected\n" : " for each of " + std::to_string(keys) + " random keys\n");
+        double average = 0;
+        for (std::size_t r = 0; r < rounds; ++r) {
+            report += "\nRound " + std::to_string(r + 1) + "\n";
+            average = 0;
+            for (std::size_t k = 0; k < static_cast<std::size_t>(keys); ++k) {
+                report += (keys == 1 ? "  bias " : "  key " + std::to_string(k + 1) + ": bias ") + biasText(counts->bias(r, k), samples) + "\n";
+                average += std::abs(counts->bias(r, k)) / static_cast<double>(keys);
+            }
+            if (keys > 1)
+                report += "  average |bias| " + biasText(average, samples * keys) + "\n";
+        }
+        const double shown = keys == 1 ? counts->bias(rounds - 1, 0) : average;
+        const std::string after = rounds > 1 ? " after round " + std::to_string(rounds) : "";
+        const std::string status = (keys == 1 ? "Bias" : "Average |bias|") + after + ": " + biasText(shown, samples * keys);
+        char text[32];
+        std::snprintf(text, sizeof text, "%.6g", shown);
+        return GroupTestResult{"", status, {toBytes(text), toBytes(report)}, nullptr, nullptr, counts};
+    };
+    return {"", key, samples * keys, run};
+}
+
 }  // namespace
 
 int testedPort(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId group, bool input, const Number& number)
@@ -617,5 +759,7 @@ GroupTestRun prepareTest(const Graph& graph, const std::vector<ProjectNode>& pla
         return testDiffusion(graph, placed, types, node);
     if (dynamic_cast<const DifferentialTestNode*>(&node) != nullptr)
         return testDifferential(graph, placed, types, node);
+    if (dynamic_cast<const LinearTestNode*>(&node) != nullptr)
+        return testLinear(graph, placed, types, node);
     return checkDecryption(graph, placed, types, node);
 }

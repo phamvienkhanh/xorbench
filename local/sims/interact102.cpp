@@ -104,6 +104,14 @@ int main()
         CHECK(node.error().empty() && node.status() == "Most common: 20, 128 of 256 pairs, p = 0.5 = 2^-1.00");
         CHECK(toString(node.outputValue(D::Report)).find("Round 1") != std::string::npos);
         frame(10); editor.selection_ = {test}; editor.removeSelected(); frame(5); CHECK(g.find(test) == nullptr);
+        // Linear Test trên cùng nhóm: panel vẽ được, mặt nạ B0 và 40 lệch +1/4.
+        using L = LinearTestNode;
+        const NodeId lin = make("Linear Test", 300, 300); Node& ln = *g.find(lin);
+        ln.setNumber(L::Group, group); ln.setLocal(L::InputMask, Bytes{0xB0}); ln.setLocal(L::OutputMask, Bytes{0x40}); ln.setToggle(L::everyInput, true);
+        editor.selection_ = {lin}; frame(5);
+        for (int i = 0; i < 5000 && (frame(1), ln.busy()); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1)); frame(3);
+        std::printf("%s | %s\n", ln.error().c_str(), ln.status().c_str());
+        CHECK(ln.error().empty() && ln.status().find("Bias: +0.2500") == 0);
     }
     ImGui_ImplNullRender_Shutdown();
     ImGui_ImplNullPlatform_Shutdown();
