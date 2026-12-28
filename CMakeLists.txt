@@ -39,6 +39,7 @@ add_library(xorbench_core STATIC
     src/core/evaluator.cpp
     src/core/group_end.cpp
     src/core/round.cpp
+    src/core/sbox.cpp
     src/core/group_test.cpp
     src/core/state.cpp
     src/core/function.cpp
@@ -95,6 +96,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/chacha.cpp
     src/nodes/pkey.cpp
     src/nodes/rsa.cpp
+    src/nodes/sbox.cpp
     src/nodes/state.cpp
     src/nodes/function.cpp
     src/nodes/ec.cpp

@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "core/parse.h"
+#include "core/table_node.h"
 #include "editor/editor.h"
 #include "editor/panel_fields.h"
 #include "editor/widgets.h"
@@ -122,6 +123,47 @@ void Editor::drawChoices(Node& node)
             ImGui::EndCombo();
         }
         ImGui::PopID();
+    }
+}
+
+// Đặt một bảng quen thuộc vào node.
+void Editor::drawPresets(TableNode& node, bool linked)
+{
+    ImGui::Spacing();
+    ImGui::BeginDisabled(linked);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::BeginCombo("##preset", linked ? "The table comes from a wire" : "Load a known table...")) {
+        for (int i = 0; i < static_cast<int>(node.presets().size()); ++i)
+            if (ImGui::Selectable(node.presets()[static_cast<std::size_t>(i)].c_str()))
+                node.usePreset(i);
+        ImGui::EndCombo();
+    }
+    ImGui::EndDisabled();
+}
+
+// Tính chất của bảng, tính lại khi node tính lại.
+void Editor::drawFacts(NodeId id, const TableNode& node)
+{
+    if (facts_.first != std::pair(id, node.computed())) {
+        facts_ = {{id, node.computed()}, {}};
+        for (const TableNode::Fact& fact : node.facts())
+            facts_.second.push_back({fact.name, fact.value, fact.help});
+    }
+    if (facts_.second.empty())
+        return;
+    sectionLabel("PROPERTIES");
+    for (const auto& [name, value, help] : facts_.second) {
+        ImGui::TextUnformatted(name.c_str());
+        if (ImGui::BeginItemTooltip()) {
+            ImGui::PushTextWrapPos(ImGui::GetFontSize() * 24);
+            ImGui::TextUnformatted(help.c_str());
+            ImGui::PopTextWrapPos();
+            ImGui::EndTooltip();
+        }
+        ImGui::SameLine();
+        const float width = ImGui::CalcTextSize(value.c_str()).x;
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + std::max(ImGui::GetContentRegionAvail().x - width, 0.0f));
+        ImGui::TextUnformatted(value.c_str());
     }
 }
 

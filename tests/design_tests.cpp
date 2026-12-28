@@ -1,7 +1,9 @@
 #include "common.h"
 
 #include "core/group_test.h"
+#include "core/sbox.h"
 #include "core/state.h"
+#include "core/table_node.h"
 #include "core/test_vectors.h"
 #include "project/group.h"
 #include "project/test_runner.h"
@@ -321,6 +323,108 @@ void testCheckDecryptionTag()
     CHECK(node.error().empty() && node.outputValue(D::Ok) == yes);
 }
 
+// Một State nối vào input đầu tiên của node.
+struct OnState {
+    Bench bench;
+    NodeId state;
+    NodeId id;
+    explicit OnState(const char* type) : state(bench.add("State")), id(bench.add(type)) { CHECK(bench.graph.connect(state, 0, id, 0)); }
+    Node& node() { return *bench.graph.find(id); }
+    Node& source() { return *bench.graph.find(state); }
+    // size: vị trí trong danh sách 1, 4, 8, 16, 32, 64 bit.
+    void shape(int size, int length, const Bytes& data, bool little = false)
+    {
+        source().setChoice(0, 0);
+        source().setChoice(1, size);
+        source().setChoice(2, little ? 1 : 0);
+        source().setNumber(0, length);
+        source().setLocal(0, data);
+    }
+    std::string run()
+    {
+        evaluate(bench.graph);
+        return node().error().empty() ? hex(stateData(node().outputValue(0))) : node().error();
+    }
+};
+
+void testSboxTables()
+{
+    const Bytes aes = aesSbox();
+    CHECK(hex(Bytes(aes.begin(), aes.begin() + 16)) == "637c777bf26b6fc53001672bfed7ab76" && aes[0x53] == 0xED && aes[0xFF] == 0x16);
+    Sbox box;
+    CHECK(readSbox(unhex("C56B90AD3EF84712"), box).empty() && box == (Sbox{12, 5, 6, 11, 9, 0, 10, 13, 3, 14, 15, 8, 4, 7, 1, 2}));
+    CHECK(readSbox({0, 1, 2, 3, 4, 5, 6, 7}, box).empty() && box.size() == 8);
+    CHECK(readSbox(Bytes(12, 0), box) == "An S-box has 8, 16, 32, 64, 128 or 256 entries, got 12" && !readSbox({}, box).empty() && !readSbox(Bytes(512, 0), box).empty());
+    CHECK(readSbox(Bytes(16, 0x1f), box) == "Entry 0x00 is 0x1f, but with 16 entries the largest value is 0x0f");
+
+    // Các chỉ số đã công bố.
+    const auto facts = [](const Bytes& data) {
+        Sbox table;
+        CHECK(readSbox(data, table).empty());
+        const SboxFacts f = studySbox(table);
+        return std::to_string(f.invertible) + " " + std::to_string(f.uniformity) + " " + std::to_string(f.nonlinearity) + " " + std::to_string(f.degree);
+    };
+    CHECK(facts(aes) == "1 4 112 7" && facts(unhex("C56B90AD3EF84712")) == "1 4 4 3");
+    CHECK(facts(unhex("040b1f141a1509021b0508121d03061c1e13070e000d1118100c0119160a0f17")) == "1 8 8 2");  // Ascon
+    CHECK(facts({0, 1, 2, 3, 4, 5, 6, 7}) == "1 8 0 1" && facts(Bytes(8, 3)) == "0 8 0 0");
+    CHECK(facts({0, 1, 3, 6, 7, 4, 5, 2}) == "1 2 2 2");  // PRINTcipher: tốt nhất có thể với 3 bit
+}
+
+void testSboxNode()
+{
+    OnState s("S-box");
+    Node& node = s.node();
+    CHECK(s.run() == std::string("63636363636363636363636363636363"));
+    s.source().setLocal(0, unhex("00102030405060708090a0b0c0d0e0f0"));  // FIPS 197, vòng 1
+    CHECK(s.run() == "63cab7040953d051cd60e0e7ba70e18c" && shapeOf(node.outputValue(0)) == shapeOf(node.inputValue(0)));
+    const std::string once = s.run();
+    node.setToggle(0, true);
+    s.source().setLocal(0, unhex(once));
+    CHECK(s.run() == "00102030405060708090a0b0c0d0e0f0" && node.label() == "Inverse S-box");
+    node.setToggle(0, false);
+
+    // S-box 4 bit trên mọi cỡ phần tử và thứ tự byte: mỗi nửa byte được thay như nhau.
+    node.setLocal(1, unhex("C56B90AD3EF84712"));
+    for (const bool little : {false, true})
+        for (int size = 0; size < 6; ++size) {
+            constexpr int bits[] = {1, 4, 8, 16, 32, 64};
+            s.shape(size, 64 / bits[size], unhex("0123456789abcdef"), little);
+            CHECK(s.run() == "c56b90ad3ef84712");
+        }
+    // 1 bit: ba bit liên tiếp, bit đứng trước là bit cao.
+    node.setLocal(1, {0, 1, 3, 6, 7, 4, 5, 2});
+    s.shape(0, 24, unhex("2ac000"));  // 001 010 101 100 0...
+    CHECK(s.run() == "2e7000");      // 001 011 100 111 0...
+    s.shape(0, 32, Bytes(4, 0));
+    CHECK(s.run() == "32 elements of 1 bit cannot be cut into groups of 3");
+    s.shape(2, 4, Bytes(4, 0));
+    CHECK(s.run() == "A 3-bit S-box does not fit elements of 8 bits. Use elements of 1 bit");
+    node.setLocal(1, Bytes(16, 5));
+    node.setToggle(0, true);
+    CHECK(s.run() == "This S-box has no inverse: entries 0x00 and 0x01 are both 0x05");
+    node.setLocal(1, Bytes(9, 0));
+    CHECK(s.run().find("got 9") != std::string::npos);
+
+    // Bảng có sẵn nào cũng đảo được, và panel đọc được tính chất của nó.
+    auto& table = dynamic_cast<TableNode&>(node);
+    CHECK(table.facts().empty() && table.presets().size() == 3);
+    s.shape(0, 40, unhex("0123456789"));
+    for (int i = 0; i < 3; ++i) {
+        table.usePreset(i);
+        node.setToggle(0, false);
+        const std::string there = s.run();
+        CHECK(table.facts().size() == 5 && table.facts()[1].value == "yes");
+        s.source().setLocal(0, unhex(there));
+        node.setToggle(0, true);
+        CHECK(there != "0123456789" && s.run() == "0123456789");
+        s.source().setLocal(0, unhex("0123456789"));
+    }
+    // Chưa nối State thì chờ, không báo lỗi.
+    s.bench.graph.disconnect(s.id, 0);
+    evaluate(s.bench.graph);
+    CHECK(node.error().empty() && node.outputState(0) == OutputState::Waiting);
+}
+
 }  // namespace
 
 void designTests()
@@ -332,4 +436,6 @@ void designTests()
     testGroupVectors();
     testCheckDecryption();
     testCheckDecryptionTag();
+    testSboxTables();
+    testSboxNode();
 }

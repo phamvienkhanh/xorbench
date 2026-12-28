@@ -3,6 +3,7 @@
 #include <cstdio>
 
 #include "core/group_test.h"
+#include "core/table_node.h"
 #include "editor/editor.h"
 #include "editor/node_view.h"
 #include "editor/panel_fields.h"
@@ -277,7 +278,12 @@ void Editor::drawProperties()
     }
     if (node.codeRun() != nullptr)
         drawCode(id, node);
+    auto* const table = dynamic_cast<TableNode*>(&node);
+    if (table != nullptr)
+        drawPresets(*table, graph_.linkTo(id, TableNode::table) != nullptr);
     drawSettings(node);
+    if (table != nullptr)
+        drawFacts(id, *table);
     if (node.codeRun() != nullptr) {
         drawFunctionPorts(id, node, true);
         drawFunctionPorts(id, node, false);

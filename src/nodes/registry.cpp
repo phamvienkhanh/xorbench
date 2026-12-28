@@ -1,5 +1,6 @@
 #include "core/group_test.h"
 #include "core/round.h"
+#include "nodes/cipher_tables.h"
 #include "nodes/nodes.h"
 
 namespace {
@@ -81,6 +82,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Patch", "Overwrite, insert, remove", "Bytes", NodeIcon::Patch, make<PatchNode>},
         {"State", "Array or matrix of words", "Cipher Design", NodeIcon::State, make<StateNode>},
         {"Function", "Your own Python code", "Cipher Design", NodeIcon::Function, make<FunctionNode>},
+        {"S-box", "Replace elements by a table", "Cipher Design", NodeIcon::SBox, make<SboxNode>},
         {"Math", "Add, multiply, mod, ...", "Bits & Math", NodeIcon::Math, make<MathNode>},
         {"Shift / Rotate", "Shift or rotate bits", "Bits & Math", NodeIcon::Shift, make<ShiftNode>},
         {"Number to Text", "Decimal or hex digits", "Convert", NodeIcon::NumberToText, make<NumberToTextNode>},
