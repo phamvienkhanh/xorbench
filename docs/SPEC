@@ -1594,3 +1594,13 @@ Việc cần làm:
 
 Tiêu chí hoàn thành:
 - unit test: PRESENT 5 vòng ít nhất 10 S-box hoạt động.
+
+## Bước 153: tài liệu hướng dẫn công cụ phân tích
+Việc cần làm:
+- `docs/huong-dan-phan-tich.md`, tiếng Việt. Mỗi công cụ có: câu hỏi nó trả lời, cơ chế, cách dùng từng bước, cách đọc kết quả và giới hạn.
+- có bảng chọn công cụ, phần chuẩn bị nhóm lặp, bảng thông báo thường gặp và thuật ngữ.
+- bài thực hành đi từ bảng DDT của S-box tới khóa vòng cuối, trên project mẫu `Attack a toy cipher`.
+- README có đường dẫn tới tài liệu. Chỉ sửa tài liệu, không đổi code.
+
+Tiêu chí hoàn thành:
+- mọi số liệu trong ví dụ lấy từ kết quả chạy thật của app; tên nút và tên port đúng như trong app.

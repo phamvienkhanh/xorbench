@@ -2,6 +2,8 @@
 
 Công cụ mật mã trực quan dạng node-based. Xem [docs/SPEC](docs/SPEC).
 
+Cơ chế và cách dùng từng công cụ phân tích: [docs/huong-dan-phan-tich.md](docs/huong-dan-phan-tich.md).
+
 ## Cài thư viện phụ thuộc
 
 Cần trình biên dịch C++20, CMake >= 3.24, Ninja, GLFW >= 3.3, OpenGL, OpenSSL 3.x và zenity (hộp thoại chọn file).
