@@ -1,6 +1,8 @@
 #include "project/group_test.h"
 
 #include <algorithm>
+#include <bit>
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -12,6 +14,9 @@
 namespace {
 
 constexpr std::int64_t maxTests = 100'000;
+constexpr std::int64_t maxSamples = 1000;
+constexpr std::int64_t maxMeasuredRounds = 64;
+constexpr std::size_t maxMeasuredBytes = 64;
 constexpr std::size_t shownBytes = 4096;  // dài hơn thì failure chỉ ghi phần đầu
 
 std::string nameOf(const Graph& graph, NodeId group)
@@ -205,6 +210,184 @@ GroupTestRun checkDecryption(const Graph& graph, const std::vector<ProjectNode>&
     return {"", std::move(key), tests, run};
 }
 
+// Output đang theo dõi sau từng vòng. Trả về thông báo lỗi, rỗng = đọc được.
+std::string readRounds(const RepeatResult& result, std::size_t column, std::vector<Bytes>& values)
+{
+    if (!result.error.empty())
+        return result.error;
+    for (const RoundTable::Row& row : result.table.rows) {
+        const RoundTable::Cell& cell = row.cells[column];
+        if (!row.error.empty() || !cell.present)
+            return "Round " + std::to_string(row.round + 1) + ": " + (row.error.empty() ? "no result" : row.error);
+        if (cell.size == 0 || cell.size > maxMeasuredBytes)
+            return "The output has " + byteCount(cell.size) + ", this test needs 1 to " + std::to_string(maxMeasuredBytes);
+        values.push_back(cell.value);
+    }
+    return values.empty() ? "No result" : "";
+}
+
+void summarize(Diffusion& diffusion)
+{
+    const auto inputs = static_cast<std::size_t>(diffusion.inputs);
+    const auto outputs = static_cast<std::size_t>(diffusion.outputs);
+    for (Diffusion::Round& round : diffusion.rounds) {
+        std::size_t total = 0;
+        std::size_t linked = 0;
+        std::size_t least = 0;
+        for (std::size_t in = 0; in < inputs; ++in) {
+            std::size_t sum = 0;
+            for (std::size_t out = 0; out < outputs; ++out) {
+                sum += round.changed[in * outputs + out];
+                linked += round.changed[in * outputs + out] > 0 ? 1 : 0;
+            }
+            if (in == 0 || sum < least) {
+                least = sum;
+                round.weakest = static_cast<int>(in);
+            }
+            total += sum;
+        }
+        const double each = static_cast<double>(outputs) * diffusion.samples;
+        round.average = static_cast<double>(total) / (each * diffusion.inputs);
+        round.weakestShare = static_cast<double>(least) / each;
+        round.linked = static_cast<double>(linked) / static_cast<double>(inputs * outputs);
+    }
+}
+
+GroupTestRun testDiffusion(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types,
+                           const GroupTestNode& node)
+{
+    using D = DiffusionTestNode;
+    const auto number = [&](int i) -> const Number& { return node.numbers()[i]; };
+    const auto group = static_cast<NodeId>(*number(D::Group).value);
+    const std::int64_t samples = number(D::Samples).value.value_or(20);
+    if (samples < 1 || samples > maxSamples)
+        return {"Samples must be 1 to " + std::to_string(maxSamples)};
+    const int flipped = testedPort(graph, placed, group, true, number(D::Input));
+    const int watched = testedPort(graph, placed, group, false, number(D::Output));
+    if (flipped < 0 || watched < 0)
+        return {"\"" + nameOf(graph, group) + "\" needs an input and an output"};
+    const Node& in = *graph.nodes().at(endOf(graph, placed, group, GroupRole::Inputs));
+    const Node& out = *graph.nodes().at(endOf(graph, placed, group, GroupRole::Outputs));
+    const std::string input = in.inputs()[flipped].shownName();
+    const std::string output = out.outputs()[watched].shownName();
+    if (isShort(in.inputs()[flipped].type) || in.inputs()[flipped].type == ValueType::None)
+        return {"Choose an input with bytes, text or a state. \"" + input + "\" is not one"};
+    if (isShort(out.outputs()[watched].type) || out.outputs()[watched].type == ValueType::None)
+        return {"Choose an output with bytes, text or a state. \"" + output + "\" is not one"};
+
+    const auto call = std::make_shared<const GroupCall>(graph, placed, types, group);
+    if (!call->error().empty())
+        return {"\"" + nameOf(graph, group) + "\": " + call->error()};
+    if (call->splits())
+        return {"\"" + nameOf(graph, group) + "\" works on one piece of its input per round, so rounds cannot be compared"};
+    const std::int64_t seed = number(D::Seed).value.value_or(1);
+    std::string key = std::to_string(samples) + " " + std::to_string(seed) + " " + std::to_string(flipped) + " " + std::to_string(watched);
+    std::map<int, TestData> made;
+    for (int i = 0; i < maxGroupPorts; ++i) {
+        if (!in.inputs()[i].visible || in.inputs()[i].type == ValueType::None)
+            continue;
+        const TestData data(in, i);
+        if (!data.error().empty())
+            return {data.error()};
+        key += "\n" + std::to_string(i) + " " + data.key();
+        made.emplace(i, data);
+    }
+    const std::size_t size = made.at(flipped).size();
+    if (size > maxMeasuredBytes)
+        return {"\"" + input + "\" has " + byteCount(size) + ", this test needs at most " + std::to_string(maxMeasuredBytes)};
+    key += "\n" + input + "\n" + output + "\n" + call->key();
+    std::size_t column = 0;  // của output này trong bảng các vòng
+    for (int i = 0; i < watched; ++i)
+        column += out.outputs()[i].visible ? 1 : 0;
+
+    const int bits = static_cast<int>(size) * 8;
+    const auto run = [=](GroupTestProgress& progress) {
+        std::mutex guard;
+        std::string error;
+        const auto fail = [&](const std::string& reason) {
+            const std::lock_guard lock(guard);
+            if (error.empty())
+                error = reason;
+            return false;
+        };
+        // Dữ liệu của mỗi mẫu, và kết quả khi chưa đổi bit nào.
+        std::vector<std::vector<SharedBytes>> given(static_cast<std::size_t>(samples), std::vector<SharedBytes>(maxGroupPorts));
+        std::vector<std::vector<Bytes>> plain(static_cast<std::size_t>(samples));
+        inParallel(samples, progress.repeat, [&](std::int64_t sample) {
+            const auto s = static_cast<std::size_t>(sample);
+            std::mt19937_64 random = testRandom(seed, sample);
+            for (const auto& [port, data] : made)
+                given[s][static_cast<std::size_t>(port)] = data.make(TestData::Fill::Random, random);
+            const std::string reason = readRounds(call->run(given[s], progress.repeat, maxMeasuredRounds), column, plain[s]);
+            ++progress.done;
+            return reason.empty() || progress.repeat.cancel || fail(reason);
+        });
+        if (!error.empty() || progress.repeat.cancel)
+            return GroupTestResult{error};
+        std::size_t rounds = plain[0].size();
+        const std::size_t outputs = plain[0][0].size() * 8;
+        for (const std::vector<Bytes>& values : plain) {
+            rounds = std::min(rounds, values.size());
+            for (const Bytes& value : values)
+                if (value.size() * 8 != outputs)
+                    return GroupTestResult{"\"" + output + "\" does not always have the same length"};
+        }
+
+        const auto diffusion = std::make_shared<Diffusion>(Diffusion{bits, static_cast<int>(outputs), static_cast<int>(samples)});
+        diffusion->rounds.resize(rounds);
+        for (Diffusion::Round& round : diffusion->rounds)
+            round.changed.resize(static_cast<std::size_t>(bits) * outputs);
+        std::vector<std::mutex> rows(static_cast<std::size_t>(bits));
+        inParallel(samples * bits, progress.repeat, [&](std::int64_t i) {
+            const auto bit = static_cast<std::size_t>(i % bits);
+            const auto s = static_cast<std::size_t>(i / bits);
+            std::vector<SharedBytes> changed = given[s];
+            // Dữ liệu của state nằm ở cuối, sau phần ghi hình dạng.
+            Bytes data = *changed[static_cast<std::size_t>(flipped)];
+            data[data.size() - size + bit / 8] ^= static_cast<std::uint8_t>(0x80 >> bit % 8);
+            changed[static_cast<std::size_t>(flipped)] = share(std::move(data));
+            std::vector<Bytes> values;
+            const std::string reason = readRounds(call->run(changed, progress.repeat, static_cast<std::int64_t>(rounds)), column, values);
+            ++progress.done;
+            if (progress.repeat.cancel)
+                return false;
+            if (!reason.empty())
+                return fail(reason);
+            if (values.size() < rounds)
+                return fail("Flipping a bit changes how many rounds run");
+            const std::lock_guard lock(rows[bit]);
+            for (std::size_t r = 0; r < rounds; ++r) {
+                if (values[r].size() * 8 != outputs)
+                    return fail("\"" + output + "\" does not always have the same length");
+                std::uint16_t* const row = diffusion->rounds[r].changed.data() + bit * outputs;
+                for (std::size_t byte = 0; byte < values[r].size(); ++byte)
+                    for (unsigned left = values[r][byte] ^ plain[s][r][byte]; left != 0; left &= left - 1)
+                        ++row[byte * 8 + 7 - static_cast<std::size_t>(std::countr_zero(left))];
+            }
+            return true;
+        });
+        if (!error.empty() || progress.repeat.cancel)
+            return GroupTestResult{error};
+        summarize(*diffusion);
+
+        std::string report = "Flipping each bit of \"" + input + "\" and watching \"" + output + "\", " + std::to_string(samples)
+                             + (samples == 1 ? " random input\n" : " random inputs\n") + "round  changed  weakest input bit  linked pairs\n";
+        for (std::size_t r = 0; r < rounds; ++r) {
+            const Diffusion::Round& round = diffusion->rounds[r];
+            char line[96];
+            std::snprintf(line, sizeof line, "%5zu  %7s  %8d (%s)  %s\n", r + 1, shareText(round.average).c_str(), round.weakest,
+                          shareText(round.weakestShare).c_str(), shareText(round.linked).c_str());
+            report += line;
+        }
+        const int full = diffusion->full();
+        const std::string status = full > 0 && rounds > 1 ? "Full diffusion after " + std::to_string(full) + (full == 1 ? " round" : " rounds")
+                                   : full > 0             ? "Full diffusion"
+                                                          : "No full diffusion, " + shareText(diffusion->rounds.back().linked) + " of bit pairs linked";
+        return GroupTestResult{"", status, {toBytes(report)}, diffusion};
+    };
+    return {"", std::move(key), samples * (bits + 1), run};
+}
+
 }  // namespace
 
 int testedPort(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId group, bool input, const Number& number)
@@ -280,5 +463,6 @@ GroupTestRun prepareTest(const Graph& graph, const std::vector<ProjectNode>& pla
     for (const int i : node.groupNumbers())
         if (std::find(groups.begin(), groups.end(), static_cast<NodeId>(*node.numbers()[i].value)) == groups.end())
             return {"The " + node.numbers()[i].label + " no longer exists, choose another"};
-    return checkDecryption(graph, placed, types, node);
+    return dynamic_cast<const DiffusionTestNode*>(&node) != nullptr ? testDiffusion(graph, placed, types, node)
+                                                                   : checkDecryption(graph, placed, types, node);
 }

@@ -64,6 +64,7 @@ struct NodeView {
 
 // Toàn bộ giao diện: panel thư viện (trái), canvas (giữa), panel thuộc tính (phải), footbar (dưới).
 class GroupTestNode;
+struct Diffusion;
 class TableNode;
 
 class Editor {
@@ -163,6 +164,7 @@ private:
         Crib,    // hai text đang đoán của node Crib Drag
         Changes,  // giá trị đã nhớ của một output và giá trị bây giờ, cạnh nhau
         Tests,    // bảng test vector của nhóm
+        Diffusion,  // bit nào đổi theo bit nào, của node Diffusion Test
     };
     struct Viewer {
         ViewerKind kind;
@@ -333,6 +335,8 @@ private:
     void importTests(NodeId group, const std::string& path);
     bool drawTestCell(int row, const TestPort& port, bool input, std::map<int, Bytes>& values);
     void drawTestTable();
+    void drawDiffusion();
+    void drawDiffusionMap(const Diffusion& diffusion, const std::vector<std::uint16_t>& changed);
     void drawTestDetails(const TestVector& test, const std::vector<TestPort>& outputs, const TestOutcome* outcome);
     void drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node& out);
     std::string actionTarget(NodeId id) const;
@@ -684,6 +688,7 @@ private:
     unsigned historyVersion_ = 0;
     RoundsShown rounds_;
     TestsShown tests_;
+    int diffusionRound_ = -1;  // vòng đang xem, -1 = vòng cuối
     TestRunner tester_;
     std::pair<std::pair<NodeId, std::uint64_t>, std::vector<std::array<std::string, 3>>> facts_;  // của node nào, ở lần tính nào
     BytesShown bytes_;

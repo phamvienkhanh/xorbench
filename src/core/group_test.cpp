@@ -1,6 +1,7 @@
 #include "core/group_test.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <random>
 #include <utility>
 
@@ -119,4 +120,35 @@ const std::vector<int>& DecryptionTestNode::portNumbers(int group) const
     static const std::vector<int> encrypt = {Plaintext, Encrypted};
     static const std::vector<int> decrypt = {Ciphertext, Decrypted};
     return group == EncryptGroup ? encrypt : decrypt;
+}
+
+std::string shareText(double share)
+{
+    char text[16];
+    std::snprintf(text, sizeof text, "%.1f%%", share < 1 ? std::min(share * 100, 99.9) : 100.0);
+    return text;
+}
+
+int Diffusion::full() const
+{
+    const auto found = std::find_if(rounds.begin(), rounds.end(), [](const Round& round) { return round.linked == 1; });
+    return found == rounds.end() ? 0 : static_cast<int>(found - rounds.begin()) + 1;
+}
+
+DiffusionTestNode::DiffusionTestNode()
+    : GroupTestNode("Diffusion Test", BodyKind::None, {}, {{"report", ValueType::Text}}, {}, {},
+                    {{"group", -2, ""}, {"input", -2, ""}, {"output", -2, ""}, {"samples", -1, "20", 20}, {"seed", -2, "", 1}})
+{
+}
+
+const std::vector<int>& DiffusionTestNode::groupNumbers() const
+{
+    static const std::vector<int> groups = {Group};
+    return groups;
+}
+
+const std::vector<int>& DiffusionTestNode::portNumbers(int) const
+{
+    static const std::vector<int> ports = {Input, Output};
+    return ports;
 }

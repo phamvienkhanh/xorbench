@@ -548,7 +548,7 @@ GroupCall::GroupCall(const Graph& graph, const std::vector<ProjectNode>& placed,
 {
     RepeatPlan plan = repeatPlan(graph, placed, group);
     error_ = plan.error;
-    repeats_ = plan.on && plan.splitPort < 0;
+    splits_ = plan.on && plan.splitPort >= 0;
     const bool once = !plan.on;
     if (once)
         plan.rounds = 1;
@@ -562,14 +562,17 @@ GroupCall::GroupCall(const Graph& graph, const std::vector<ProjectNode>& placed,
     for (const Choice& choice : graph.nodes().at(endOf(graph, placed, group, GroupRole::Outputs))->choices())
         key_ += std::to_string(choice.selected) + "\n";
     key_ += exportProject(copy->project, types);
-    run_ = [copy, kinds, once](const std::vector<SharedBytes>& inputs, RepeatProgress& progress, bool table) {
+    run_ = [copy, kinds, once](const std::vector<SharedBytes>& inputs, RepeatProgress& progress, std::int64_t keep) {
         const std::unique_ptr<Copy> work = copy->again();
         for (std::size_t i = 0; i < kinds.size(); ++i) {
             const bool present = i < inputs.size() && inputs[i] != nullptr;
             work->given.push_back({present ? inputs[i] : share({}), present ? OutputState::Ready : OutputState::Waiting, kinds[i]});
         }
         countRounds(work->plan, work->given);
-        work->plan.table = work->plan.table || table;
+        if (keep > 0) {
+            work->plan.table = true;
+            work->plan.rounds = std::min(work->plan.rounds, keep);
+        }
         RepeatResult result = work->run(progress, 0);
         if (const std::string start = "Round 1: "; once && result.error.starts_with(start))
             result.error.erase(0, start.size());
@@ -577,10 +580,10 @@ GroupCall::GroupCall(const Graph& graph, const std::vector<ProjectNode>& placed,
     };
 }
 
-RepeatResult GroupCall::run(const std::vector<SharedBytes>& inputs, RepeatProgress& progress, bool table) const
+RepeatResult GroupCall::run(const std::vector<SharedBytes>& inputs, RepeatProgress& progress, std::int64_t keep) const
 {
     if (error_.empty())
-        return run_(inputs, progress, table);
+        return run_(inputs, progress, keep);
     return {.error = error_, .values = std::vector<Bytes>(maxGroupPorts), .states = std::vector<OutputState>(maxGroupPorts, OutputState::Waiting)};
 }
 

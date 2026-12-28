@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
@@ -15,10 +16,32 @@ struct GroupTestProgress {
     std::int64_t total = 0;
 };
 
+// Đổi một bit vào thì những bit nào của kết quả đổi theo. Bit 0 là bit cao nhất của byte đầu tiên.
+struct Diffusion {
+    struct Round {
+        std::vector<std::uint16_t> changed;  // [bit vào * outputs + bit ra]: số lần bit ra đổi
+        double average = 0;                  // tỉ lệ bit ra đổi, từ 0 tới 1
+        int weakest = 0;                     // bit vào làm đổi ít bit ra nhất
+        double weakestShare = 0;
+        double linked = 0;  // tỉ lệ cặp bit vào, bit ra có ảnh hưởng, tức là đổi ít nhất một lần
+    };
+    int inputs = 0;
+    int outputs = 0;
+    int samples = 0;
+    std::vector<Round> rounds{};  // sau từng vòng của nhóm lặp; nhóm không lặp thì chỉ có một
+
+    // Số vòng ít nhất để mọi bit vào ảnh hưởng mọi bit ra, 0 = chưa đủ vòng.
+    int full() const;
+};
+
+// "49.8%". Chưa đủ 100% thì không làm tròn thành 100%.
+std::string shareText(double share);
+
 struct GroupTestResult {
     std::string error;
     std::string status{};
     std::vector<Bytes> values{};  // của từng output
+    std::shared_ptr<const Diffusion> diffusion{};
 };
 
 // Một lần chạy thử trên bản sao của các nhóm. Hai lần có cùng key thì cho cùng kết quả.
@@ -44,6 +67,9 @@ public:
     void setSource(std::function<GroupTestRun()> source) { source_ = std::move(source); }
     // Mốc tính mới nhất của các nhóm được thử. Khác lần trước thì tính lại. Trả về có phải tính lại không.
     bool groupsChanged(std::uint64_t computed);
+
+    // Kết quả đang được đưa ra, nullptr nếu chưa chạy xong với nhóm hiện tại.
+    std::shared_ptr<const GroupTestResult> result() const { return delivered_ ? done_ : nullptr; }
 
     const char* actionLabel() const override { return "New random data"; }
     bool actsInGroup() const override { return false; }
@@ -77,6 +103,19 @@ public:
     enum { Ok, Failure };
 
     DecryptionTestNode();
+    const std::vector<int>& groupNumbers() const override;
+    const std::vector<int>& portNumbers(int group) const override;
+
+private:
+    int seedNumber() const override { return Seed; }
+};
+
+// Mỗi bit của một input lan ra output nhanh tới đâu, sau từng vòng.
+class DiffusionTestNode : public GroupTestNode {
+public:
+    enum { Group, Input, Output, Samples, Seed };
+
+    DiffusionTestNode();
     const std::vector<int>& groupNumbers() const override;
     const std::vector<int>& portNumbers(int group) const override;
 

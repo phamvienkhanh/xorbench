@@ -24,6 +24,7 @@ public:
     TestData(const Node& inputs, int port);
     const std::string& error() const { return error_; }
     std::string key() const;
+    std::size_t size() const { return size_; }  // số byte dữ liệu
     SharedBytes make(Fill fill, std::mt19937_64& random) const;
 
 private:

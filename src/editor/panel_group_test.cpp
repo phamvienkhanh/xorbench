@@ -64,6 +64,19 @@ void Editor::drawTestedPort(GroupTestNode& node, int i, int groupNumber, bool in
 
 void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
 {
+    if (dynamic_cast<DiffusionTestNode*>(&node) != nullptr) {
+        using T = DiffusionTestNode;
+        drawGroupCombo(id, node, T::Group, "Group to test");
+        drawTestedPort(node, T::Input, T::Group, true, "flip the bits of");
+        drawTestedPort(node, T::Output, T::Group, false, "watch");
+        ImGui::Spacing();
+        drawNumbers(node, -1);
+        ImGui::BeginDisabled(node.result() == nullptr || node.result()->diffusion == nullptr);
+        if (ImGui::Button("Open bit map...", ImVec2(-FLT_MIN, 0)))
+            openViewer({ViewerKind::Diffusion, id});
+        ImGui::EndDisabled();
+        return;
+    }
     using D = DecryptionTestNode;
     drawGroupCombo(id, node, D::EncryptGroup, "Encrypt with");
     drawTestedPort(node, D::Plaintext, D::EncryptGroup, true, "plaintext goes into");

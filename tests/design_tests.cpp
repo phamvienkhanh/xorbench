@@ -1,5 +1,7 @@
 #include "common.h"
 
+#include "core/code_trust.h"
+#include "core/function_examples.h"
 #include "core/group_test.h"
 #include "core/sbox.h"
 #include "core/state.h"
@@ -504,6 +506,98 @@ void testPermutation()
     CHECK(error("0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0") == "Used more than once: 0. Missing: 1, 2, 3, 4, 5, 6, 7, 8 and 7 more");
 }
 
+void testDiffusion()
+{
+    using D = DiffusionTestNode;
+    // Một nhóm chỉ XOR khóa: mỗi bit vào đổi đúng một bit ra, ở cùng chỗ.
+    XorGroup x;
+    const NodeId test = x.bench.add("Diffusion Test");
+    Node& node = *x.bench.graph.find(test);
+    auto& tester = dynamic_cast<GroupTestNode&>(node);
+    x.finish();
+    CHECK(node.error().empty() && node.status() == "Choose a group in the panel");
+    node.setNumber(D::Group, x.group);
+    x.finish();
+    CHECK(node.error().empty() && tester.result() != nullptr && node.status() == "No full diffusion, 0.8% of bit pairs linked");
+    const Diffusion& one = *tester.result()->diffusion;
+    CHECK(one.inputs == 128 && one.outputs == 128 && one.samples == 20 && one.rounds.size() == 1 && one.full() == 0);
+    bool diagonal = true;
+    for (std::size_t in = 0; in < 128; ++in)
+        for (std::size_t out = 0; out < 128; ++out)
+            diagonal = diagonal && one.rounds[0].changed[in * 128 + out] == (in == out ? 20 : 0);
+    CHECK(diagonal && one.rounds[0].average == 1.0 / 128 && one.rounds[0].linked == 1.0 / 128);
+    CHECK(toString(node.outputValue(0)).find("    1     0.8%         0 (0.8%)  0.8%") != std::string::npos);
+
+    // Số mẫu, độ dài và kiểu của port.
+    node.setNumber(D::Samples, 0);
+    x.finish();
+    CHECK(node.error() == "Samples must be 1 to 1000");
+    node.setNumber(D::Samples, 3);
+    node.setNumber(D::Output, 9);
+    x.finish();
+    CHECK(node.error().find("needs an input and an output") != std::string::npos);
+    node.setNumber(D::Output, std::nullopt);
+    x.bench.graph.find(x.state)->setNumber(1, 16);
+    x.bench.graph.find(x.state)->setNumber(2, 8);
+    x.bench.graph.find(x.key)->setLocal(0, Bytes(128, 1));
+    x.finish();
+    CHECK(node.error().find("has 128 bytes, this test needs at most 64") != std::string::npos);
+}
+
+// Các vòng của AES: S-box, ShiftRows, MixColumns, cộng khóa. Khuếch tán hết sau 2 vòng.
+void testAesDiffusion()
+{
+    using D = DiffusionTestNode;
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId start = bench.add("State");
+    const NodeId key = bench.add("State");
+    const NodeId box = bench.add("S-box");
+    const NodeId rows = bench.add("Permutation");
+    const NodeId mix = bench.add("Function");
+    const NodeId add = bench.add("XOR");
+    const NodeId view = bench.add("Hex");
+    for (const NodeId id : {start, key})
+        graph.find(id)->setChoice(3, 1);  // đầy từng cột, như AES
+    for (const FunctionExample& example : functionExamples())
+        if (std::string(example.name) == "MixColumns")
+            graph.find(mix)->setStored(writeFunction(example.setup));
+    trustCode(graph.find(mix)->codeKey());
+    CHECK(graph.connect(start, 0, box, 0) && graph.connect(box, 0, rows, 0) && graph.connect(rows, 0, mix, 0) && graph.connect(mix, 0, add, 0)
+          && graph.connect(key, 0, add, 1) && graph.connect(add, 0, view, 0));
+    evaluate(graph);
+    const NodeId group = makeGroup(graph, bench.placed, {box, rows, mix, add}, builtinNodes()).id;
+    // Vòng sau bắt đầu từ kết quả của vòng trước.
+    const NodeId in = endOf(graph, bench.placed, group, GroupRole::Inputs);
+    const Link first = *graph.linkTo(box, 0);
+    const NodeId previous = addInside(bench, group, "Previous Round");
+    graph.find(previous)->setChoice(0, 3);
+    graph.disconnect(box, 0);
+    CHECK(graph.connect(in, first.fromPort, previous, 0) && graph.connect(previous, 0, box, 0) && graph.connect(add, 0, previous, 1));
+    Node& out = *graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs));
+    out.setChoice(0, 1);
+    out.setNumber(Rounds, 3);
+    const NodeId test = bench.add("Diffusion Test");
+    Node& node = *graph.find(test);
+    node.setNumber(D::Group, group);
+    node.setNumber(D::Input, first.fromPort);
+    finishRepeats(graph, bench.placed);
+    if (!node.error().empty())
+        std::printf("%s\n", node.error().c_str());
+    const auto result = dynamic_cast<GroupTestNode&>(node).result();
+    CHECK(result != nullptr && result->diffusion != nullptr && node.status() == "Full diffusion after 2 rounds");
+    if (result == nullptr || result->diffusion == nullptr)
+        return;
+    const Diffusion& diffusion = *result->diffusion;
+    CHECK(diffusion.rounds.size() == 3 && diffusion.rounds[0].linked < 0.26 && diffusion.rounds[0].linked > 0.24);  // một cột
+    CHECK(diffusion.rounds[1].linked == 1 && std::abs(diffusion.rounds[2].average - 0.5) < 0.01 && diffusion.rounds[2].weakestShare > 0.4);
+
+    // Nhóm cắt theo khối thì không đo được.
+    out.setChoice(0, 2);
+    finishRepeats(graph, bench.placed);
+    CHECK(!node.error().empty() && node.outputState(0) == OutputState::Waiting);
+}
+
 }  // namespace
 
 void designTests()
@@ -518,4 +612,6 @@ void designTests()
     testSboxTables();
     testSboxNode();
     testPermutation();
+    testDiffusion();
+    testAesDiffusion();
 }
