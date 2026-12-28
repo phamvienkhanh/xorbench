@@ -2944,6 +2944,526 @@ const std::vector<Sample>& samples()
   "zoom": 1.0
 }
 )json"},
+        {"Attack a toy cipher", "Differential and linear tests on the SPN of Heys' tutorial", R"json({
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 1,
+      "input": "data",
+      "output": "data",
+      "to": 4
+    },
+    {
+      "from": 2,
+      "input": "data",
+      "output": "data",
+      "to": 3
+    },
+    {
+      "from": 5,
+      "input": "s",
+      "output": "result",
+      "to": 6
+    },
+    {
+      "from": 6,
+      "input": "s",
+      "output": "state",
+      "to": 7
+    },
+    {
+      "from": 4,
+      "input": "port 1",
+      "output": "state",
+      "to": 10
+    },
+    {
+      "from": 10,
+      "input": "b",
+      "output": "port 2",
+      "to": 5
+    },
+    {
+      "from": 3,
+      "input": "port 2",
+      "output": "state",
+      "to": 10
+    },
+    {
+      "from": 7,
+      "input": "port 1",
+      "output": "state",
+      "to": 11
+    },
+    {
+      "from": 11,
+      "input": "data",
+      "output": "port 1",
+      "to": 8
+    },
+    {
+      "from": 10,
+      "input": "start",
+      "output": "port 1",
+      "to": 12
+    },
+    {
+      "from": 12,
+      "input": "a",
+      "output": "value",
+      "to": 5
+    },
+    {
+      "from": 7,
+      "input": "next",
+      "output": "state",
+      "to": 12
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "group": 9,
+      "id": 13,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "One round: add the key, four S-boxes, then bit i of S-box j goes to bit j of S-box i.\nThe group runs it three times. Heys uses a new key in each round; here one key is enough, since a difference does not depend on the key.",
+      "numbers": {
+        "height": 563,
+        "width": 1980
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -130.0
+    },
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 16,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Attack a toy cipher: the 16-bit SPN from Howard Heys' tutorial on linear and differential cryptanalysis.\nSelect the S-box and click Open tables: in Differences, input difference B gives 2 in 8 of 16 inputs. Chaining such cells through three rounds turns 0B00 into 0606 with p = 27/1024, about 0.026; Differential Test measures it.\nIn Linear, masks B and 4 hold for 12 of 16 inputs. The tutorial chains them into masks 0B00 and 0505 with a bias of 1/32; Linear Test measures it with the key now connected. Change the key and the sign may flip, not the size.",
+      "numbers": {
+        "height": 1234,
+        "width": 2060
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -80.0,
+      "y": -260.0
+    },
+    {
+      "choices": {},
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {
+        "data": "1234"
+      },
+      "labels": {},
+      "name": "Plaintext, 16 bits",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {
+        "data": "5ac3"
+      },
+      "labels": {},
+      "name": "Round key",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 0.0,
+      "y": 190.0
+    },
+    {
+      "choices": {
+        "Byte order": "Big endian",
+        "Element size": "4 bits",
+        "Fill": "By rows",
+        "Shape": "Array"
+      },
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "name": "Key as a state",
+      "numbers": {
+        "Columns": 4,
+        "Length": 4,
+        "Rows": 4
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "State",
+      "x": 290.0,
+      "y": 172.0
+    },
+    {
+      "choices": {
+        "Byte order": "Big endian",
+        "Element size": "4 bits",
+        "Fill": "By rows",
+        "Shape": "Array"
+      },
+      "id": 4,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "name": "Four 4-bit elements",
+      "numbers": {
+        "Columns": 4,
+        "Length": 4,
+        "Rows": 4
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "State",
+      "x": 290.0,
+      "y": 18.0
+    },
+    {
+      "choices": {
+        "Type": "State"
+      },
+      "group": 9,
+      "id": 5,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "name": "Add the round key",
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "Allow different lengths": false
+      },
+      "type": "XOR",
+      "x": 290.0,
+      "y": 17.0
+    },
+    {
+      "choices": {},
+      "group": 9,
+      "id": 6,
+      "inputLabels": {},
+      "inputs": {
+        "s": "",
+        "table": "0e040d01020f0b08030a060c05090007"
+      },
+      "labels": {},
+      "name": "Heys S-box",
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "Inverse": false
+      },
+      "type": "S-box",
+      "x": 580.0,
+      "y": 19.0
+    },
+    {
+      "choices": {
+        "Bits are counted from": "First element, highest bit",
+        "First position is": "0",
+        "Moves": "Bits",
+        "Table tells": "Where each one comes from"
+      },
+      "group": 9,
+      "id": 7,
+      "inputLabels": {},
+      "inputs": {
+        "s": "",
+        "table": "0 4 8 12 1 5 9 13 2 6 10 14 3 7 11 15"
+      },
+      "labels": {},
+      "name": "Swap bits between S-boxes",
+      "numbers": {},
+      "stored": "",
+      "toggles": {
+        "Inverse": false
+      },
+      "type": "Permutation",
+      "x": 870.0,
+      "y": 22.0
+    },
+    {
+      "choices": {},
+      "id": 8,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "name": "Ciphertext after 3 rounds",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hex",
+      "x": 870.0,
+      "y": 84.0
+    },
+    {
+      "choices": {},
+      "id": 9,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Three rounds",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Group",
+      "x": 580.0,
+      "y": 98.0
+    },
+    {
+      "choices": {},
+      "group": 9,
+      "id": 10,
+      "inputLabels": {
+        "port 1": "plaintext",
+        "port 2": "key"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "plaintext",
+        "port 2": "key"
+      },
+      "numbers": {},
+      "stored": "0001",
+      "toggles": {},
+      "type": "Group Inputs",
+      "x": 0.0,
+      "y": 92.0
+    },
+    {
+      "choices": {
+        "Repeat": "N times"
+      },
+      "group": 9,
+      "id": 11,
+      "inputLabels": {
+        "port 1": "state"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "state"
+      },
+      "numbers": {
+        "block size": 16,
+        "rounds": 3
+      },
+      "stored": "00",
+      "toggles": {
+        "Join all blocks": true,
+        "Join all lines": true,
+        "Join all rounds": false,
+        "Keep a table of rounds": false,
+        "Skip failed rounds": false
+      },
+      "type": "Group Outputs",
+      "x": 1160.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Type": "State"
+      },
+      "group": 9,
+      "id": 12,
+      "inputLabels": {},
+      "inputs": {
+        "next": "",
+        "start": ""
+      },
+      "labels": {},
+      "name": "State from the round before",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Previous Round",
+      "x": 1160.0,
+      "y": 104.0
+    },
+    {
+      "choices": {},
+      "id": 14,
+      "inputLabels": {},
+      "inputs": {
+        "difference": "0b00",
+        "expected": "0606"
+      },
+      "labels": {},
+      "name": "Differential: 0B00 to 0606",
+      "numbers": {
+        "group": 9,
+        "input": 0,
+        "pairs": 10000,
+        "seed": 1
+      },
+      "stored": "",
+      "toggles": {
+        "Every input": false
+      },
+      "type": "Differential Test",
+      "x": 0.0,
+      "y": 423.0
+    },
+    {
+      "choices": {},
+      "id": 15,
+      "inputLabels": {},
+      "inputs": {
+        "input mask": "0b00",
+        "output mask": "0505"
+      },
+      "labels": {},
+      "name": "Linear: 0B00 and 0505",
+      "numbers": {
+        "group": 9,
+        "input": 0,
+        "keys": 1,
+        "samples": 10000,
+        "seed": 1
+      },
+      "stored": "",
+      "toggles": {
+        "Every input": false
+      },
+      "type": "Linear Test",
+      "x": 0.0,
+      "y": 730.0
+    }
+  ],
+  "pan": {
+    "x": 0.0,
+    "y": 0.0
+  },
+  "version": 1,
+  "zoom": 1.0
+}
+)json"},
     };
     return all;
 }

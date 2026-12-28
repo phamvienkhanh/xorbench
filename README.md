@@ -66,7 +66,7 @@ ctest --preset debug -R state     # chỉ nhóm có tên chứa "state"
 - Ô tìm node tìm cả theo thuật toán và chế độ: gõ `sha512`, `gcm` hay `pbkdf2` thì node thêm vào được đặt sẵn lựa chọn đó.
 - Kéo node từ panel trái vào canvas; kéo node để di chuyển. Node tự hút cho thẳng dây hoặc thẳng mép với node khác; tắt được trong Settings, trang Wires.
 - `Ctrl+P` hoặc `Ctrl+F` mở bảng lệnh: gõ tên để tới một node (kể cả trong nhóm), chạy lệnh, đổi theme hoặc thêm node. Mũi tên để chọn, `Enter` để chạy.
-- Menu project có `Open sample` với chín project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, phá XOR có khóa lặp, hiệu ứng lan truyền của mã băm, dùng lại nonce, sửa tin nhắn CBC, đoán từ trong hai tin nhắn, ghép AES từ các lớp của nó.
+- Menu project có `Open sample` với mười project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, phá XOR có khóa lặp, hiệu ứng lan truyền của mã băm, dùng lại nonce, sửa tin nhắn CBC, đoán từ trong hai tin nhắn, ghép AES từ các lớp của nó, đo vi sai và tuyến tính trên SPN nhỏ trong bài hướng dẫn của Heys.
 - Thả file từ ngoài vào cửa sổ để thêm node Read File; thả một file project thì mở nó.
 - Chọn nhiều node rồi `Compare outputs...` (menu click phải) để xem từng cặp khác nhau bao nhiêu phần trăm số bit.
 - Chọn nhiều node để đổi chung các lựa chọn và công tắc giống nhau trong panel phải.

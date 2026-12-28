@@ -375,9 +375,11 @@ void testSamples()
             CHECK(node->error().empty());
             if (node->title() == "Text" || node->title() == "Byte Statistics")
                 texts[sample.name].push_back(toString(node->outputValue(node->title() == "Text" ? 0 : 1)));
+            if (node->title() == "Differential Test" || node->title() == "Linear Test")
+                texts[sample.name + ", " + node->title()].push_back(toString(node->outputValue(0)));
         }
     }
-    CHECK(samples().size() == 9);
+    CHECK(samples().size() == 10);
     const auto count = [&](const char* sample, const std::string& text) {
         return std::count(texts[sample].begin(), texts[sample].end(), text);
     };
@@ -388,6 +390,12 @@ void testSamples()
     CHECK(count("Reuse a nonce", "The password is open sesame, John.") == 2);
     CHECK(count("Change a CBC message", "Pay 900 coins to Bob.") == 1);
     CHECK(count("Guess words in two messages", "o the north g") == 1);
+    // Số của bài hướng dẫn của Heys: xác suất gần 27/1024, độ lệch gần 1/32.
+    const auto& p = texts["Attack a toy cipher, Differential Test"];
+    const auto& bias = texts["Attack a toy cipher, Linear Test"];
+    CHECK(p.size() == 1 && bias.size() == 1);
+    if (p.size() == 1 && bias.size() == 1)
+        CHECK(std::abs(std::stod(p[0]) - 27.0 / 1024) < 0.005 && std::abs(std::abs(std::stod(bias[0])) - 1.0 / 32) < 0.01);
 }
 
 void testDrafts()

@@ -36,6 +36,7 @@
 #include "core/python.h"
 #include "project/repeat.h"
 #include "editor/node_view.h"
+#include "core/table_node.h"
 
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("line %d FAILED: %s\n", __LINE__, #c); ++failures; } } while (false)
@@ -195,6 +196,31 @@ int main()
           for (auto& [id, n] : g.nodes()) if (!n->error().empty()) std::printf("%s: %s\n", n->name().c_str(), n->error().c_str());
           std::printf("compare: %s\n", g.find(same)->status().c_str()); CHECK(g.find(same)->outputValue(0) == boolBytes(true) && g.find(result)->outputValue(0) == *parseHex("3925841d02dc09fbdc118597196a0b32")); }
         emit("Build AES from its layers", "State, Function and Repeat nodes against the built-in AES");
+        // SPN 16 bit của Heys, với Differential Test và Linear Test đặt sẵn theo bài hướng dẫn.
+        fresh();
+        { const NodeId text = make("Hex", 0, 0), keyBytes = make("Hex", 0, 240), key = make("State", 340, 240), st = make("State", 340, 0), x = make("XOR", 680, 0), box = make("S-box", 1020, 0), perm = make("Permutation", 1360, 0), res = make("Hex", 1700, 0);
+          g.find(text)->setLocal(0, Bytes{0x12, 0x34}); g.find(keyBytes)->setLocal(0, Bytes{0x5a, 0xc3}); for (const NodeId id : {st, key}) { g.find(id)->setChoice(0, 0); g.find(id)->setChoice(1, 1); g.find(id)->setNumber(0, 4); }
+          static_cast<TableNode&>(*g.find(box)).usePreset(3); g.find(perm)->setChoice(0, 1); g.find(perm)->setLocal(1, toBytes("0 4 8 12 1 5 9 13 2 6 10 14 3 7 11 15"));
+          rename(text, "Plaintext, 16 bits"); rename(keyBytes, "Round key"); rename(key, "Key as a state"); rename(st, "Four 4-bit elements"); rename(x, "Add the round key"); rename(box, "Heys S-box"); rename(perm, "Swap bits between S-boxes"); rename(res, "Ciphertext after 3 rounds");
+          CHECK(g.connect(text, 0, st, 0) && g.connect(keyBytes, 0, key, 0) && g.connect(st, 0, x, 0) && g.connect(key, 0, x, 1) && g.connect(x, 0, box, 0) && g.connect(box, 0, perm, 0) && g.connect(perm, 0, res, 0)); frame(3);
+          editor.selection_ = {x, box, perm}; frame(2); editor.groupSelected(); frame(3); const NodeId group = *editor.selection_.begin(); rename(group, "Three rounds");
+          const NodeId in = endOf(g, editor.projectNodes(), group, GroupRole::Inputs), outEnd = endOf(g, editor.projectNodes(), group, GroupRole::Outputs);
+          editor.showGroup(group); frame(3); const NodeId prev = make("Previous Round", 0, 200); g.find(prev)->setChoice(0, 3); rename(prev, "State from the round before");
+          const int port = g.linkTo(x, 0)->fromPort; g.disconnect(x, 0); CHECK(g.connect(in, port, prev, 0) && g.connect(prev, 0, x, 0) && g.connect(perm, 0, prev, 1));
+          g.find(in)->setInputLabel(port, "plaintext"); g.find(in)->setInputLabel(g.linkTo(x, 1)->fromPort, "key"); g.find(outEnd)->setChoice(0, 1); g.find(outEnd)->setNumber(0, 3);
+          framed("One round: add the key, four S-boxes, then bit i of S-box j goes to bit j of S-box i.\nThe group runs it three times. Heys uses a new key in each round; here one key is enough, since a difference does not depend on the key.");
+          editor.showGroup(0); frame(3);
+          const NodeId dt = make("Differential Test", 1020, 400), lt = make("Linear Test", 1020, 800);
+          for (const NodeId t : {dt, lt}) { g.find(t)->setNumber(0, group); g.find(t)->setNumber(1, port); }
+          g.find(dt)->setLocal(0, Bytes{0x0b, 0x00}); g.find(dt)->setLocal(1, Bytes{0x06, 0x06}); g.find(lt)->setLocal(0, Bytes{0x0b, 0x00}); g.find(lt)->setLocal(1, Bytes{0x05, 0x05});
+          rename(dt, "Differential: 0B00 to 0606"); rename(lt, "Linear: 0B00 and 0505");
+          frame(30); for (int i = 0; i < 1000 && std::any_of(g.nodes().begin(), g.nodes().end(), [](auto& n) { return n.second->busy(); }); ++i) { usleep(20000); frame(2); }
+          std::printf("heys: %s | %s\n", g.find(dt)->status().c_str(), g.find(lt)->status().c_str()); CHECK(g.find(dt)->error().empty() && g.find(lt)->error().empty());
+          const double p = std::stod(toString(g.find(dt)->outputValue(0))), b = std::stod(toString(g.find(lt)->outputValue(0))); CHECK(p > 0.021 && p < 0.032 && std::abs(std::abs(b) - 1.0 / 32) < 0.015);
+          framed("Attack a toy cipher: the 16-bit SPN from Howard Heys' tutorial on linear and differential cryptanalysis.\nSelect the S-box and click Open tables: in Differences, input difference B gives 2 in 8 of 16 inputs. Chaining such cells through three rounds turns 0B00 into 0606 with p = 27/1024, about 0.026; Differential Test measures it.\nIn Linear, masks B and 4 hold for 12 of 16 inputs. The tutorial chains them into masks 0B00 and 0505 with a bias of 1/32; Linear Test measures it with the key now connected. Change the key and the sign may flip, not the size."); }
+        emit("Attack a toy cipher", "Differential and linear tests on the SPN of Heys' tutorial");
+        { Project project; project.graph = std::move(editor.graph_); project.nodes = editor.projectNodes(); const std::string text = exportProject(project, builtinNodes()); editor.graph_ = std::move(project.graph);
+          try { importProject(text, builtinNodes()); } catch (const std::exception& e) { std::printf("heys sample does not open: %s\n", e.what()); ++failures; } }
         // Mẫu nonce: đổi nonce của một bên thì không còn đọc được.
 
         code += "    };\n    return all;\n}\n"; if (failures == 0) std::ofstream("samples.cpp") << code; std::printf("%zu bytes\n", code.size());
