@@ -63,6 +63,8 @@ struct NodeView {
 };
 
 // Toàn bộ giao diện: panel thư viện (trái), canvas (giữa), panel thuộc tính (phải), footbar (dưới).
+class GroupTestNode;
+
 class Editor {
 public:
     Editor(const std::vector<NodeType>& types, std::filesystem::path settingsFile);
@@ -322,6 +324,9 @@ private:
     bool testsFail(NodeId group) const;
     void addCurrentTest(NodeId group);
     void drawTests(NodeId group);
+    void drawGroupTest(NodeId id, GroupTestNode& node);
+    void drawGroupCombo(NodeId id, GroupTestNode& node, int i, const char* label);
+    void drawTestedPort(GroupTestNode& node, int i, int groupNumber, bool input, const char* label);
     void importTests(NodeId group, const std::string& path);
     bool drawTestCell(int row, const TestPort& port, bool input, std::map<int, Bytes>& values);
     void drawTestTable();

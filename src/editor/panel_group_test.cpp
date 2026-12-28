@@ -1,0 +1,79 @@
+#include "core/group_test.h"
+#include "editor/editor.h"
+#include "editor/panel_fields.h"
+#include "project/group.h"
+#include "project/group_test.h"
+
+// Panel của các node chạy thử nhóm khác.
+
+// Chọn nhóm cho number `i`.
+void Editor::drawGroupCombo(NodeId id, GroupTestNode& node, int i, const char* label)
+{
+    const std::vector<ProjectNode> nodes = projectNodes();
+    const std::optional<std::int64_t> chosen = node.numbers()[i].value;
+    const bool alive = chosen && graph_.find(static_cast<NodeId>(*chosen)) != nullptr;
+    ImGui::Spacing();
+    ImGui::TextUnformatted(label);
+    ImGui::PushID(i);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::BeginCombo("##group", alive ? titleOf(static_cast<NodeId>(*chosen)).c_str() : chosen ? "Deleted group" : "Choose a group")) {
+        const std::vector<NodeId> groups = testableGroups(graph_, nodes, id);
+        if (groups.empty())
+            ImGui::TextDisabled("Select nodes and press Ctrl+G to make a group");
+        for (const NodeId group : groups) {
+            ImGui::PushID(group);
+            if (ImGui::Selectable(titleOf(group).c_str(), chosen == group) && chosen != group) {
+                node.setNumber(i, group);
+                for (const int port : node.portNumbers(i))  // port của nhóm cũ
+                    node.setNumber(port, std::nullopt);
+            }
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::PopID();
+}
+
+// Chọn một port của nhóm cho number `i`.
+void Editor::drawTestedPort(GroupTestNode& node, int i, int groupNumber, bool input, const char* label)
+{
+    const std::optional<std::int64_t> chosen = node.numbers()[groupNumber].value;
+    if (!chosen || graph_.find(static_cast<NodeId>(*chosen)) == nullptr)
+        return;
+    const std::vector<ProjectNode> nodes = projectNodes();
+    const auto group = static_cast<NodeId>(*chosen);
+    const Node& end = *graph_.find(endOf(graph_, nodes, group, input ? GroupRole::Inputs : GroupRole::Outputs));
+    const int current = testedPort(graph_, nodes, group, input, node.numbers()[i]);
+    const auto name = [&](int port) { return input ? end.inputs()[port].shownName() : end.outputs()[port].shownName(); };
+    ImGui::TextDisabled("%s", label);
+    ImGui::PushID(i);
+    ImGui::SetNextItemWidth(-FLT_MIN);
+    if (ImGui::BeginCombo("##port", current >= 0 ? name(current).c_str() : "None")) {
+        for (int port = 0; port < maxGroupPorts; ++port) {
+            if (input ? !end.inputs()[port].visible : !end.outputs()[port].visible)
+                continue;
+            ImGui::PushID(port);
+            if (ImGui::Selectable(name(port).c_str(), port == current))
+                node.setNumber(i, port);
+            ImGui::PopID();
+        }
+        ImGui::EndCombo();
+    }
+    ImGui::PopID();
+}
+
+void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
+{
+    using D = DecryptionTestNode;
+    drawGroupCombo(id, node, D::EncryptGroup, "Encrypt with");
+    drawTestedPort(node, D::Plaintext, D::EncryptGroup, true, "plaintext goes into");
+    drawTestedPort(node, D::Encrypted, D::EncryptGroup, false, "result comes from");
+    drawGroupCombo(id, node, D::DecryptGroup, "Decrypt with");
+    drawTestedPort(node, D::Ciphertext, D::DecryptGroup, true, "result goes into");
+    drawTestedPort(node, D::Decrypted, D::DecryptGroup, false, "plaintext comes from");
+    ImGui::Spacing();
+    drawNumbers(node, -1);
+    ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
+    ImGui::TextWrapped("Other inputs, such as the key, get the same random value in both groups. They are matched by name.");
+    ImGui::PopStyleColor();
+}

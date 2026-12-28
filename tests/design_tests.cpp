@@ -1,5 +1,6 @@
 #include "common.h"
 
+#include "core/group_test.h"
 #include "core/state.h"
 #include "core/test_vectors.h"
 #include "project/group.h"
@@ -161,6 +162,165 @@ void testInParallel()
     inParallel(1000, progress, [&](std::int64_t) { CHECK(!"cancelled"); return true; });
 }
 
+// Nhóm một chuỗi node, dữ liệu vào port đầu tiên của node đầu, khóa vào port thứ hai của `keyed`.
+struct Chain {
+    NodeId group;
+    int data;
+    int key;
+};
+Chain makeChain(Bench& bench, const std::vector<std::string>& names, std::size_t keyed, NodeId data, NodeId key)
+{
+    std::set<NodeId> ids;
+    NodeId last = data;
+    for (std::size_t i = 0; i < names.size(); ++i) {
+        const NodeId id = bench.add(names[i]);
+        CHECK(bench.graph.connect(last, 0, id, 0) && (i != keyed || bench.graph.connect(key, 0, id, 1)));
+        ids.insert(last = id);
+    }
+    CHECK(bench.graph.connect(last, 0, bench.add("Hex"), 0));
+    evaluate(bench.graph);
+    const NodeId group = makeGroup(bench.graph, bench.placed, ids, builtinNodes()).id;
+    Node& in = *bench.graph.find(endOf(bench.graph, bench.placed, group, GroupRole::Inputs));
+    Chain chain{group, -1, -1};
+    for (const Link& link : bench.graph.links())
+        if (link.to == endOf(bench.graph, bench.placed, group, GroupRole::Inputs)) {
+            (link.from == key ? chain.key : chain.data) = link.toPort;
+            in.setInputLabel(link.toPort, link.from == key ? "key" : "data");
+        }
+    return chain;
+}
+
+void testCheckDecryption()
+{
+    using D = DecryptionTestNode;
+    Bench bench;
+    const NodeId data = bench.add("Hex");
+    const NodeId key = bench.add("Hex");
+    const NodeId hidden = bench.add("Hex");
+    for (const NodeId id : {data, key, hidden})
+        bench.graph.find(id)->setLocal(0, Bytes(8, 1));
+    const Chain encrypt = makeChain(bench, {"XOR", "NOT"}, 0, data, key);
+    const Chain decrypt = makeChain(bench, {"NOT", "XOR"}, 1, hidden, key);
+    const Chain wrong = makeChain(bench, {"XOR"}, 0, hidden, key);
+    const NodeId check = bench.add("Check Decryption");
+    Node& node = *bench.graph.find(check);
+    const auto finish = [&] { finishRepeats(bench.graph, bench.placed); };
+    finish();
+    CHECK(node.error().empty() && node.status() == "Choose a group in the panel" && node.outputState(D::Ok) == OutputState::Waiting && !node.canAct());
+
+    node.setNumber(D::EncryptGroup, encrypt.group);
+    node.setNumber(D::DecryptGroup, decrypt.group);
+    node.setNumber(D::Plaintext, encrypt.data);
+    node.setNumber(D::Ciphertext, decrypt.data);
+    finish();
+    CHECK(node.error().empty() && node.outputValue(D::Ok) == yes && node.outputValue(D::Failure).empty() && node.status() == "100 tests pass");
+
+    // Dữ liệu ở ngoài đổi mà không đổi độ dài thì không chạy lại.
+    const unsigned revision = node.revision();
+    bench.graph.find(key)->setLocal(0, Bytes(8, 2));
+    finish();
+    CHECK(node.revision() == revision && node.outputValue(D::Ok) == yes);
+
+    // Thiếu bước NOT: sai ngay từ dữ liệu toàn 0.
+    node.setNumber(D::DecryptGroup, wrong.group);
+    node.setNumber(D::Ciphertext, wrong.data);
+    finish();
+    CHECK(node.error().empty() && node.outputValue(D::Ok) == no && node.status() == "Test 1 fails");
+    CHECK(toString(node.outputValue(D::Failure)) == "Test 1 of 100\ndata: 0000000000000000\nkey: 0000000000000000\nencrypted: ffffffffffffffff\ndecrypted: ffffffffffffffff\n");
+    CHECK(node.canAct());
+    node.runAction();
+    finish();
+    CHECK(node.outputValue(D::Ok) == no && node.numbers()[D::Seed].value != 1);
+
+    // Tên khóa khác nhau thì không ghép được.
+    Node& in = *bench.graph.find(endOf(bench.graph, bench.placed, wrong.group, GroupRole::Inputs));
+    in.setInputLabel(wrong.key, "k");
+    node.setNumber(D::Tests, 7);
+    finish();
+    CHECK(node.error().find("needs \"k\"") != std::string::npos);
+    in.setInputLabel(wrong.key, "key");
+    node.setNumber(D::Tests, 0);
+    finish();
+    CHECK(node.error() == "Tests must be 1 to 100000");
+    node.setNumber(D::Tests, 7);
+
+    // Sửa bên trong nhóm thì tự chạy lại: thêm NOT vào cuối.
+    const NodeId out = endOf(bench.graph, bench.placed, wrong.group, GroupRole::Outputs);
+    const NodeId flip = addInside(bench, wrong.group, "NOT");
+    for (const Link link : std::vector<Link>(bench.graph.links()))
+        if (link.to == out) {
+            bench.graph.disconnect(out, link.toPort);
+            CHECK(bench.graph.connect(link.from, 0, flip, 0) && bench.graph.connect(flip, 0, out, link.toPort));
+        }
+    finish();
+    CHECK(node.error().empty() && node.outputValue(D::Ok) == yes && node.status() == "7 tests pass");
+
+    // Lưu rồi nạp: nhóm có id mới. Chép cả ba thì bản sao thử bản sao, chép một mình thì vẫn thử nhóm cũ.
+    Project project;
+    project.nodes = bench.placed;
+    const std::set<NodeId> copies = copyNodes(bench.graph, bench.placed, {data, encrypt.group, wrong.group, check}, false, project.graph, project.nodes = {}, 0, 0, builtinNodes());
+    CHECK(copies.size() == 4);
+    Project loaded = importProject(exportProject(project, builtinNodes()), builtinNodes());
+    finishRepeats(loaded.graph, loaded.nodes);
+    const auto tester = [](const Graph& graph) {
+        return std::find_if(graph.nodes().rbegin(), graph.nodes().rend(), [](const auto& n) { return dynamic_cast<const D*>(n.second.get()) != nullptr; })->second.get();
+    };
+    CHECK(tester(loaded.graph)->outputValue(D::Ok) == yes && loaded.graph.find(static_cast<NodeId>(*tester(loaded.graph)->numbers()[D::EncryptGroup].value))->groupRole() == GroupRole::Shell);
+    copyNodes(bench.graph, bench.placed, {check}, false, bench.graph, bench.placed, 0, 0, builtinNodes());
+    CHECK(tester(bench.graph) != &node && tester(bench.graph)->numbers()[D::EncryptGroup].value == encrypt.group);
+    Project alone;
+    copyNodes(bench.graph, bench.placed, {check}, false, alone.graph, alone.nodes, 0, 0, builtinNodes());
+    CHECK(!tester(alone.graph)->numbers()[D::EncryptGroup].value);
+
+    // Nhóm mã hóa lỗi, rồi bị xóa, rồi undo.
+    bench.record();
+    removeNodes(bench.graph, bench.placed, {wrong.group});
+    finish();
+    CHECK(node.error() == "The decrypt group no longer exists, choose another" && node.outputState(D::Ok) == OutputState::Waiting);
+    bench.record();
+    bench.undo();
+    finish();
+    CHECK(node.error().empty() && node.outputValue(D::Ok) == yes);
+}
+
+// AES-GCM: tag lấy từ output cùng tên của nhóm mã hóa.
+void testCheckDecryptionTag()
+{
+    using D = DecryptionTestNode;
+    Bench bench;
+    const auto box = [&](const char* type) {
+        const NodeId id = bench.add(type);
+        Node& node = *bench.graph.find(id);
+        for (int i = 0; i < static_cast<int>(node.choices().size()); ++i)
+            for (int option = 0; option < static_cast<int>(node.choices()[i].options.size()); ++option)
+                if (node.choices()[i].options[static_cast<std::size_t>(option)] == "GCM")
+                    node.setChoice(i, option);
+        for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
+            if (!node.inputs()[i].visible)
+                continue;
+            const NodeId from = bench.add("Hex");
+            const std::string& name = node.inputs()[i].name;
+            bench.graph.find(from)->setLocal(0, Bytes(name == "iv" || name == "nonce" ? 12 : 16, 0));
+            CHECK(bench.graph.connect(from, 0, id, i));
+        }
+        for (int i = 0; i < static_cast<int>(node.outputs().size()); ++i)
+            if (node.outputs()[i].visible)
+                CHECK(bench.graph.connect(id, i, bench.add("Hex"), 0));
+        const NodeId group = makeGroup(bench.graph, bench.placed, {id}, builtinNodes()).id;
+        return group;
+    };
+    const NodeId encrypt = box("AES Encrypt");
+    const NodeId decrypt = box("AES Decrypt");
+    const NodeId check = bench.add("Check Decryption");
+    Node& node = *bench.graph.find(check);
+    node.setNumber(D::EncryptGroup, encrypt);
+    node.setNumber(D::DecryptGroup, decrypt);
+    finishRepeats(bench.graph, bench.placed);
+    if (!node.error().empty())
+        std::printf("%s\n", node.error().c_str());
+    CHECK(node.error().empty() && node.outputValue(D::Ok) == yes);
+}
+
 }  // namespace
 
 void designTests()
@@ -170,4 +330,6 @@ void designTests()
     testStateIntoGate();
     testInParallel();
     testGroupVectors();
+    testCheckDecryption();
+    testCheckDecryptionTag();
 }

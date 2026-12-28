@@ -39,6 +39,7 @@ add_library(xorbench_core STATIC
     src/core/evaluator.cpp
     src/core/group_end.cpp
     src/core/round.cpp
+    src/core/group_test.cpp
     src/core/state.cpp
     src/core/function.cpp
     src/core/function_examples.cpp
@@ -111,6 +112,7 @@ add_library(xorbench_project STATIC
     src/project/change_type.cpp
     src/project/group.cpp
     src/project/repeat.cpp
+    src/project/group_test.cpp
     src/project/report.cpp
     src/project/library.cpp
     src/project/drafts.cpp
@@ -140,6 +142,7 @@ add_library(xorbench_editor STATIC
     src/editor/footer.cpp
     src/editor/library_panel.cpp
     src/editor/panel_fields.cpp
+    src/editor/panel_group_test.cpp
     src/editor/panels.cpp
     src/editor/plot.cpp
     src/editor/theme.cpp

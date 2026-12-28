@@ -11,10 +11,12 @@
 #include <utility>
 
 #include "core/evaluator.h"
+#include "core/group_test.h"
 #include "core/parse.h"
 #include "core/round.h"
 #include "core/state.h"
 #include "project/group.h"
+#include "project/group_test.h"
 
 namespace {
 
@@ -707,9 +709,14 @@ void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const 
 {
     std::vector<std::pair<NodeId, GroupEndNode*>> groups;
     std::set<NodeId> running;  // nhóm lặp chạy được
+    std::vector<GroupTestNode*> tests;
     for (const ProjectNode& p : placed) {
         if (auto* const round = dynamic_cast<RoundNode*>(graph.find(p.id)))
             round->setOwner(repeatedAround(graph, placed, p.id));
+        if (auto* const test = dynamic_cast<GroupTestNode*>(graph.find(p.id))) {
+            test->setSource([&graph, &placed, &types, test, id = p.id] { return prepareTest(graph, placed, types, id, *test); });
+            tests.push_back(test);
+        }
         if (graph.find(p.id)->groupRole() != GroupRole::Shell)
             continue;
         const RepeatPlan plan = repeatPlan(graph, placed, p.id);
@@ -738,7 +745,17 @@ void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const 
                     computed = std::max(computed, graph.find(id)->computed());
             again = out->contentsChanged(computed) || again;
         }
+        for (GroupTestNode* const test : tests) {
+            std::uint64_t computed = 0;
+            for (const int i : test->groupNumbers())
+                if (const auto& group = test->numbers()[i].value; group && graph.find(static_cast<NodeId>(*group)) != nullptr)
+                    for (const NodeId id : withContents(placed, {static_cast<NodeId>(*group)}))
+                        computed = std::max(computed, graph.find(id)->computed());
+            again = test->groupsChanged(computed) || again;
+        }
     }
+    for (GroupTestNode* const test : tests)
+        test->setSource(nullptr);
     for (const auto& [group, out] : groups)
         out->setSource(nullptr);
 }

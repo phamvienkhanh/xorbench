@@ -1,3 +1,4 @@
+#include "core/group_test.h"
 #include "core/round.h"
 #include "nodes/nodes.h"
 
@@ -89,6 +90,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Randomness Test", "Does data look random", "Analysis", NodeIcon::Randomness, make<RandomnessNode>},
         {"Previous Round", "Keep a value for the next round", "Cipher Design", NodeIcon::PreviousRound, make<PreviousRoundNode>},
         {"Round Number", "Count rounds: 0, 1, 2, ...", "Cipher Design", NodeIcon::RoundNumber, make<RoundNumberNode>},
+        {"Check Decryption", "Does a group undo another", "Cipher Design", NodeIcon::CheckDecryption, make<DecryptionTestNode>},
     };
     return types;
 }

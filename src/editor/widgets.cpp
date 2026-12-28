@@ -572,6 +572,44 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.90f, 0.50f), at(0.70f, 0.72f));
         stroke(at(0.58f, 0.20f), at(0.42f, 0.80f));
         break;
+    case NodeIcon::SBox: {
+        // Bảng tra: lưới 3x3 có một ô đặc.
+        draw->AddRect(at(0.16f, 0.16f), at(0.84f, 0.84f), ink, 0.0f, line);
+        for (const float t : {0.387f, 0.613f}) {
+            stroke(at(t, 0.16f), at(t, 0.84f));
+            stroke(at(0.16f, t), at(0.84f, t));
+        }
+        draw->AddRectFilled(at(0.387f, 0.387f), at(0.613f, 0.613f), ink);
+        break;
+    }
+    case NodeIcon::Permutation:
+        // Ba đường đổi chỗ cho nhau.
+        stroke(at(0.14f, 0.22f), at(0.86f, 0.50f));
+        stroke(at(0.14f, 0.50f), at(0.86f, 0.78f));
+        stroke(at(0.14f, 0.78f), at(0.86f, 0.22f));
+        for (const float y : {0.22f, 0.50f, 0.78f}) {
+            draw->AddCircleFilled(at(0.14f, y), size * 0.07f, ink);
+            draw->AddCircleFilled(at(0.86f, y), size * 0.07f, ink);
+        }
+        break;
+    case NodeIcon::CheckDecryption: {
+        // Đi rồi quay về, ở giữa là dấu kiểm.
+        stroke(at(0.12f, 0.22f), at(0.86f, 0.22f));
+        stroke(at(0.86f, 0.22f), at(0.72f, 0.10f));
+        stroke(at(0.88f, 0.80f), at(0.14f, 0.80f));
+        stroke(at(0.14f, 0.80f), at(0.28f, 0.92f));
+        const ImVec2 tick[] = {at(0.34f, 0.50f), at(0.46f, 0.62f), at(0.68f, 0.38f)};
+        draw->AddPolyline(tick, 3, ink, line * 1.2f);
+        break;
+    }
+    case NodeIcon::Diffusion:
+        // Một bit lan ra nhiều bit.
+        draw->AddCircleFilled(at(0.18f, 0.50f), size * 0.10f, ink);
+        for (const float y : {0.16f, 0.39f, 0.61f, 0.84f}) {
+            stroke(at(0.18f, 0.50f), at(0.80f, y));
+            draw->AddCircleFilled(at(0.82f, y), size * 0.07f, ink);
+        }
+        break;
     case NodeIcon::Patch:
         // Miếng băng dán chéo: hai đầu đặc, giữa rỗng.
         draw->AddLine(at(0.18f, 0.82f), at(0.38f, 0.62f), ink, size * 0.34f);

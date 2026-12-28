@@ -2,6 +2,7 @@
 #include <cfloat>
 #include <cstdio>
 
+#include "core/group_test.h"
 #include "editor/editor.h"
 #include "editor/node_view.h"
 #include "editor/panel_fields.h"
@@ -251,6 +252,8 @@ void Editor::drawProperties()
         drawGroupActions(id);
         drawTests(id);
     }
+    if (auto* const test = dynamic_cast<GroupTestNode*>(&node))
+        drawGroupTest(id, *test);
     if (node.comparesInputs()) {
         ImGui::Spacing();
         ImGui::BeginDisabled(node.inputValue(0).empty() && node.inputValue(1).empty());

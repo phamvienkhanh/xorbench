@@ -3,6 +3,7 @@
 #include <functional>
 #include <tuple>
 
+#include "core/group_test.h"
 #include "project/repeat.h"
 
 namespace {
@@ -292,6 +293,13 @@ std::set<NodeId> copyNodes(const Graph& source, std::vector<ProjectNode> from, c
         if (original != copies.end())
             p.group = top.contains(original->first) ? group : copies.at(p.group);
     }
+    // Node thử nhóm đi theo bản sao của nhóm. Nhóm không được chép thì vẫn là nhóm cũ, nếu còn ở cùng sơ đồ.
+    for (const auto& [from_, id] : copies)
+        if (auto* const test = dynamic_cast<GroupTestNode*>(target.find(id)))
+            test->mapGroups([&](std::int64_t group) {
+                const auto found = std::find_if(copies.begin(), copies.end(), [&](const auto& c) { return c.first == group; });
+                return found != copies.end() ? found->second : &source == &target ? static_cast<NodeId>(group) : 0;
+            });
     for (const Link& l : links) {
         if (!all.contains(l.from) || !all.contains(l.to))
             continue;

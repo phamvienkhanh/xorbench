@@ -1,0 +1,122 @@
+#include "core/group_test.h"
+
+#include <algorithm>
+#include <random>
+#include <utility>
+
+bool GroupTestNode::chosen() const
+{
+    return std::all_of(groupNumbers().begin(), groupNumbers().end(), [this](int i) { return numbers()[i].value.has_value(); });
+}
+
+void GroupTestNode::mapGroups(const std::function<int(std::int64_t)>& map)
+{
+    for (const int i : groupNumbers()) {
+        const int id = numbers()[i].value ? map(*numbers()[i].value) : 0;
+        setNumber(i, id == 0 ? std::nullopt : std::optional<std::int64_t>(id));
+    }
+}
+
+bool GroupTestNode::groupsChanged(std::uint64_t computed)
+{
+    if (computed == groups_)
+        return false;
+    groups_ = computed;
+    recompute();
+    return true;
+}
+
+std::string GroupTestNode::compute(const std::vector<bool>&, std::vector<Bytes>& out)
+{
+    const bool delivered = std::exchange(delivered_, false);
+    for (int i = 0; i < static_cast<int>(out.size()); ++i)
+        setOutputState(i, OutputState::Waiting);
+    const auto stop = [this] {
+        if (busy())
+            progress_->repeat.cancel = true;
+    };
+    if (!chosen()) {
+        stop();
+        setStatus("Choose a group in the panel");
+        return {};
+    }
+    if (!source_) {
+        recompute();
+        return {};
+    }
+    GroupTestRun next = source_();
+    if (!next.error.empty()) {
+        stop();
+        return next.error;
+    }
+    if (done_ && doneKey_ == next.key) {
+        stop();
+        for (std::size_t i = 0; i < done_->values.size(); ++i) {
+            out[i] = done_->values[i];
+            setOutputState(static_cast<int>(i), OutputState::Ready);
+        }
+        setStatus(done_->status);
+        delivered_ = true;
+        if (delivered)
+            keepDependents();
+        return done_->error;
+    }
+    if (busy()) {
+        // Đang chạy với nhóm cũ thì dừng, xong sẽ tính lại, xem jobDone().
+        if (runningKey_ != next.key)
+            progress_->repeat.cancel = true;
+        return {};
+    }
+    runningKey_ = std::move(next.key);
+    running_ = std::make_shared<GroupTestResult>();
+    progress_ = std::make_shared<GroupTestProgress>();
+    progress_->total = next.total;
+    startJob([run = std::move(next.run), result = running_, progress = progress_](const std::stop_token& token) {
+        const std::stop_callback cancel(token, [&] { progress->repeat.cancel = true; });
+        const BackgroundWork here([&] { return progress->repeat.cancel.load(); });
+        *result = run(*progress);
+        return JobResult{};
+    });
+    return {};
+}
+
+void GroupTestNode::jobDone(JobResult)
+{
+    if (!progress_->repeat.cancel) {
+        done_ = std::move(running_);
+        doneKey_ = std::move(runningKey_);
+    }
+    running_.reset();
+    recompute();
+}
+
+std::string GroupTestNode::act()
+{
+    setNumber(seedNumber(), static_cast<std::int64_t>(std::random_device{}() & 0x7FFFFFFFU));
+    return {};
+}
+
+std::string GroupTestNode::progress() const
+{
+    return busy() ? "Test " + std::to_string(std::min(progress_->done + 1, progress_->total)) + " of " + std::to_string(progress_->total) : "";
+}
+
+DecryptionTestNode::DecryptionTestNode()
+    : GroupTestNode("Check Decryption", BodyKind::None, {}, {{"ok", ValueType::Bool}, {"failure", ValueType::Text}}, {}, {},
+                    {{"encrypt group", -2, ""}, {"decrypt group", -2, ""}, {"plaintext", -2, ""}, {"encrypted", -2, ""},
+                     {"ciphertext", -2, ""}, {"decrypted", -2, ""}, {"tests", -1, "100", 100}, {"seed", -2, "", 1}})
+{
+}
+
+const std::vector<int>& DecryptionTestNode::groupNumbers() const
+{
+    static const std::vector<int> groups = {EncryptGroup, DecryptGroup};
+    return groups;
+}
+
+const std::vector<int>& DecryptionTestNode::portNumbers(int group) const
+{
+    static const std::vector<int> encrypt = {Plaintext, Encrypted};
+    static const std::vector<int> decrypt = {Ciphertext, Decrypted};
+    return group == EncryptGroup ? encrypt : decrypt;
+}
