@@ -83,6 +83,7 @@ const std::vector<NodeType>& builtinNodes()
         {"State", "Array or matrix of words", "Cipher Design", NodeIcon::State, make<StateNode>},
         {"Function", "Your own Python code", "Cipher Design", NodeIcon::Function, make<FunctionNode>},
         {"S-box", "Replace elements by a table", "Cipher Design", NodeIcon::SBox, make<SboxNode>},
+        {"Permutation", "Reorder elements or bits", "Cipher Design", NodeIcon::Permutation, make<PermutationNode>},
         {"Math", "Add, multiply, mod, ...", "Bits & Math", NodeIcon::Math, make<MathNode>},
         {"Shift / Rotate", "Shift or rotate bits", "Bits & Math", NodeIcon::Shift, make<ShiftNode>},
         {"Number to Text", "Decimal or hex digits", "Convert", NodeIcon::NumberToText, make<NumberToTextNode>},

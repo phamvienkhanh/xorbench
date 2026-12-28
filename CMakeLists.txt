@@ -97,6 +97,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/pkey.cpp
     src/nodes/rsa.cpp
     src/nodes/sbox.cpp
+    src/nodes/permutation.cpp
     src/nodes/state.cpp
     src/nodes/function.cpp
     src/nodes/ec.cpp

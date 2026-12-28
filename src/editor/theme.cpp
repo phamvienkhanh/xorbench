@@ -87,8 +87,8 @@ Theme darkTheme()
                     IM_COL32(150, 170, 250, 255), IM_COL32(120, 205, 175, 255),
                     // State, Function
                     IM_COL32(245, 125, 175, 255), IM_COL32(250, 215, 100, 255),
-                    // S-box
-                    IM_COL32(230, 150, 250, 255),
+                    // S-box, Permutation
+                    IM_COL32(230, 150, 250, 255), IM_COL32(120, 215, 215, 255),
                     // Math, Shift / Rotate
                     IM_COL32(175, 195, 220, 255), IM_COL32(255, 185, 110, 255),
                     // Number to Text

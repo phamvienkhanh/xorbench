@@ -425,6 +425,85 @@ void testSboxNode()
     CHECK(node.error().empty() && node.outputState(0) == OutputState::Waiting);
 }
 
+void testPermutation()
+{
+    OnState s("Permutation");
+    Node& node = s.node();
+    auto& table = dynamic_cast<TableNode&>(node);
+    const auto choose = [&](int moves, int reads, int counts, int zero) {
+        node.setChoice(0, moves);
+        node.setChoice(1, reads);
+        node.setChoice(2, counts);
+        node.setChoice(3, zero);
+    };
+    // ShiftRows, FIPS 197 vòng 1.
+    s.source().setLocal(0, unhex("63cab7040953d051cd60e0e7ba70e18c"));
+    CHECK(s.run() == "6353e08c0960e104cd70b751bacad0e7");
+    node.setToggle(0, true);
+    s.source().setLocal(0, unhex("6353e08c0960e104cd70b751bacad0e7"));
+    CHECK(s.run() == "63cab7040953d051cd60e0e7ba70e18c" && node.label() == "Inverse permutation");
+    node.setToggle(0, false);
+
+    // Hai cách đọc bảng, đếm từ 0 hoặc từ 1.
+    s.shape(2, 4, unhex("0a0b0c0d"));
+    node.setLocal(1, toBytes("[1, 2, 3, 0]"));
+    CHECK(s.run() == "0b0c0d0a");
+    choose(0, 1, 0, 0);
+    CHECK(s.run() == "0d0a0b0c");
+    node.setToggle(0, true);
+    CHECK(s.run() == "0b0c0d0a");
+    node.setToggle(0, false);
+    choose(0, 0, 1, 0);
+    CHECK(s.run() == "Position 0 is outside 1 to 4");
+    node.setLocal(1, toBytes("2\n3\n4\n1\n"));
+    CHECK(s.run() == "0b0c0d0a");
+
+    // Lớp bit của PRESENT, so với cách tính từ định nghĩa: bit i đi tới 16i mod 63, bit 0 là bit thấp nhất.
+    table.usePreset(1);
+    const std::string text = "0123456789abcdef";
+    std::uint64_t value = 0x0123456789ABCDEF;
+    std::uint64_t moved = 0;
+    for (int i = 0; i < 64; ++i)
+        moved |= (value >> i & 1) << (i == 63 ? 63 : 16 * i % 63);
+    char expected[17];
+    std::snprintf(expected, sizeof expected, "%016llx", static_cast<unsigned long long>(moved));
+    for (int size = 0; size < 6; ++size) {
+        constexpr int bits[] = {1, 4, 8, 16, 32, 64};
+        s.shape(size, 64 / bits[size], unhex(text));
+        CHECK(s.run() == expected);
+    }
+    // Cả một vòng của PRESENT với state 0: S-box cho toàn C, rồi hoán vị (khóa 0).
+    s.shape(1, 16, Bytes(8, 0xCC));
+    CHECK(s.run() == "ffffffff00000000");
+    node.setToggle(0, true);
+    s.shape(1, 16, unhex("ffffffff00000000"));
+    CHECK(s.run() == "cccccccccccccccc" && node.label() == "Inverse bit permutation");
+    node.setToggle(0, false);
+    // Đếm từ bit cao nhất của phần tử đầu tiên: đảo ngược cả 8 bit.
+    choose(1, 0, 0, 0);
+    s.shape(2, 1, unhex("c1"));
+    node.setLocal(1, toBytes("7 6 5 4 3 2 1 0"));
+    CHECK(s.run() == "83");
+    node.setLocal(1, toBytes("1 0 2 3 4 5 6 7"));
+    s.shape(2, 1, unhex("80"));
+    CHECK(s.run() == "40");
+
+    choose(0, 0, 0, 0);
+    s.shape(2, 4, unhex("0a0b0c0d"));
+    const auto error = [&](const char* positions) {
+        node.setLocal(1, toBytes(positions));
+        return s.run();
+    };
+    CHECK(error("0 1 1 3") == "Used more than once: 1. Missing: 2");
+    CHECK(error("0 1 2") == "The table has 3 positions, but the state has 4 elements. Missing: 3.");
+    CHECK(error("") == "The table has 0 positions, but the state has 4 elements");
+    CHECK(error("0 1 2 4") == "Position 4 is outside 0 to 3" && error("0 1 2 -1") == "Position -1 is outside 0 to 3");
+    CHECK(error("0 1 x 3") == "\"x\" is not a position" && error("0 1 2.5 3") == "\"2.5\" is not a position");
+    CHECK(error("99999999999999999999").find("is outside 0 to 3") != std::string::npos);
+    s.shape(2, 16, Bytes(16, 1));
+    CHECK(error("0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0") == "Used more than once: 0. Missing: 1, 2, 3, 4, 5, 6, 7, 8 and 7 more");
+}
+
 }  // namespace
 
 void designTests()
@@ -438,4 +517,5 @@ void designTests()
     testCheckDecryptionTag();
     testSboxTables();
     testSboxNode();
+    testPermutation();
 }

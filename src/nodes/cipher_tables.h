@@ -20,3 +20,15 @@ private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     std::string used(Sbox& box) const;  // bảng đang dùng, đã đảo nếu cần
 };
+
+class PermutationNode : public TableNode {
+public:
+    PermutationNode();
+    std::string label() const override;
+    const std::vector<std::string>& presets() const override;
+    void usePreset(int i) override;
+
+private:
+    void choiceChanged() override;
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
