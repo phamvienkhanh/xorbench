@@ -123,6 +123,17 @@ void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
         ImGui::PopStyleColor();
         return;
     }
+    if (dynamic_cast<IntegralTestNode*>(&node) != nullptr) {
+        using T = IntegralTestNode;
+        drawGroupCombo(id, node, T::Group, "Group to test");
+        drawTestedPort(node, T::Input, T::Group, true, "make elements of this input active");
+        drawTestedPort(node, T::Output, T::Group, false, "watch");
+        ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
+        ImGui::TextWrapped("\"active\" lists the elements, counted from 0, that take every value. The rest of the input is one random value and other "
+                           "inputs keep the value now connected. \"report\" shows each output element after each round.");
+        ImGui::PopStyleColor();
+        return;
+    }
     using D = DecryptionTestNode;
     drawGroupCombo(id, node, D::EncryptGroup, "Encrypt with");
     drawTestedPort(node, D::Plaintext, D::EncryptGroup, true, "plaintext goes into");

@@ -7,6 +7,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <sstream>
 
 #include "core/inspect.h"
 #include "core/state.h"
@@ -926,6 +927,171 @@ GroupTestRun testLastRound(const Graph& graph, const std::vector<ProjectNode>& p
     return {"", key, texts2 * (candidates + 1), run};
 }
 
+
+constexpr std::int64_t maxIntegralInputs = std::int64_t{1} << 16;
+
+// Phần tử thứ i, rộng `bits` bit, đếm từ bit cao của byte đầu.
+unsigned elementAt(const Bytes& data, std::size_t at, int bits, std::size_t i)
+{
+    const std::size_t bit = i * static_cast<std::size_t>(bits);
+    const unsigned byte = data[at + bit / 8];
+    return bits == 8 ? byte : (bit % 8 == 0 ? byte >> 4 : byte & 15);
+}
+
+void setElement(Bytes& data, std::size_t at, int bits, std::size_t i, unsigned value)
+{
+    const std::size_t bit = i * static_cast<std::size_t>(bits);
+    std::uint8_t& byte = data[at + bit / 8];
+    if (bits == 8)
+        byte = static_cast<std::uint8_t>(value);
+    else
+        byte = static_cast<std::uint8_t>(bit % 8 == 0 ? (byte & 0x0F) | value << 4 : (byte & 0xF0) | value);
+}
+
+GroupTestRun testIntegral(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, const GroupTestNode& node)
+{
+    using I = IntegralTestNode;
+    const auto number = [&](int i) -> const Number& { return node.numbers()[i]; };
+    const auto group = static_cast<NodeId>(*number(I::Group).value);
+    const int bits = node.choices()[0].selected == 0 ? 4 : 8;
+    const Measure m = measure(graph, placed, types, group, number(I::Input), number(I::Output));
+    if (!m.error.empty())
+        return {m.error};
+    const std::size_t elements = m.size * 8 / static_cast<std::size_t>(bits);
+    std::vector<std::size_t> active;
+    std::string text = toString(node.inputValue(I::Active));
+    for (char& c : text)
+        if (c == ',')
+            c = ' ';
+    std::istringstream words(text);
+    for (std::string word; words >> word;) {
+        std::size_t used = 0;
+        long long position = -1;
+        try {
+            position = std::stoll(word, &used);
+        } catch (const std::exception&) {
+            used = 0;
+        }
+        if (used != word.size())
+            return {"\"" + word + "\" is not a position"};
+        if (position < 0 || static_cast<std::size_t>(position) >= elements)
+            return {"Position " + word + " is outside 0 to " + std::to_string(elements - 1) + ": \"" + m.inputName + "\" has " + std::to_string(elements)
+                    + " elements of " + std::to_string(bits) + " bits"};
+        if (std::find(active.begin(), active.end(), static_cast<std::size_t>(position)) != active.end())
+            return {"Position " + word + " is used more than once"};
+        active.push_back(static_cast<std::size_t>(position));
+    }
+    if (active.empty())
+        return {"Type the active elements, such as 0 or 0 5 10 15"};
+    if (active.size() * static_cast<std::size_t>(bits) > 16)
+        return {"At most 16 active bits, so at most " + std::to_string(16 / bits) + " active elements of " + std::to_string(bits) + " bits"};
+    const std::int64_t inputs = std::int64_t{1} << (active.size() * static_cast<std::size_t>(bits));
+    // Các input khác giữ giá trị đang nối.
+    std::vector<SharedBytes> fixed(maxGroupPorts);
+    std::string key = std::to_string(bits) + " " + std::to_string(number(I::Seed).value.value_or(1)) + " " + text + "\n" + m.key;
+    for (const auto& [port, data] : m.made) {
+        if (port == m.input)
+            continue;
+        const SharedBytes& value = m.now[static_cast<std::size_t>(port)];
+        if (value->empty())
+            return {"Connect a value to \"" + graph.nodes().at(endOf(graph, placed, group, GroupRole::Inputs))->inputs()[port].shownName() + "\" of the group"};
+        fixed[static_cast<std::size_t>(port)] = value;
+        key += "\n" + hexText(*value);
+    }
+    const std::int64_t seed = number(I::Seed).value.value_or(1);
+
+    const auto run = [=](GroupTestProgress& progress) {
+        std::mutex guard;
+        std::string error;
+        std::size_t rounds = 0;
+        std::vector<std::vector<Bytes>> outputs(static_cast<std::size_t>(inputs));
+        // Phần không active là một giá trị ngẫu nhiên cố định.
+        std::mt19937_64 random = testRandom(seed, 0);
+        const SharedBytes base = m.made.at(m.input).make(TestData::Fill::Random, random);
+        inParallel(inputs, progress.repeat, [&](std::int64_t i) {
+            std::vector<SharedBytes> given = fixed;
+            Bytes data = *base;
+            const std::size_t at = data.size() - m.size;
+            for (std::size_t a = 0; a < active.size(); ++a)
+                setElement(data, at, bits, active[a], static_cast<unsigned>(i >> (bits * static_cast<int>(active.size() - 1 - a))) & ((1U << bits) - 1));
+            given[static_cast<std::size_t>(m.input)] = share(std::move(data));
+            std::vector<Bytes> values;
+            const std::string reason = readRounds(m.call->run(given, progress.repeat, maxMeasuredRounds), m.column, values);
+            ++progress.done;
+            const std::lock_guard lock(guard);
+            if (progress.repeat.cancel)
+                return false;
+            if (!reason.empty()) {
+                if (error.empty())
+                    error = reason;
+                return false;
+            }
+            outputs[static_cast<std::size_t>(i)] = std::move(values);
+            return true;
+        });
+        if (!error.empty() || progress.repeat.cancel)
+            return GroupTestResult{error};
+        rounds = outputs[0].size();
+        const std::size_t size = outputs[0][0].size();
+        for (const std::vector<Bytes>& values : outputs) {
+            rounds = std::min(rounds, values.size());
+            for (const Bytes& value : values)
+                if (value.size() != size)
+                    return GroupTestResult{"\"" + m.outputName + "\" does not always have the same length"};
+        }
+        const std::size_t count = size * 8 / static_cast<std::size_t>(bits);
+        const auto found = std::make_shared<Integral>(Integral{inputs});
+        int lastBalanced = 0;
+        std::string report = std::to_string(inputs) + " inputs: element" + (active.size() == 1 ? " " : "s ") + text + " of \"" + m.inputName
+                             + "\" take every value, the rest stays the same. Each letter is one element of \"" + m.outputName + "\" ("
+                             + std::to_string(bits) + " bits):\nC constant, A all values, B balanced (XOR of all is 0), ? unknown\n\n";
+        for (std::size_t r = 0; r < rounds; ++r) {
+            std::vector<Integral::Kind> kinds;
+            int balanced = 0;
+            for (std::size_t e = 0; e < count; ++e) {
+                std::vector<std::int64_t> seen(std::size_t{1} << bits);
+                unsigned sum = 0;
+                for (const std::vector<Bytes>& values : outputs) {
+                    const unsigned value = elementAt(values[r], 0, bits, e);
+                    ++seen[value];
+                    sum ^= value;
+                }
+                const auto all = static_cast<std::int64_t>(outputs.size());
+                Integral::Kind kind = Integral::Kind::Unknown;
+                if (std::find(seen.begin(), seen.end(), all) != seen.end())
+                    kind = Integral::Kind::Constant;
+                else if (all % static_cast<std::int64_t>(seen.size()) == 0
+                         && std::all_of(seen.begin(), seen.end(), [&](std::int64_t n) { return n == all / static_cast<std::int64_t>(seen.size()); }))
+                    kind = Integral::Kind::All;
+                else if (sum == 0)
+                    kind = Integral::Kind::Balanced;
+                balanced += kind != Integral::Kind::Unknown ? 1 : 0;
+                kinds.push_back(kind);
+            }
+            if (balanced > 0)
+                lastBalanced = static_cast<int>(r) + 1;
+            report += "round " + std::to_string(r + 1) + "  ";
+            for (const Integral::Kind kind : kinds)
+                report += static_cast<char>(kind);
+            report += "  " + std::to_string(balanced) + " of " + std::to_string(count) + " balanced\n";
+            found->rounds.push_back(std::move(kinds));
+        }
+        const auto all = [&](std::size_t r) {
+            return std::none_of(found->rounds[r].begin(), found->rounds[r].end(), [](Integral::Kind k) { return k == Integral::Kind::Unknown; });
+        };
+        std::string status;
+        if (lastBalanced == 0)
+            status = "No balanced elements";
+        else if (rounds == 1)
+            status = all(0) ? "Every element is balanced" : "Some elements are balanced";
+        else
+            status = (all(static_cast<std::size_t>(lastBalanced) - 1) ? "Every element balanced after round " : "Some elements balanced after round ")
+                     + std::to_string(lastBalanced) + (lastBalanced == static_cast<int>(rounds) ? ", the last one measured" : "");
+        return GroupTestResult{"", status, {toBytes(report), toBytes(std::to_string(lastBalanced))}, nullptr, nullptr, nullptr, nullptr, found};
+    };
+    return {"", key, inputs, run};
+}
+
 }  // namespace
 
 int testedPort(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId group, bool input, const Number& number)
@@ -1009,5 +1175,7 @@ GroupTestRun prepareTest(const Graph& graph, const std::vector<ProjectNode>& pla
         return testLinear(graph, placed, types, node);
     if (dynamic_cast<const LastRoundAttackNode*>(&node) != nullptr)
         return testLastRound(graph, placed, types, node);
+    if (dynamic_cast<const IntegralTestNode*>(&node) != nullptr)
+        return testIntegral(graph, placed, types, node);
     return checkDecryption(graph, placed, types, node);
 }

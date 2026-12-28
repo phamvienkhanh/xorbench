@@ -245,3 +245,22 @@ void LastRoundAttackNode::choiceChanged()
     for (const int i : {InputMask, OutputMask})
         showInput(i, !differential);
 }
+
+IntegralTestNode::IntegralTestNode()
+    : GroupTestNode("Integral Test", BodyKind::None, {{"active", ValueType::Text, InputKind::Line, toBytes("0")}},
+                    {{"report", ValueType::Text}, {"last balanced round", ValueType::Number}}, {}, {{"Element size", {"4 bits", "8 bits"}, 1}},
+                    {{"group", -2, ""}, {"input", -2, ""}, {"output", -2, ""}, {"seed", -2, "", 1}})
+{
+}
+
+const std::vector<int>& IntegralTestNode::groupNumbers() const
+{
+    static const std::vector<int> groups = {Group};
+    return groups;
+}
+
+const std::vector<int>& IntegralTestNode::portNumbers(int) const
+{
+    static const std::vector<int> ports = {Input, Output};
+    return ports;
+}

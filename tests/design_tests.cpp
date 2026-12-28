@@ -859,6 +859,61 @@ void testAesDiffusion()
     CHECK(!node.error().empty() && node.outputState(0) == OutputState::Waiting);
 }
 
+// Square: một byte active trong AES, sau 3 vòng mọi byte balanced, sau 4 vòng thì không.
+void testIntegral()
+{
+    using I = IntegralTestNode;
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId start = bench.add("State"), key = bench.add("State"), box = bench.add("S-box"), rows = bench.add("Permutation"),
+                 mix = bench.add("Function"), add = bench.add("XOR"), view = bench.add("Hex");
+    for (const NodeId id : {start, key})
+        graph.find(id)->setChoice(3, 1);
+    graph.find(key)->setLocal(0, unhex("000102030405060708090a0b0c0d0e0f"));
+    for (const FunctionExample& example : functionExamples())
+        if (std::string(example.name) == "MixColumns")
+            graph.find(mix)->setStored(writeFunction(example.setup));
+    trustCode(graph.find(mix)->codeKey());
+    CHECK(graph.connect(start, 0, box, 0) && graph.connect(box, 0, rows, 0) && graph.connect(rows, 0, mix, 0) && graph.connect(mix, 0, add, 0)
+          && graph.connect(key, 0, add, 1) && graph.connect(add, 0, view, 0));
+    evaluate(graph);
+    const NodeId group = makeGroup(graph, bench.placed, {box, rows, mix, add}, builtinNodes()).id;
+    const NodeId in = endOf(graph, bench.placed, group, GroupRole::Inputs);
+    const Link first = *graph.linkTo(box, 0);
+    const NodeId previous = addInside(bench, group, "Previous Round");
+    graph.find(previous)->setChoice(0, 3);
+    graph.disconnect(box, 0);
+    CHECK(graph.connect(in, first.fromPort, previous, 0) && graph.connect(previous, 0, box, 0) && graph.connect(add, 0, previous, 1));
+    Node& out = *graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs));
+    out.setChoice(0, 1);
+    out.setNumber(Rounds, 4);
+
+    Node& node = *graph.find(bench.add("Integral Test"));
+    node.setNumber(I::Group, group);
+    node.setNumber(I::Input, first.fromPort);
+    finishRepeats(graph, bench.placed);
+    const auto result = dynamic_cast<GroupTestNode&>(node).result();
+    CHECK(node.error().empty() && result != nullptr && result->integral != nullptr);
+    if (result == nullptr || result->integral == nullptr)
+        return;
+    const auto row = [&](std::size_t r) { return std::string(reinterpret_cast<const char*>(result->integral->rounds[r].data()), 16); };
+    std::printf("%s", toString(node.outputValue(I::Report)).c_str());
+    CHECK(result->integral->inputs == 256 && result->integral->rounds.size() == 4);
+    CHECK(row(0) == "AAAACCCCCCCCCCCC" && row(1) == std::string(16, 'A') && row(2).find_first_not_of("AB") == std::string::npos);
+    CHECK(row(3).find('?') != std::string::npos && toString(node.outputValue(I::LastBalanced)) == "3");
+    CHECK(node.status() == "Every element balanced after round 3");
+
+    // Vị trí sai, quá nhiều bit active.
+    const auto error = [&](const char* active) {
+        node.setLocal(I::Active, toBytes(active));
+        finishRepeats(graph, bench.placed);
+        return node.error();
+    };
+    CHECK(error("16") == "Position 16 is outside 0 to 15: \"s\" has 16 elements of 8 bits" && error("1 x") == "\"x\" is not a position");
+    CHECK(error("0, 0") == "Position 0 is used more than once" && error("0 1 2") == "At most 16 active bits, so at most 2 active elements of 8 bits");
+    CHECK(error(" ") == "Type the active elements, such as 0 or 0 5 10 15");
+}
+
 }  // namespace
 
 void designTests()
@@ -878,4 +933,5 @@ void designTests()
     testDifferential();
     testLinear();
     testLastRoundAttack();
+    testIntegral();
 }

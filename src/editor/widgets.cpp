@@ -629,6 +629,13 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.74f, 0.50f), at(0.74f, 0.66f));
         stroke(at(0.86f, 0.50f), at(0.86f, 0.66f));
         break;
+    case NodeIcon::Integral:
+        // Dấu tổng: mọi giá trị cộng lại.
+        stroke(at(0.78f, 0.18f), at(0.22f, 0.18f));
+        stroke(at(0.22f, 0.18f), at(0.55f, 0.50f));
+        stroke(at(0.55f, 0.50f), at(0.22f, 0.82f));
+        stroke(at(0.22f, 0.82f), at(0.78f, 0.82f));
+        break;
     case NodeIcon::Patch:
         // Miếng băng dán chéo: hai đầu đặc, giữa rỗng.
         draw->AddLine(at(0.18f, 0.82f), at(0.38f, 0.62f), ink, size * 0.34f);

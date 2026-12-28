@@ -98,6 +98,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Differential Test", "Where an input difference goes", "Analysis", NodeIcon::Differential, make<DifferentialTestNode>},
         {"Linear Test", "How biased a linear approximation is", "Analysis", NodeIcon::Linear, make<LinearTestNode>},
         {"Last Round Attack", "Guess part of the last round key", "Analysis", NodeIcon::LastRound, make<LastRoundAttackNode>},
+        {"Integral Test", "Square attack: sums over all values", "Analysis", NodeIcon::Integral, make<IntegralTestNode>},
     };
     return types;
 }

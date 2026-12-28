@@ -62,6 +62,13 @@ struct KeyRanking {
     int realRank = 0;                            // thứ hạng của khóa đang nối vào nhóm lùi một vòng, đếm từ 1; 0 = không biết
 };
 
+// Tính chất của từng phần tử output sau từng vòng, của node Integral Test.
+struct Integral {
+    enum class Kind : char { Constant = 'C', All = 'A', Balanced = 'B', Unknown = '?' };
+    std::int64_t inputs = 0;
+    std::vector<std::vector<Kind>> rounds{};  // [vòng][phần tử]
+};
+
 // "268 of 10000 pairs, p = 0.0268 = 2^-5.22".
 std::string probabilityText(std::int64_t count, std::int64_t total, const char* unit);
 
@@ -73,6 +80,7 @@ struct GroupTestResult {
     std::shared_ptr<const OutputDifferences> differences{};
     std::shared_ptr<const LinearCounts> linear{};
     std::shared_ptr<const KeyRanking> ranking{};
+    std::shared_ptr<const Integral> integral{};
 };
 
 // Một lần chạy thử trên bản sao của các nhóm. Hai lần có cùng key thì cho cùng kết quả.
@@ -201,4 +209,19 @@ public:
 private:
     int seedNumber() const override { return Seed; }
     void choiceChanged() override;
+};
+
+// Cho vài phần tử của input chạy qua mọi giá trị rồi XOR mọi output lại (tấn công Square).
+class IntegralTestNode : public GroupTestNode {
+public:
+    enum { Group, Input, Output, Seed };
+    enum { Active };  // input
+    enum { Report, LastBalanced };
+
+    IntegralTestNode();
+    const std::vector<int>& groupNumbers() const override;
+    const std::vector<int>& portNumbers(int group) const override;
+
+private:
+    int seedNumber() const override { return Seed; }
 };

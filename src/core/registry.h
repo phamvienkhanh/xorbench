@@ -65,6 +65,7 @@ enum class NodeIcon {
     Differential,
     Linear,
     LastRound,
+    Integral,
     Group,
     GroupInputs,
     GroupOutputs,
