@@ -2,6 +2,7 @@
 
 #include "core/code_trust.h"
 #include "core/function_examples.h"
+#include "core/matrix.h"
 #include "core/group_test.h"
 #include "core/sbox.h"
 #include "core/state.h"
@@ -914,6 +915,47 @@ void testIntegral()
     CHECK(error(" ") == "Type the active elements, such as 0 or 0 5 10 15");
 }
 
+void testMatrix()
+{
+    // Phép nhân trên trường và các chỉ số của ma trận.
+    CHECK(gfMultiply(0x57, 0x83, 8, 0x11B) == 0xC1 && gfMultiply(0x57, 0x13, 8, 0x11B) == 0xFE);  // FIPS 197, mục 4.2
+    GfMatrix mix;
+    CHECK(readMatrix("02 03 01 01\n01 02 03 01\n01 01 02 03\n03 01 01 02", 8, 0x11B, mix).empty() && mix.size == 4);
+    const MatrixFacts facts = studyMatrix(mix);
+    CHECK(facts.invertible && facts.differentialBranch == 5 && facts.linearBranch == 5 && facts.mds);
+    GfMatrix inverse;
+    CHECK(invertMatrix(mix, inverse).empty() && inverse.cells == (std::vector<unsigned>{14, 11, 13, 9, 9, 14, 11, 13, 13, 9, 14, 11, 11, 13, 9, 14}));
+    GfMatrix one;
+    CHECK(readMatrix("1 0 0\n0 1 0\n0 0 1", 1, 3, one).empty() && studyMatrix(one).differentialBranch == 2 && !studyMatrix(one).mds);
+    GfMatrix bad;
+    CHECK(readMatrix("1 1\n1 1", 4, 0x13, bad).empty() && !studyMatrix(bad).invertible && studyMatrix(bad).differentialBranch == 2);
+    CHECK(readMatrix("02 03\n01", 8, 0x11B, bad) == "Row 2 has 1 elements, row 1 has 2" && readMatrix("1 2\n3 4\n5 6", 8, 0x11B, bad).find("square") != std::string::npos);
+    CHECK(readMatrix("1g", 8, 0x11B, bad) == "\"1g\" is not a hex number" && readMatrix("10", 4, 0x13, bad) == "Row 1: 10 does not fit in 4 bits");
+    CHECK(readMatrix("1", 8, 0x13, bad).find("degree 8") != std::string::npos);
+
+    // Node: MixColumns trên state 4x4 xếp theo cột, FIPS 197 vòng 1.
+    OnState s("Matrix");
+    Node& node = s.node();
+    s.source().setChoice(3, 1);
+    s.source().setLocal(0, unhex("d4bf5d30e0b452aeb84111f11e2798e5"));
+    CHECK(s.run() == "046681e5e0cb199a48f8d37a2806264c");
+    node.setToggle(0, true);
+    s.source().setLocal(0, unhex("046681e5e0cb199a48f8d37a2806264c"));
+    CHECK(s.run() == "d4bf5d30e0b452aeb84111f11e2798e5" && node.label() == "Inverse Matrix");
+    node.setToggle(0, false);
+    CHECK(dynamic_cast<TableNode&>(node).facts().size() == 5 && dynamic_cast<TableNode&>(node).facts()[4].value == "yes");
+    // Mảng một chiều 4 phần tử, và hình dạng không khớp.
+    s.shape(2, 4, unhex("db135345"));
+    CHECK(s.run() == "8e4da1bc");
+    s.shape(2, 8, Bytes(8, 0));
+    CHECK(s.run() == "A 4x4 matrix needs an array of 4 elements, this one is 8, 8 bit");
+    s.shape(1, 4, unhex("1234"));  // 4 bit, đa thức x^4 + x + 1
+    node.setLocal(2, toBytes("1"));
+    CHECK(s.run().find("degree 4") != std::string::npos);
+    node.setLocal(2, {});
+    CHECK(s.run().size() == 4);
+}
+
 }  // namespace
 
 void designTests()
@@ -934,4 +976,5 @@ void designTests()
     testLinear();
     testLastRoundAttack();
     testIntegral();
+    testMatrix();
 }

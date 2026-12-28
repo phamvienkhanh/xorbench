@@ -99,6 +99,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Linear Test", "How biased a linear approximation is", "Analysis", NodeIcon::Linear, make<LinearTestNode>},
         {"Last Round Attack", "Guess part of the last round key", "Analysis", NodeIcon::LastRound, make<LastRoundAttackNode>},
         {"Integral Test", "Square attack: sums over all values", "Analysis", NodeIcon::Integral, make<IntegralTestNode>},
+        {"Matrix", "Multiply by a matrix over GF(2^n)", "Cipher Design", NodeIcon::Matrix, make<MatrixNode>},
     };
     return types;
 }

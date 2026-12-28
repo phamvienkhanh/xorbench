@@ -107,6 +107,11 @@ int main()
         if (lat) { const ImVec2 o = lat->DC.CursorStartPos; const float hd = ImGui::GetTextLineHeight() * 1.6f; const float cell = std::min(std::min(lat->Size.x - hd, lat->Size.y - hd) / 16, 40.0f * editor.scale_);
             click(o.x + hd + cell * 4.5f, o.y + hd + cell * 11.5f); frame(3); CHECK(std::string(ImGui::GetClipboardText()) == "0B 04"); }
         // Bảng hỏng thì không có nút, node bị xóa thì cửa sổ đóng.
+        // Matrix: panel có PROPERTIES, MixColumns là MDS.
+        { const NodeId mx = make("Matrix", 0, 300); editor.selection_ = {mx}; frame(5);
+          CHECK(editor.facts_.second.size() == 5 && editor.facts_.second[2][1] == "5" && editor.facts_.second[4][1] == "yes");
+          static_cast<TableNode&>(*g.find(mx)).usePreset(1); frame(5); CHECK(editor.facts_.second.size() == 5 && editor.facts_.second[4][1] == "yes");
+          editor.selection_ = {box}; frame(3); }
         node.setLocal(TableNode::table, Bytes(12, 0)); frame(5); CHECK(editor.viewer_); editor.selection_ = {box}; editor.removeSelected(); frame(5); CHECK(!editor.viewer_);
     }
     ImGui_ImplNullRender_Shutdown();

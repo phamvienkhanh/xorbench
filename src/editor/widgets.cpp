@@ -636,6 +636,18 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.55f, 0.50f), at(0.22f, 0.82f));
         stroke(at(0.22f, 0.82f), at(0.78f, 0.82f));
         break;
+    case NodeIcon::Matrix:
+        // Hai ngoặc vuông quanh lưới 2x2.
+        stroke(at(0.24f, 0.18f), at(0.16f, 0.18f));
+        stroke(at(0.16f, 0.18f), at(0.16f, 0.82f));
+        stroke(at(0.16f, 0.82f), at(0.24f, 0.82f));
+        stroke(at(0.76f, 0.18f), at(0.84f, 0.18f));
+        stroke(at(0.84f, 0.18f), at(0.84f, 0.82f));
+        stroke(at(0.84f, 0.82f), at(0.76f, 0.82f));
+        for (const float x : {0.37f, 0.63f})
+            for (const float y : {0.35f, 0.65f})
+                draw->AddCircleFilled(at(x, y), size * 0.07f, ink);
+        break;
     case NodeIcon::Patch:
         // Miếng băng dán chéo: hai đầu đặc, giữa rỗng.
         draw->AddLine(at(0.18f, 0.82f), at(0.38f, 0.62f), ink, size * 0.34f);
