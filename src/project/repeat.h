@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+#include <string>
 #include <vector>
 
 #include "core/group_end.h"
@@ -26,6 +28,29 @@ bool canSplit(const Node& in, int port);
 
 // Lỗi của node này được bỏ qua, vì nó nằm trong một nhóm lặp (là `group` hoặc ở bên trong `group`) có bật bỏ qua vòng lỗi.
 bool errorSkipped(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId id, NodeId group);
+
+// Gọi một nhóm như gọi một hàm. Mọi lần chạy đều trên bản sao, nên gọi được từ nhiều luồng và sơ đồ không đổi.
+class GroupCall {
+public:
+    GroupCall(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, NodeId group);
+
+    const std::string& error() const { return error_; }  // khác rỗng = cách lặp của nhóm chưa đúng
+    const std::string& key() const { return key_; }      // cùng key thì cùng input cho cùng kết quả
+    bool repeats() const { return repeats_; }            // lặp với số vòng cho trước, nên bảng có từng vòng
+
+    // Mỗi port của nhóm một giá trị, theo kiểu của port; nullptr = không có. table: giữ kết quả của từng vòng.
+    RepeatResult run(const std::vector<SharedBytes>& inputs, RepeatProgress& progress, bool table = false) const;
+
+private:
+    std::string error_;
+    std::string key_;
+    bool repeats_ = false;
+    std::function<RepeatResult(const std::vector<SharedBytes>&, RepeatProgress&, bool)> run_;
+};
+
+// Chạy work(0), work(1)... trên các luồng còn rảnh. work(i) trả về false thì những việc sau i không cần nữa,
+// còn những việc trước i vẫn chạy xong.
+void inParallel(std::int64_t count, const RepeatProgress& progress, const std::function<bool(std::int64_t)>& work);
 
 // Như evaluate(), và chạy các nhóm lặp ở nền. Gọi evaluate() thường thì nhóm lặp chờ tới lần gọi hàm này.
 void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types);

@@ -75,6 +75,10 @@ bool Editor::openProjectDialog(DialogPurpose purpose)
         saveFile_ = std::make_unique<pfd::save_file>("Save report", projectName() + ".md", std::vector<std::string>{"Markdown", "*.md", "All files", "*"});
         return true;
     }
+    if (purpose == DialogPurpose::ImportTests) {
+        openFile_ = std::make_unique<pfd::open_file>("Import tests", "", std::vector<std::string>{"CSV", "*.csv", "All files", "*"});
+        return true;
+    }
     const std::vector<std::string> filters = {"XorBench project", "*.json", "All files", "*"};
     if (purpose == DialogPurpose::OpenProject)
         openFile_ = std::make_unique<pfd::open_file>("Open project", projectFile_.string(), filters);
@@ -146,6 +150,9 @@ void Editor::finishDialog(const std::string& path)
     }
     case DialogPurpose::SaveReport:
         saveReport(path);
+        break;
+    case DialogPurpose::ImportTests:
+        importTests(dialogNode_, path);
         break;
     case DialogPurpose::SaveProject: {
         const bool saved = saveTo(path);

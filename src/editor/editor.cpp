@@ -53,7 +53,7 @@ double Editor::waitTime() const
     if (animating_ || redraw_ || pythonTest_.valid() || !droppedFiles_.empty() || !queue_.empty() || command_ || openGroup_ || paletteRun_ || palette_.open || openSettings_ || openSlowNodes_ || openHistory_ || openFind_ || wantPicture_ || ImGui::IsAnyMouseDown())
         return 0;
     const bool busy = std::any_of(graph_.nodes().begin(), graph_.nodes().end(), [](const auto& n) { return n.second->busy(); });
-    if (busy || bytes_.studying.valid() || bytes_.mapping.valid() || openFile_ || saveFile_)
+    if (busy || tester_.busy() || bytes_.studying.valid() || bytes_.mapping.valid() || openFile_ || saveFile_)
         return 0.03;
     if (ImGui::GetIO().WantTextInput || ImGui::GetTime() < noticeUntil_)  // con trỏ nhấp nháy, thông báo tự tắt
         return 0.1;
@@ -388,13 +388,14 @@ NodeView Editor::viewOf(const Placed& p, bool purpose) const
                                    : working             ? "Working..."
                                    : actions.size() == 1 ? graph_.nodes().at(actions[0])->status()
                                                          : "";
-        return view(in, out,
-                    !error.empty()                   ? error
-                    : off                            ? "Inactive branch"
-                    : working                        ? status
-                    : waiting > 0 && status.empty()  ? "Waiting for input"
-                                                     : status,
-                    !error.empty(), off);
+        std::string message = !error.empty()                  ? error
+                              : off                           ? "Inactive branch"
+                              : working                       ? status
+                              : waiting > 0 && status.empty() ? "Waiting for input"
+                                                              : status;
+        if (const std::string tests = testStatus(p.id); !tests.empty())
+            message += (message.empty() ? "" : "\n") + tests;
+        return view(in, out, std::move(message), !error.empty() || testsFail(p.id), off);
     }
     const std::string message = !node.error().empty() ? node.error()
                                 : node.inactive()     ? "Inactive branch"
@@ -410,6 +411,7 @@ NodeView Editor::viewOf(const Placed& p, bool purpose) const
 void Editor::evaluateAll()
 {
     evaluateGroups(graph_, projectNodes(), types_);
+    tester_.update(graph_, projectNodes(), types_);
 }
 
 std::vector<ProjectNode> Editor::projectNodes() const

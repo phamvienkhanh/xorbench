@@ -45,6 +45,8 @@ void Editor::drawViewer()
             drawRounds();
         else if (alive && (viewer_->kind == ViewerKind::Diff || viewer_->kind == ViewerKind::Changes))
             drawDiffViewer();
+        else if (alive && viewer_->kind == ViewerKind::Tests)
+            drawTestTable();
         else if (alive && viewer_->kind == ViewerKind::Compare)
             drawCompare();
         else if (alive && viewer_->kind == ViewerKind::Crib)
@@ -57,6 +59,7 @@ void Editor::drawViewer()
     } else {
         viewer_.reset();
         rounds_ = {};
+        tests_ = {};
         bytes_ = {};
         crib_ = {};
         compared_ = {};
@@ -70,6 +73,8 @@ std::string Editor::viewerTitle() const
     const std::string name = titleOf(viewer_->node);
     if (viewer_->kind == ViewerKind::Compare)
         return "Compare " + std::to_string(compared_.ports.size()) + " outputs";
+    if (viewer_->kind == ViewerKind::Tests)
+        return "Tests of " + name;
     if (viewer_->kind == ViewerKind::Rounds)
         return "Rounds of " + name;
     if (viewer_->kind == ViewerKind::Diff || viewer_->kind == ViewerKind::Crib)

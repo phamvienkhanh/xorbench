@@ -249,6 +249,7 @@ void Editor::drawProperties()
     if (node.groupRole() == GroupRole::Shell) {
         drawRepeat(id, plan, *graph_.find(view.inputId), *graph_.find(view.outputId));
         drawGroupActions(id);
+        drawTests(id);
     }
     if (node.comparesInputs()) {
         ImGui::Spacing();

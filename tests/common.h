@@ -45,6 +45,7 @@ void historyTests();
 void canvasTests();
 void stateTests();
 void functionTests();
+void designTests();
 
 template <class T>
 NodeId add(Graph& graph)

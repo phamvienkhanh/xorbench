@@ -42,6 +42,28 @@ NodeId repeatedAround(const Graph& graph, const std::vector<ProjectNode>& placed
 struct Given {
     SharedBytes value;
     OutputState state;
+    ValueType type;
+};
+
+// Nguồn dữ liệu của bản sao, thay cho dây từ ngoài vào: cổng logic bên trong đổi kiểu theo dây nên cần biết đúng kiểu.
+class GivenNode : public Node {
+public:
+    explicit GivenNode(const Given& given) : Node("Given", BodyKind::None, {}, {{"value", given.type}}), given_(given) {}
+    void give(SharedBytes value)
+    {
+        given_.value = std::move(value);
+        recompute();
+    }
+
+private:
+    std::string compute(const std::vector<bool>&, std::vector<Bytes>&) override
+    {
+        passValue(given_.value, 0);
+        setOutputState(0, given_.state);
+        return {};
+    }
+
+    Given given_;
 };
 
 // Kết quả của một đoạn các vòng liên tiếp.
@@ -85,6 +107,7 @@ struct Copy {
     std::vector<Given> given;
     const std::vector<NodeType>& types;
 
+    GivenNode* split = nullptr;  // nguồn của input được cắt
     std::vector<RoundNumberNode*> counters{};
     std::vector<std::pair<NodeId, PreviousRoundNode*>> kept{};
     std::vector<std::optional<Bytes>> keptValues{};
@@ -143,9 +166,17 @@ struct Copy {
                 kept.emplace_back(id, previous);
         }
         keptValues.resize(kept.size());
-        GroupEndNode& in = endNode(project.graph, project.nodes, group, GroupRole::Inputs);
-        for (int i = 0; i < maxGroupPorts; ++i)
-            in.provide(i, given[static_cast<std::size_t>(i)].value, given[static_cast<std::size_t>(i)].state);
+        const NodeId in = endOf(project.graph, project.nodes, group, GroupRole::Inputs);
+        for (int i = 0; i < maxGroupPorts; ++i) {
+            const Given& value = given[static_cast<std::size_t>(i)];
+            if (value.type == ValueType::None || !project.graph.find(in)->inputs()[i].visible) {
+                endNode(project.graph, project.nodes, group, GroupRole::Inputs).provide(i, value.value, value.state);
+                continue;
+            }
+            auto source = std::make_unique<GivenNode>(value);
+            split = i == plan.splitPort ? source.get() : split;
+            project.graph.connect(project.graph.add(std::move(source)), 0, in, i);
+        }
     }
 
     // Có output, hoặc giá trị giữ cho vòng sau, không ra được kết quả.
@@ -237,7 +268,6 @@ struct Copy {
     template <class Pause>
     Place runRounds(RepeatProgress& progress, Place place, std::int64_t last, Part& part, Pause pause)
     {
-        GroupEndNode& in = endNode(project.graph, project.nodes, group, GroupRole::Inputs);
         const Node& out = endNode(project.graph, project.nodes, group, GroupRole::Outputs);
         while (place.round < last && !part.stopped() && !progress.cancel && !pause()) {
             ++progress.round;
@@ -246,10 +276,8 @@ struct Copy {
                 counter->give(toBytes(std::to_string(place.round)));
             if (plan.splitPort >= 0) {
                 const Piece piece = pieceAt(data(), plan, place.begin);
-                in.provide(plan.splitPort,
-                           share(Bytes(data().begin() + static_cast<std::ptrdiff_t>(piece.begin),
-                                       data().begin() + static_cast<std::ptrdiff_t>(piece.end))),
-                           given[static_cast<std::size_t>(plan.splitPort)].state);
+                split->give(share(Bytes(data().begin() + static_cast<std::ptrdiff_t>(piece.begin),
+                                        data().begin() + static_cast<std::ptrdiff_t>(piece.end))));
             }
             settle(progress);
             const bool failed = failedRound(out);
@@ -413,43 +441,61 @@ struct Copy {
     }
 };
 
-RepeatRun prepare(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types,
-                  NodeId group, RepeatPlan plan)
+// Bản sao chỉ có nội dung của nhóm, chưa có dữ liệu. Vị trí, thứ tự vẽ, tên và bảng test của nhóm không ảnh hưởng kết quả.
+Copy copyGroup(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, NodeId group,
+               const RepeatPlan& plan)
 {
-    const Node& in = *graph.nodes().at(endOf(graph, placed, group, GroupRole::Inputs));
-    if (plan.splitPort >= 0) {
-        const Bytes& data = in.inputValue(plan.splitPort);
-        for (std::size_t begin = 0; begin < data.size(); begin = pieceAt(data, plan, begin).next)
-            ++plan.rounds;
-    }
-    if (plan.roundsPort >= 0)
-        plan.rounds = parseNumber(in.inputValue(plan.roundsPort)).value.value_or(0);
-    const auto copy = std::make_shared<Copy>(Copy{{}, 0, plan, {}, types});
-    // Vị trí và thứ tự vẽ không ảnh hưởng kết quả.
+    Copy copy{{}, 0, plan, {}, types};
     std::vector<ProjectNode> nodes = placed;
     std::sort(nodes.begin(), nodes.end(), [](const ProjectNode& a, const ProjectNode& b) { return a.id < b.id; });
     for (ProjectNode& node : nodes)
         node.x = node.y = 0;
-    copy->group = *copyNodes(graph, nodes, {group}, false, copy->project.graph, copy->project.nodes, 0, 0, types).begin();
-    copy->project.graph.find(copy->group)->setName("");
+    copy.group = *copyNodes(graph, nodes, {group}, false, copy.project.graph, copy.project.nodes, 0, 0, types).begin();
+    copy.project.graph.find(copy.group)->setName("");
+    for (const auto& [id, node] : copy.project.graph.nodes())
+        if (node->groupRole() == GroupRole::Shell)
+            node->setStored({});
+    GroupEndNode& in = endNode(copy.project.graph, copy.project.nodes, copy.group, GroupRole::Inputs);
+    for (int i = 0; i < maxGroupPorts; ++i)
+        in.setLocal(i, {});
+    endNode(copy.project.graph, copy.project.nodes, copy.group, GroupRole::Outputs).setChoice(0, 0);
+    return copy;
+}
 
-    GroupEndNode& inCopy = endNode(copy->project.graph, copy->project.nodes, copy->group, GroupRole::Inputs);
-    endNode(copy->project.graph, copy->project.nodes, copy->group, GroupRole::Outputs).setChoice(0, 0);
+// Số vòng khi nó phụ thuộc vào dữ liệu.
+void countRounds(RepeatPlan& plan, const std::vector<Given>& given)
+{
+    if (plan.splitPort >= 0) {
+        const Bytes& data = *given[static_cast<std::size_t>(plan.splitPort)].value;
+        plan.rounds = 0;
+        for (std::size_t begin = 0; begin < data.size(); begin = pieceAt(data, plan, begin).next)
+            ++plan.rounds;
+    }
+    if (plan.roundsPort >= 0)
+        plan.rounds = parseNumber(*given[static_cast<std::size_t>(plan.roundsPort)].value).value.value_or(0);
+}
+
+RepeatRun prepare(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types,
+                  NodeId group, const RepeatPlan& plan)
+{
+    const Node& in = *graph.nodes().at(endOf(graph, placed, group, GroupRole::Inputs));
+    const auto copy = std::make_shared<Copy>(copyGroup(graph, placed, types, group, plan));
     std::string values;
     for (int i = 0; i < maxGroupPorts; ++i) {
-        inCopy.setLocal(i, {});
-        copy->given.push_back({in.sharedInput(i), in.outputState(i)});
+        copy->given.push_back({in.sharedInput(i), in.outputState(i), in.inputs()[i].type});
         const Given& given = copy->given.back();
         values += "\n" + std::to_string(static_cast<int>(given.state)) + " " + std::to_string(given.value->size()) + " "
                   + toString(*given.value);
     }
+    countRounds(copy->plan, copy->given);
+    const std::int64_t rounds = copy->plan.rounds;
     // Phần còn lại của plan suy ra được từ nội dung nhóm.
-    std::string key = std::to_string(plan.rounds) + " " + std::to_string(plan.splitPort) + " "
+    std::string key = std::to_string(rounds) + " " + std::to_string(plan.splitPort) + " "
                       + std::to_string(plan.blockSize) + "\n" + exportProject(copy->project, types) + values;
     bool ready = true;
     for (int i = 0; i < maxGroupPorts; ++i)
         ready = ready && (!in.outputs()[i].visible || in.outputState(i) != OutputState::Waiting);
-    return {std::move(key), plan.rounds, ready, [copy](RepeatProgress& progress, std::int64_t view) { return copy->run(progress, view); }};
+    return {std::move(key), rounds, ready, [copy](RepeatProgress& progress, std::int64_t view) { return copy->run(progress, view); }};
 }
 
 // Cho bên trong nhóm thấy dữ liệu của vòng đang xem.
@@ -495,6 +541,68 @@ bool feedsItself(const Graph& graph, const std::vector<ProjectNode>& placed, Nod
 }
 
 }  // namespace
+
+GroupCall::GroupCall(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, NodeId group)
+{
+    RepeatPlan plan = repeatPlan(graph, placed, group);
+    error_ = plan.error;
+    repeats_ = plan.on && plan.splitPort < 0;
+    const bool once = !plan.on;
+    if (once)
+        plan.rounds = 1;
+    const auto copy = std::make_shared<const Copy>(copyGroup(graph, placed, types, group, plan));
+    const Node& in = *graph.nodes().at(endOf(graph, placed, group, GroupRole::Inputs));
+    std::vector<ValueType> kinds;
+    for (const InputPort& input : in.inputs()) {
+        kinds.push_back(input.type);
+        key_ += std::to_string(static_cast<int>(input.type)) + " ";
+    }
+    for (const Choice& choice : graph.nodes().at(endOf(graph, placed, group, GroupRole::Outputs))->choices())
+        key_ += std::to_string(choice.selected) + "\n";
+    key_ += exportProject(copy->project, types);
+    run_ = [copy, kinds, once](const std::vector<SharedBytes>& inputs, RepeatProgress& progress, bool table) {
+        const std::unique_ptr<Copy> work = copy->again();
+        for (std::size_t i = 0; i < kinds.size(); ++i) {
+            const bool present = i < inputs.size() && inputs[i] != nullptr;
+            work->given.push_back({present ? inputs[i] : share({}), present ? OutputState::Ready : OutputState::Waiting, kinds[i]});
+        }
+        countRounds(work->plan, work->given);
+        work->plan.table = work->plan.table || table;
+        RepeatResult result = work->run(progress, 0);
+        if (const std::string start = "Round 1: "; once && result.error.starts_with(start))
+            result.error.erase(0, start.size());
+        return result;
+    };
+}
+
+RepeatResult GroupCall::run(const std::vector<SharedBytes>& inputs, RepeatProgress& progress, bool table) const
+{
+    if (error_.empty())
+        return run_(inputs, progress, table);
+    return {.error = error_, .values = std::vector<Bytes>(maxGroupPorts), .states = std::vector<OutputState>(maxGroupPorts, OutputState::Waiting)};
+}
+
+void inParallel(std::int64_t count, const RepeatProgress& progress, const std::function<bool(std::int64_t)>& work)
+{
+    std::atomic<std::int64_t> next = 0;
+    std::atomic<std::int64_t> last = count;
+    const auto loop = [&] {
+        for (std::int64_t i = next++; i < last && !progress.cancel; i = next++) {
+            if (work(i))
+                continue;
+            for (std::int64_t before = last; i < before && !last.compare_exchange_weak(before, i);) {
+            }
+        }
+    };
+    const int extra = count > 1 ? takeThreads() : 0;
+    {
+        std::vector<std::jthread> threads;
+        for (int i = 0; i < extra && i + 1 < count; ++i)
+            threads.emplace_back(loop);
+        loop();
+    }
+    spareThreads += extra;
+}
 
 RepeatPlan repeatPlan(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId group)
 {

@@ -1420,3 +1420,78 @@ Việc cần làm:
 
 Tiêu chí hoàn thành:
 - vẫn chạy đủ mọi unit test và bài mô phỏng trước khi commit.
+
+## Nhánh thiết kế, đợt 2
+- đã duyệt ngày 28/12/2026: bước 136, 138, 139, 140, 142.
+- chưa duyệt nên chưa làm: 137 (mẫu khung thuật toán), 141 (node nhân ma trận), 143 (dùng lại code).
+- ba bước 136, 138, 142 đều gọi một nhóm như gọi một hàm: chép nhóm ra, đưa input vào, lấy output ở nền. Sơ đồ đang mở không đổi.
+
+## Bước 136: bảng test vector cho nhóm
+Việc cần làm:
+- mỗi nhóm có một bảng test. Mỗi hàng gồm tên, giá trị các input, và giá trị mong đợi của các output. Bảng nằm trong nhóm nên được lưu, chép, undo cùng nhóm.
+- app tự chạy lại cả bảng ở nền mỗi khi nội dung nhóm hoặc bảng đổi. Panel của nhóm có mục `TESTS` ghi bao nhiêu hàng đạt, khung nhóm trên canvas cũng ghi.
+- `Add current` lấy input và output hiện tại làm một hàng mới.
+- `Open tests...` mở cửa sổ lớn: sửa từng ô, xóa hàng, hàng đạt màu xanh, hàng sai màu đỏ, và chỉ ra những byte sai.
+- `Import CSV...`: dòng đầu là tên port, thêm cột `name` nếu muốn. Bytes và state viết bằng hex, number viết thập phân, bool là `true` hoặc `false`.
+
+Chi tiết:
+- output để trống thì không kiểm tra output đó. Input để trống thì hàng đó báo thiếu.
+- input kiểu state lấy hình dạng của state đang nối vào nhóm, vì hex không cho biết hình dạng.
+
+Tiêu chí hoàn thành:
+- unit test: hàng đạt, hàng sai đúng byte, nhóm lỗi, nhóm lặp, input kiểu state, lưu, nạp, undo, CSV sai định dạng.
+
+## Bước 138: node Check Decryption
+Việc cần làm:
+- chọn nhóm mã hóa và nhóm giải mã ở panel. Node chạy mã hóa rồi giải mã với nhiều dữ liệu, và báo trường hợp đầu tiên không ra lại dữ liệu ban đầu.
+- với mỗi nhóm chọn port dữ liệu và port kết quả. Các input còn lại (khóa, nonce...) ghép theo tên và nhận cùng một giá trị ở hai nhóm. Input của nhóm giải mã cũng nhận được output cùng tên của nhóm mã hóa, ví dụ `tag`.
+- lần đầu mọi bit bằng 0, lần hai mọi bit bằng 1, sau đó là dữ liệu ngẫu nhiên. `New random data` đổi sang bộ dữ liệu khác.
+- output `ok` kiểu bool, và `failure` ghi lại trường hợp sai để thử lại bằng tay.
+
+Chi tiết:
+- độ dài bytes, text và hình dạng state lấy theo dữ liệu đang nối vào nhóm; chưa có thì dùng 16 byte. Input kiểu number giữ giá trị hiện tại, vì nó thường là số vòng.
+- nhóm được nhớ theo node, nên đổi tên nhóm không ảnh hưởng.
+
+Tiêu chí hoàn thành:
+- unit test: cặp đúng, cặp sai, ghép khóa theo tên, thiếu input, nhóm bị xóa, lưu và nạp.
+
+## Bước 139: node S-box
+Việc cần làm:
+- input `s` kiểu state, input `table` kiểu bytes: gõ, dán vào lưới hex, hoặc nối dây. Bảng có 8, 16, 32, 64, 128 hoặc 256 phần tử, tức S-box 3 đến 8 bit.
+- có sẵn bảng AES, PRESENT, Ascon. Công tắc `Inverse` dùng bảng ngược.
+- panel có mục `PROPERTIES`: có đảo ngược được không, độ đồng đều vi sai, độ phi tuyến, bậc đại số.
+
+Chi tiết:
+- phần tử của state rộng gấp nhiều lần S-box thì được chia nhỏ, ví dụ phần tử 8 bit với S-box 4 bit. State 1 bit thì cứ n phần tử liên tiếp là một lần tra.
+- dán `C56B90AD3EF84712` thì hiểu là 16 phần tử 4 bit.
+
+Tiêu chí hoàn thành:
+- unit test: khớp AES và PRESENT, bảng ngược, các chỉ số khớp giá trị đã công bố, bảng sai độ dài hoặc quá lớn.
+
+## Bước 140: node Permutation
+Việc cần làm:
+- input `s` kiểu state, input `table` kiểu text: các vị trí cách nhau bằng khoảng trắng hoặc dấu phẩy.
+- đổi chỗ phần tử hoặc bit. Bảng cho biết mỗi vị trí lấy từ đâu, hoặc mỗi vị trí đi tới đâu. Đếm từ 0 hoặc từ 1.
+- có sẵn ShiftRows của AES và lớp hoán vị của PRESENT. Công tắc `Inverse`.
+- báo rõ vị trí nào bị trùng, vị trí nào thiếu.
+
+Chi tiết:
+- phần tử đánh số theo thứ tự byte, nên ShiftRows dùng đúng bảng quen thuộc `0 5 10 15 4 9 ...`.
+- bit đánh số từ bit cao nhất của phần tử đầu tiên, hoặc từ bit thấp nhất của phần tử cuối cùng.
+
+Tiêu chí hoàn thành:
+- unit test: khớp ShiftRows và PRESENT, hai cách đọc bảng, bảng ngược, trùng và thiếu.
+
+## Bước 142: node Diffusion Test
+Việc cần làm:
+- chọn nhóm, input cần đổi bit và output cần theo dõi. Node đổi từng bit của input rồi đo output sau mỗi vòng, trung bình trên nhiều dữ liệu ngẫu nhiên.
+- mỗi vòng cho biết: tỉ lệ bit đổi trung bình (tốt nhất là 50%), bit input yếu nhất, và bao nhiêu phần trăm cặp bit vào, bit ra có ảnh hưởng tới nhau.
+- trạng thái ghi vòng đầu tiên mà mọi bit vào ảnh hưởng tới mọi bit ra.
+- cửa sổ lớn vẽ bảng bit vào, bit ra của từng vòng.
+
+Chi tiết:
+- nhóm lặp `N times` thì đo sau từng vòng, tối đa 64 vòng đầu. Nhóm không lặp thì chỉ có một hàng. Nhóm cắt theo khối hoặc theo dòng thì không đo được.
+- input và output tối đa 512 bit.
+
+Tiêu chí hoàn thành:
+- unit test: AES-128 khuếch tán hết sau 2 vòng; một nhóm chỉ XOR khóa thì mỗi bit vào chỉ đổi đúng một bit ra.

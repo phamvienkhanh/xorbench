@@ -34,6 +34,7 @@
 #include "project/project.h"
 #include "project/repeat.h"
 #include "project/settings.h"
+#include "project/test_runner.h"
 
 namespace pfd {
 class open_file;
@@ -158,6 +159,7 @@ private:
         Compare,  // từng cặp trong các output đang chọn
         Crib,    // hai text đang đoán của node Crib Drag
         Changes,  // giá trị đã nhớ của một output và giá trị bây giờ, cạnh nhau
+        Tests,    // bảng test vector của nhóm
     };
     struct Viewer {
         ViewerKind kind;
@@ -249,6 +251,17 @@ private:
         std::optional<RoundSeries> series;  // tính lại khi bộ lọc hoặc cột đổi
     };
 
+    // Bảng test đang sửa. Ô được đánh địa chỉ bằng: hàng, là input, vị trí port.
+    struct TestsShown {
+        Bytes from;  // rows được đọc từ đây
+        std::vector<TestVector> rows;
+        std::map<std::tuple<int, bool, int>, std::string> drafts;  // chữ đang gõ hoặc chưa đọc được
+        std::optional<std::tuple<int, bool, int>> typing;
+        int chosen = 0;
+        std::string message;  // kết quả của lần nhập CSV
+        bool failed = false;
+    };
+
     struct PaletteItem {
         std::string name;
         std::string detail;
@@ -272,6 +285,7 @@ private:
         SaveBytes,
         SavePicture,
         SaveReport,
+        ImportTests,
     };
 
     enum class ProjectCommand {
@@ -304,6 +318,14 @@ private:
     void drawToggles(Node& node);
     void drawPorts(NodeId id, Node& node, int roundsPort);
     void drawGroupActions(NodeId group);
+    std::string testStatus(NodeId group) const;
+    bool testsFail(NodeId group) const;
+    void addCurrentTest(NodeId group);
+    void drawTests(NodeId group);
+    void importTests(NodeId group, const std::string& path);
+    bool drawTestCell(int row, const TestPort& port, bool input, std::map<int, Bytes>& values);
+    void drawTestTable();
+    void drawTestDetails(const TestVector& test, const std::vector<TestPort>& outputs, const TestOutcome* outcome);
     void drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node& out);
     std::string actionTarget(NodeId id) const;
     void drawGroupPorts(Node& end);
@@ -653,6 +675,8 @@ private:
     std::vector<std::string> historyTexts_;  // của history_ ở lần đổi historyVersion_
     unsigned historyVersion_ = 0;
     RoundsShown rounds_;
+    TestsShown tests_;
+    TestRunner tester_;
     BytesShown bytes_;
     CribShown crib_;
     ComparedShown compared_;
