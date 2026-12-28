@@ -63,3 +63,29 @@ Strong success criteria let you loop independently. Weak criteria ("make it work
 ---
 
 **These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
+
+---
+
+# XorBench
+
+XorBench is a node-based desktop toolkit for **designing and analysing ciphers**. `docs/SPEC` is the spec and the record of every step, and it belongs to the user: re-read it before editing and never drop their lines. `README.md` describes what the app does.
+
+## Working with the user
+- The user writes Vietnamese; answer in Vietnamese with diacritics. Code comments are Vietnamese, UI text is English.
+- Propose steps and wait for approval. Then write them in `docs/SPEC`, do them one at a time, and make one commit per step.
+- Finish the **design branch** (building ciphers) before the analysis and cryptanalysis branch. A proposal must serve that goal and say what the tool does, what goes in, what comes out and when to use it.
+- The user checks the interface. Do not open the app; build, run the tests and the headless simulations, then list what to look at.
+- Still in development: no backward compatibility for old projects, saved groups or settings.
+- A research app, not for real data: do not propose key protection such as file permissions, warnings or encrypted projects.
+- Known and left alone for now: Esc does not close menus.
+
+## Code
+- Layers: `src/editor` -> `src/core` <- `src/nodes`. `src/core` has no ImGui, OpenSSL or JSON; `src/project` has no ImGui. Do not modify the submodules in `3rd/`.
+- Data that changes often (tables, colours, lists) goes in a `.cpp`, not in a widely included header, so little is rebuilt.
+- A new node type also needs a colour, at the same position in `accents` (`src/editor/theme.cpp`) as in `src/nodes/registry.cpp`.
+
+## Checking
+- While working: `bash local/check.sh quick interact99` runs the debug build, the unit tests and only the named simulations.
+- Once before a commit: `bash local/verify.sh "title" "body"` runs everything (debug, release, all simulations) and commits only if it passes. It does not push.
+- New simulation: `python3 -I local/sims/new.py interactNN`. See `local/README.md` for the other tools.
+- Never commit anything from `build/`.

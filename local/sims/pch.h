@@ -1,0 +1,33 @@
+// Header chung của mọi bài giả lập, chỉ đọc một lần.
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <ctime>
+#include <filesystem>
+#include <fstream>
+#include <functional>
+#include <future>
+#include <map>
+#include <memory>
+#include <optional>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+#include "imgui.h"
+#include "imgui_internal.h"
+#include "imgui_impl_null.h"
+#include "core/graph.h"
+#include "core/registry.h"
+#include "editor/hex_edit.h"
+#include "editor/theme.h"
+#include "nodes/nodes.h"
+#include "project/group.h"
+#include "project/project.h"
+#include "project/settings.h"
+#define private public
+#include "editor/editor.h"
+#undef private
+#include "editor/node_view.h"

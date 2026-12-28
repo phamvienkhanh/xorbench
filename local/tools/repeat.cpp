@@ -1,0 +1,6 @@
+#include "../../tests/repeat_tests.cpp"
+int main(int argc,char**){
+  if(argc>1){ Bench b; Graph&g=b.graph; auto h=b.add("Hex"),s=b.add("Hash"); g.find(h)->setLocal(0,toBytes("x")); g.connect(h,0,s,0); auto v=b.add("Hex"); g.connect(s,0,v,0); auto gr=makeGroup(g,b.placed,{s},builtinNodes()).id;
+    Node&in=*g.find(endOf(g,b.placed,gr,GroupRole::Inputs)),&out=*g.find(endOf(g,b.placed,gr,GroupRole::Outputs)); (void)in; auto pr=b.add("Previous Round"); b.placed.back().group=gr; g.connect(endOf(g,b.placed,gr,GroupRole::Inputs),0,pr,0); g.connect(pr,0,s,0); g.connect(s,0,pr,1); out.setChoice(0,1); out.setNumber(0,100000);
+    auto t=std::chrono::steady_clock::now(); finishRepeats(g,b.placed); std::printf("100000 rounds: %.0f ms, %s\n",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t).count(),out.status().c_str()); { PinSearch p; auto&o=p.end(GroupRole::Outputs); o.setNumber(Rounds,1000000); o.setNumber(StopWhen,1); p.look("none"); auto t1=std::chrono::steady_clock::now(); p.finish(); std::printf("1000000 PIN rounds: %.0f ms, %s\n",std::chrono::duration<double,std::milli>(std::chrono::steady_clock::now()-t1).count(),o.status().c_str()); } return 0; }
+  testRepeat(); testRepeatText(); testRepeatRounds(); std::printf("failures %d\n",failures); return 0; }

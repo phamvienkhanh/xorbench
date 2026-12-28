@@ -1,0 +1,814 @@
+{
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 7,
+      "input": "text",
+      "output": "port 1",
+      "to": 5
+    },
+    {
+      "from": 1,
+      "input": "port 1",
+      "output": "text",
+      "to": 7
+    },
+    {
+      "from": 5,
+      "input": "port 1",
+      "output": "text",
+      "to": 8
+    },
+    {
+      "from": 8,
+      "input": "text",
+      "output": "port 1",
+      "to": 2
+    },
+    {
+      "from": 11,
+      "input": "b",
+      "output": "port 1",
+      "to": 9
+    },
+    {
+      "from": 1,
+      "input": "port 1",
+      "output": "text",
+      "to": 11
+    },
+    {
+      "from": 9,
+      "input": "port 1",
+      "output": "result",
+      "to": 12
+    },
+    {
+      "from": 12,
+      "input": "text",
+      "output": "port 1",
+      "to": 3
+    },
+    {
+      "from": 13,
+      "input": "a",
+      "output": "value",
+      "to": 9
+    },
+    {
+      "from": 9,
+      "input": "next",
+      "output": "result",
+      "to": 13
+    },
+    {
+      "from": 17,
+      "input": "b",
+      "output": "port 1",
+      "to": 15
+    },
+    {
+      "from": 1,
+      "input": "port 1",
+      "output": "text",
+      "to": 17
+    },
+    {
+      "from": 15,
+      "input": "port 1",
+      "output": "result",
+      "to": 18
+    },
+    {
+      "from": 18,
+      "input": "text",
+      "output": "port 1",
+      "to": 4
+    },
+    {
+      "from": 19,
+      "input": "a",
+      "output": "value",
+      "to": 15
+    },
+    {
+      "from": 15,
+      "input": "next",
+      "output": "result",
+      "to": 19
+    },
+    {
+      "from": 17,
+      "input": "start",
+      "output": "port 1",
+      "to": 19
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "group": 10,
+      "id": 14,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Previous Round đưa ra kết quả của vòng trước (vòng đầu lấy \"start\", để trống là rỗng).\nConcat nối thêm chuỗi vào sau, rồi đưa kết quả về \"next\" cho vòng sau.",
+      "numbers": {
+        "height": 170,
+        "width": 1300
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -360.0,
+      "y": 420.0
+    },
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "group": 16,
+      "id": 20,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Dấu ngăn cách nhập ở \"separator\" của Concat.\n\"start\" là chính chuỗi đó, nên rounds = số lần - 1.",
+      "numbers": {
+        "height": 170,
+        "width": 1300
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -360.0,
+      "y": 420.0
+    },
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 21,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Lặp một chuỗi N lần: mỗi nhóm chỉ có một input.\nChọn nhóm để đổi số vòng (rounds) trong panel, mở nhóm để xem bên trong.",
+      "numbers": {
+        "height": 1000,
+        "width": 1040
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -140.0
+    },
+    {
+      "choices": {},
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {
+        "text": "abc"
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 220.0
+    },
+    {
+      "choices": {},
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 700.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 700.0,
+      "y": 300.0
+    },
+    {
+      "choices": {},
+      "id": 4,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 700.0,
+      "y": 600.0
+    },
+    {
+      "choices": {},
+      "group": 6,
+      "id": 5,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 340.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 6,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Join all rounds",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Group",
+      "x": 340.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "group": 6,
+      "id": 7,
+      "inputLabels": {
+        "port 1": "text"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "text"
+      },
+      "numbers": {},
+      "stored": "00",
+      "toggles": {},
+      "type": "Group Inputs",
+      "x": 60.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Repeat": "N times"
+      },
+      "group": 6,
+      "id": 8,
+      "inputLabels": {
+        "port 1": "text"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "text"
+      },
+      "numbers": {
+        "block size": 16,
+        "rounds": 5
+      },
+      "stored": "00",
+      "toggles": {
+        "Join all blocks": true,
+        "Join all rounds": true
+      },
+      "type": "Group Outputs",
+      "x": 620.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Inputs": "2",
+        "Join as": "Text"
+      },
+      "group": 10,
+      "id": 9,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": "",
+        "c": "",
+        "d": "",
+        "e": "",
+        "f": "",
+        "g": "",
+        "h": "",
+        "separator": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Concat",
+      "x": 340.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 10,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Previous Round",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Group",
+      "x": 340.0,
+      "y": 300.0
+    },
+    {
+      "choices": {},
+      "group": 10,
+      "id": 11,
+      "inputLabels": {
+        "port 1": "b"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "b"
+      },
+      "numbers": {},
+      "stored": "00",
+      "toggles": {},
+      "type": "Group Inputs",
+      "x": -340.0,
+      "y": 160.0
+    },
+    {
+      "choices": {
+        "Repeat": "N times"
+      },
+      "group": 10,
+      "id": 12,
+      "inputLabels": {
+        "port 1": "result"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "result"
+      },
+      "numbers": {
+        "block size": 16,
+        "rounds": 5
+      },
+      "stored": "00",
+      "toggles": {
+        "Join all blocks": true,
+        "Join all rounds": false
+      },
+      "type": "Group Outputs",
+      "x": 700.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Type": "Text"
+      },
+      "group": 10,
+      "id": 13,
+      "inputLabels": {},
+      "inputs": {
+        "next": "",
+        "start": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Previous Round",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Inputs": "2",
+        "Join as": "Text"
+      },
+      "group": 16,
+      "id": 15,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": "",
+        "c": "",
+        "d": "",
+        "e": "",
+        "f": "",
+        "g": "",
+        "h": "",
+        "separator": ", "
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Concat",
+      "x": 340.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 16,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "With separator",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Group",
+      "x": 340.0,
+      "y": 600.0
+    },
+    {
+      "choices": {},
+      "group": 16,
+      "id": 17,
+      "inputLabels": {
+        "port 1": "b"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "b"
+      },
+      "numbers": {},
+      "stored": "00",
+      "toggles": {},
+      "type": "Group Inputs",
+      "x": -340.0,
+      "y": 160.0
+    },
+    {
+      "choices": {
+        "Repeat": "N times"
+      },
+      "group": 16,
+      "id": 18,
+      "inputLabels": {
+        "port 1": "result"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "result"
+      },
+      "numbers": {
+        "block size": 16,
+        "rounds": 4
+      },
+      "stored": "00",
+      "toggles": {
+        "Join all blocks": true,
+        "Join all rounds": false
+      },
+      "type": "Group Outputs",
+      "x": 700.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Type": "Text"
+      },
+      "group": 16,
+      "id": 19,
+      "inputLabels": {},
+      "inputs": {
+        "next": "",
+        "start": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Previous Round",
+      "x": 0.0,
+      "y": 0.0
+    }
+  ],
+  "pan": {
+    "x": 419.61981201171875,
+    "y": 200.0
+  },
+  "settings": {
+    "flow": 1,
+    "wire": 0
+  },
+  "version": 1,
+  "zoom": 0.9392856955528259
+}

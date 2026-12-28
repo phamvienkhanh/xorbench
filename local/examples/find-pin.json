@@ -1,0 +1,387 @@
+{
+  "format": "xorbench",
+  "links": [
+    {
+      "from": 1,
+      "input": "data",
+      "output": "text",
+      "to": 2
+    },
+    {
+      "from": 3,
+      "input": "number",
+      "output": "round",
+      "to": 4
+    },
+    {
+      "from": 4,
+      "input": "data",
+      "output": "text",
+      "to": 5
+    },
+    {
+      "from": 5,
+      "input": "a",
+      "output": "hash",
+      "to": 6
+    },
+    {
+      "from": 9,
+      "input": "b",
+      "output": "port 1",
+      "to": 6
+    },
+    {
+      "from": 2,
+      "input": "port 1",
+      "output": "hash",
+      "to": 9
+    },
+    {
+      "from": 4,
+      "input": "port 1",
+      "output": "text",
+      "to": 10
+    },
+    {
+      "from": 10,
+      "input": "text",
+      "output": "port 1",
+      "to": 7
+    },
+    {
+      "from": 6,
+      "input": "port 2",
+      "output": "result",
+      "to": 10
+    }
+  ],
+  "nodes": [
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "group": 8,
+      "id": 12,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Mỗi vòng thử một PIN: 0000, 0001, 0002...\nHash của nó trùng với \"hash\" bên ngoài thì \"found\" ra true và nhóm dừng.",
+      "numbers": {
+        "height": 170,
+        "width": 1300
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": 480.0
+    },
+    {
+      "choices": {
+        "Color": "Blue"
+      },
+      "id": 13,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Dò mã PIN 4 số từ SHA-256 của nó.\nĐổi PIN ở Text bên trái, nhóm tự dò lại. Nhóm chỉ thấy hash, không thấy PIN.",
+      "numbers": {
+        "height": 480,
+        "width": 1330
+      },
+      "stored": "",
+      "toggles": {},
+      "type": "Note",
+      "x": -40.0,
+      "y": -140.0
+    },
+    {
+      "choices": {},
+      "id": 1,
+      "inputLabels": {},
+      "inputs": {
+        "text": "0427"
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Algorithm": "SHA-256"
+      },
+      "id": 2,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hash",
+      "x": 320.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "group": 8,
+      "id": 3,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Round Number",
+      "x": 0.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Base": "Decimal"
+      },
+      "group": 8,
+      "id": 4,
+      "inputLabels": {},
+      "inputs": {
+        "digits": "4",
+        "number": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Number to Text",
+      "x": 320.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Algorithm": "SHA-256"
+      },
+      "group": 8,
+      "id": 5,
+      "inputLabels": {},
+      "inputs": {
+        "data": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Hash",
+      "x": 640.0,
+      "y": 0.0
+    },
+    {
+      "choices": {
+        "Compare as": "Bytes",
+        "Condition": "a = b"
+      },
+      "group": 8,
+      "id": 6,
+      "inputLabels": {},
+      "inputs": {
+        "a": "",
+        "b": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Compare",
+      "x": 960.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 7,
+      "inputLabels": {},
+      "inputs": {
+        "text": ""
+      },
+      "labels": {},
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Text",
+      "x": 1000.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "id": 8,
+      "inputLabels": {},
+      "inputs": {},
+      "labels": {},
+      "name": "Find the PIN",
+      "numbers": {},
+      "stored": "",
+      "toggles": {},
+      "type": "Group",
+      "x": 640.0,
+      "y": 0.0
+    },
+    {
+      "choices": {},
+      "group": 8,
+      "id": 9,
+      "inputLabels": {
+        "port 1": "hash"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "hash"
+      },
+      "numbers": {},
+      "stored": "00",
+      "toggles": {},
+      "type": "Group Inputs",
+      "x": 640.0,
+      "y": 260.0
+    },
+    {
+      "choices": {
+        "Repeat": "N times"
+      },
+      "group": 8,
+      "id": 10,
+      "inputLabels": {
+        "port 1": "pin",
+        "port 2": "found"
+      },
+      "inputs": {
+        "port 1": {
+          "hex": ""
+        },
+        "port 10": {
+          "hex": ""
+        },
+        "port 11": {
+          "hex": ""
+        },
+        "port 12": {
+          "hex": ""
+        },
+        "port 13": {
+          "hex": ""
+        },
+        "port 14": {
+          "hex": ""
+        },
+        "port 15": {
+          "hex": ""
+        },
+        "port 16": {
+          "hex": ""
+        },
+        "port 2": {
+          "hex": ""
+        },
+        "port 3": {
+          "hex": ""
+        },
+        "port 4": {
+          "hex": ""
+        },
+        "port 5": {
+          "hex": ""
+        },
+        "port 6": {
+          "hex": ""
+        },
+        "port 7": {
+          "hex": ""
+        },
+        "port 8": {
+          "hex": ""
+        },
+        "port 9": {
+          "hex": ""
+        }
+      },
+      "labels": {
+        "port 1": "pin",
+        "port 2": "found"
+      },
+      "numbers": {
+        "block size": 16,
+        "rounds": 10000,
+        "stop when": 1
+      },
+      "stored": "0001",
+      "toggles": {
+        "Join all blocks": true,
+        "Join all rounds": false
+      },
+      "type": "Group Outputs",
+      "x": 1280.0,
+      "y": 0.0
+    }
+  ],
+  "pan": {
+    "x": 100.0,
+    "y": 460.808837890625
+  },
+  "settings": {
+    "flow": 1,
+    "wire": 0
+  },
+  "version": 1,
+  "zoom": 0.9379310607910156
+}

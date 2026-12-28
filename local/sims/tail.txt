@@ -1,0 +1,7 @@
+    }
+    ImGui_ImplNullRender_Shutdown();
+    ImGui_ImplNullPlatform_Shutdown();
+    ImGui::DestroyContext();
+    std::printf("%s (%d failures)\n", failures ? "FAIL" : "OK", failures);
+    return failures != 0;
+}
