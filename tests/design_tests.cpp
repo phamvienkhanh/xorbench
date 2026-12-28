@@ -370,6 +370,28 @@ void testSboxTables()
     CHECK(facts(unhex("040b1f141a1509021b0508121d03061c1e13070e000d1118100c0119160a0f17")) == "1 8 8 2");  // Ascon
     CHECK(facts({0, 1, 2, 3, 4, 5, 6, 7}) == "1 8 0 1" && facts(Bytes(8, 3)) == "0 8 0 0");
     CHECK(facts({0, 1, 3, 6, 7, 4, 5, 2}) == "1 2 2 2");  // PRINTcipher: tốt nhất có thể với 3 bit
+
+    // DDT và LAT, các chỉ số thêm ở Bước 145.
+    Sbox aesBox(aes.begin(), aes.end());
+    const std::vector<int> ddt = differenceTable(aesBox);
+    bool rows = true;
+    for (std::size_t a = 1; a < 256; ++a)
+        rows = rows && std::count(ddt.begin() + a * 256, ddt.begin() + a * 256 + 256, 4) == 1 && std::count(ddt.begin() + a * 256, ddt.begin() + a * 256 + 256, 2) == 126;
+    CHECK(rows && ddt[0] == 256);
+    const std::vector<int> lat = linearTable(aesBox);
+    int largest = 0;
+    for (std::size_t i = 1; i < lat.size(); ++i)
+        largest = std::max(largest, std::abs(lat[i]));
+    CHECK(largest == 16 && lat[0] == 128);
+    const SboxFacts aesFacts = studySbox(aesBox);
+    CHECK(aesFacts.linearity == 16 && aesFacts.fixedPoints == 0 && aesFacts.differentialBranch == 2);
+    const SboxFacts present = studySbox({12, 5, 6, 11, 9, 0, 10, 13, 3, 14, 15, 8, 4, 7, 1, 2});
+    CHECK(present.uniformity == 4 && present.differentialBranch == 3 && present.linearBranch == 2 && present.fixedPoints == 0 && present.linearity == 4);
+    const Sbox heys = {0xE, 4, 0xD, 1, 2, 0xF, 0xB, 8, 3, 0xA, 6, 0xC, 5, 9, 0, 7};
+    const std::vector<int> heysDdt = differenceTable(heys);
+    const std::vector<int> heysLat = linearTable(heys);
+    CHECK(heysDdt[0xB * 16 + 2] == 8 && heysDdt[4 * 16 + 6] == 6 && heysDdt[2 * 16 + 5] == 6);
+    CHECK(heysLat[0xB * 16 + 4] == 4 && heysLat[4 * 16 + 5] == -4);
 }
 
 void testSboxNode()
@@ -409,13 +431,13 @@ void testSboxNode()
 
     // Bảng có sẵn nào cũng đảo được, và panel đọc được tính chất của nó.
     auto& table = dynamic_cast<TableNode&>(node);
-    CHECK(table.facts().empty() && table.presets().size() == 3);
+    CHECK(table.facts().empty() && table.presets().size() == 4);
     s.shape(0, 40, unhex("0123456789"));
     for (int i = 0; i < 3; ++i) {
         table.usePreset(i);
         node.setToggle(0, false);
         const std::string there = s.run();
-        CHECK(table.facts().size() == 5 && table.facts()[1].value == "yes");
+        CHECK(table.facts().size() == 9 && table.facts()[1].value == "yes");
         s.source().setLocal(0, unhex(there));
         node.setToggle(0, true);
         CHECK(there != "0123456789" && s.run() == "0123456789");

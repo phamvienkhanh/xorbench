@@ -165,6 +165,7 @@ private:
         Changes,  // giá trị đã nhớ của một output và giá trị bây giờ, cạnh nhau
         Tests,    // bảng test vector của nhóm
         Diffusion,  // bit nào đổi theo bit nào, của node Diffusion Test
+        Sbox,       // DDT và LAT của node S-box
     };
     struct Viewer {
         ViewerKind kind;
@@ -337,6 +338,8 @@ private:
     void drawTestTable();
     void drawDiffusion();
     void drawDiffusionMap(const Diffusion& diffusion, const std::vector<std::uint16_t>& changed);
+    void drawSboxTables();
+    void drawSboxTable(const std::vector<int>& table, bool linear);
     void drawTestDetails(const TestVector& test, const std::vector<TestPort>& outputs, const TestOutcome* outcome);
     void drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node& out);
     std::string actionTarget(NodeId id) const;
@@ -689,6 +692,12 @@ private:
     RoundsShown rounds_;
     TestsShown tests_;
     int diffusionRound_ = -1;  // vòng đang xem, -1 = vòng cuối
+    struct SboxShown {
+        std::uint64_t computed = 0;  // lần tính của node lúc lập bảng, 0 = chưa có
+        std::size_t size = 0;
+        std::vector<int> ddt;
+        std::vector<int> lat;
+    } sboxShown_;
     TestRunner tester_;
     std::pair<std::pair<NodeId, std::uint64_t>, std::vector<std::array<std::string, 3>>> facts_;  // của node nào, ở lần tính nào
     BytesShown bytes_;

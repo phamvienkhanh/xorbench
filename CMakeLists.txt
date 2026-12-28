@@ -157,6 +157,7 @@ add_library(xorbench_editor STATIC
     src/editor/viewer_rounds.cpp
     src/editor/viewer_tests.cpp
     src/editor/viewer_diffusion.cpp
+    src/editor/viewer_sbox.cpp
     src/editor/widgets.cpp
 )
 target_include_directories(xorbench_editor SYSTEM PRIVATE ${PFD_DIR})

@@ -86,7 +86,7 @@ int main()
         const auto preset = [&](NodeId id, int i) { const ImGuiID want = ImHashStr("##preset", 0, ImHashData(&id, sizeof id, pw->ID)); pw->Scroll.y = 0; frame(2);
             for (float y = 40; y < pw->Size.y; y += 6) { move(pw->Pos.x + 80, pw->Pos.y + y); if (ImGui::GetCurrentContext()->HoveredId == want) { click(pw->Pos.x + 80, pw->Pos.y + y); frame(3); if (!popup()) return false;
                 ImGuiWindow* w = ImGui::GetCurrentContext()->OpenPopupStack[0].Window; click(w->Pos.x + 30, w->Pos.y + ImGui::GetStyle().WindowPadding.y + (float(i) + 0.4f) * ImGui::GetTextLineHeightWithSpacing()); frame(3); return true; } } return false; };
-        CHECK(node.error().empty() && editor.facts_.second.size() == 5 && editor.facts_.second[2][1] == "4");
+        CHECK(node.error().empty() && editor.facts_.second.size() == 9 && editor.facts_.second[2][1] == "4");
         CHECK(preset(box, 1)); CHECK(node.inputs()[1].local.size() == 16 && editor.facts_.second[0][1] == "4 bits" && node.error().empty());
         editor.undo(); frame(3); CHECK(node.inputs()[1].local.size() == 256 && editor.facts_.second[0][1] == "8 bits");
         const NodeId h = make("Hex", 0, 300); g.find(h)->setLocal(0, Bytes(16, 1)); CHECK(g.connect(h, 0, box, 1)); editor.selection_ = {box}; frame(3);

@@ -11,6 +11,7 @@ const std::vector<std::pair<std::string, Bytes>>& tables()
         {"PRESENT", {0xC, 5, 6, 0xB, 9, 0, 0xA, 0xD, 3, 0xE, 0xF, 8, 4, 7, 1, 2}},
         {"Ascon", {0x04, 0x0B, 0x1F, 0x14, 0x1A, 0x15, 0x09, 0x02, 0x1B, 0x05, 0x08, 0x12, 0x1D, 0x03, 0x06, 0x1C,
                    0x1E, 0x13, 0x07, 0x0E, 0x00, 0x0D, 0x11, 0x18, 0x10, 0x0C, 0x01, 0x19, 0x16, 0x0A, 0x0F, 0x17}},
+        {"Heys tutorial", {0xE, 4, 0xD, 1, 2, 0xF, 0xB, 8, 3, 0xA, 6, 0xC, 5, 9, 0, 7}},
     };
     return all;
 }
@@ -69,6 +70,13 @@ std::vector<TableNode::Fact> SboxNode::facts() const
          "How many outputs must change before some output bits become a linear function. Higher resists linear attacks better; 0 means part of it is linear"},
         {"Algebraic degree", std::to_string(facts.degree),
          "Degree of the output bits as polynomials of the input bits. At most " + std::to_string(facts.invertible ? bits - 1 : bits) + " here"},
+        {"Largest linear bias", std::to_string(facts.linearity) + "/" + std::to_string(box.size()),
+         "The strongest linear approximation: how far from half of the inputs it holds for. Lower resists linear attacks better"},
+        {"Differential branch number", std::to_string(facts.differentialBranch),
+         "The fewest bits that differ in the input and output together, for a difference that can happen. 3 or more means a one-bit input difference never gives a one-bit output difference"},
+        {"Linear branch number", std::to_string(facts.linearBranch),
+         "The same for an input mask and an output mask that are correlated"},
+        {"Fixed points", std::to_string(facts.fixedPoints), "Inputs that the S-box leaves unchanged"},
     };
 }
 

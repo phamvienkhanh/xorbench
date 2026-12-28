@@ -284,6 +284,8 @@ void Editor::drawProperties()
     drawSettings(node);
     if (table != nullptr)
         drawFacts(id, *table);
+    if (Sbox box; table != nullptr && table->sbox(box) && ImGui::Button("Open tables...", ImVec2(-FLT_MIN, 0)))
+        openViewer({ViewerKind::Sbox, id});
     if (node.codeRun() != nullptr) {
         drawFunctionPorts(id, node, true);
         drawFunctionPorts(id, node, false);

@@ -53,38 +53,65 @@ std::string invertSbox(const Sbox& table, Sbox& inverse)
     return {};
 }
 
+std::vector<int> differenceTable(const Sbox& table)
+{
+    const std::size_t size = table.size();
+    std::vector<int> counts(size * size);
+    for (std::size_t a = 0; a < size; ++a)
+        for (std::size_t x = 0; x < size; ++x)
+            ++counts[a * size + (table[x] ^ table[x ^ a])];
+    return counts;
+}
+
+std::vector<int> linearTable(const Sbox& table)
+{
+    // Biến đổi Walsh của từng tổ hợp bit ra b: walsh[a] = 2 * LAT[a][b].
+    const std::size_t size = table.size();
+    std::vector<int> lat(size * size);
+    std::vector<int> walsh(size);
+    for (std::size_t b = 0; b < size; ++b) {
+        for (std::size_t x = 0; x < size; ++x)
+            walsh[x] = std::popcount(table[x] & b) % 2 == 0 ? 1 : -1;
+        for (std::size_t step = 1; step < size; step *= 2)
+            for (std::size_t x = 0; x < size; ++x)
+                if ((x & step) == 0) {
+                    const int first = walsh[x];
+                    const int second = walsh[x | step];
+                    walsh[x] = first + second;
+                    walsh[x | step] = first - second;
+                }
+        for (std::size_t a = 0; a < size; ++a)
+            lat[a * size + b] = walsh[a] / 2;
+    }
+    return lat;
+}
+
 SboxFacts studySbox(const Sbox& table)
 {
     SboxFacts facts;
     const std::size_t size = table.size();
     Sbox inverse;
     facts.invertible = invertSbox(table, inverse).empty();
+    const int bits = sboxBits(table);
+    facts.differentialBranch = facts.linearBranch = 2 * bits;
 
-    std::vector<int> counts(size);
-    for (std::size_t change = 1; change < size; ++change) {
-        std::fill(counts.begin(), counts.end(), 0);
-        for (std::size_t x = 0; x < size; ++x)
-            facts.uniformity = std::max(facts.uniformity, ++counts[table[x] ^ table[x ^ change]]);
-    }
-
-    // Biến đổi Walsh của từng tổ hợp bit ra.
-    int strongest = 0;
-    std::vector<int> walsh(size);
-    for (std::size_t mask = 1; mask < size; ++mask) {
-        for (std::size_t x = 0; x < size; ++x)
-            walsh[x] = std::popcount(table[x] & mask) % 2 == 0 ? 1 : -1;
-        for (std::size_t step = 1; step < size; step *= 2)
-            for (std::size_t x = 0; x < size; ++x)
-                if ((x & step) == 0) {
-                    const int a = walsh[x];
-                    const int b = walsh[x | step];
-                    walsh[x] = a + b;
-                    walsh[x | step] = a - b;
-                }
-        for (const int value : walsh)
-            strongest = std::max(strongest, std::abs(value));
-    }
-    facts.nonlinearity = (static_cast<int>(size) - strongest) / 2;
+    const std::vector<int> ddt = differenceTable(table);
+    const std::vector<int> lat = linearTable(table);
+    for (std::size_t a = 0; a < size; ++a)
+        for (std::size_t b = 0; b < size; ++b) {
+            const int weight = std::popcount(a) + std::popcount(b);
+            if (a != 0) {
+                facts.uniformity = std::max(facts.uniformity, ddt[a * size + b]);
+                if (ddt[a * size + b] != 0 && b != 0)
+                    facts.differentialBranch = std::min(facts.differentialBranch, weight);
+            }
+            if (b != 0) {
+                facts.linearity = std::max(facts.linearity, std::abs(lat[a * size + b]));
+                if (lat[a * size + b] != 0 && a != 0)
+                    facts.linearBranch = std::min(facts.linearBranch, weight);
+            }
+        }
+    facts.nonlinearity = static_cast<int>(size) / 2 - facts.linearity;
 
     // Dạng đại số của mọi bit ra cùng lúc: hệ số của tích các bit trong x.
     Sbox terms = table;
@@ -92,9 +119,11 @@ SboxFacts studySbox(const Sbox& table)
         for (std::size_t x = 0; x < size; ++x)
             if ((x & step) != 0)
                 terms[x] ^= terms[x ^ step];
-    for (std::size_t x = 0; x < size; ++x)
+    for (std::size_t x = 0; x < size; ++x) {
         if (terms[x] != 0)
             facts.degree = std::max(facts.degree, std::popcount(x));
+        facts.fixedPoints += table[x] == x ? 1 : 0;
+    }
     return facts;
 }
 

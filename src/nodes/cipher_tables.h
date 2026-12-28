@@ -15,6 +15,7 @@ public:
     const std::vector<std::string>& presets() const override;
     void usePreset(int i) override;
     std::vector<Fact> facts() const override;
+    bool sbox(Sbox& box) const override { return used(box).empty(); }
 
 private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
