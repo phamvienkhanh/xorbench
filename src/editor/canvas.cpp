@@ -241,7 +241,9 @@ void Editor::drawCanvas()
 
     // Phần ngoài màn hình không cần vẽ; lề chừa cho bóng và port.
     const Box screen{canvasMin, offset(canvasMin, size.x, size.y)};
-    const std::optional<PortRef> target = wireDrag_ ? wireTarget(origin) : std::nullopt;
+    std::optional<PortRef> target;
+    if (wireDrag_)
+        target = wireTarget(origin);
     for (const Placed& p : placed_) {
         if (!shown(p) || isNote(p.id))
             continue;
