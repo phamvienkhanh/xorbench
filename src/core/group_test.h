@@ -56,6 +56,12 @@ struct LinearCounts {
     double bias(std::size_t round, std::size_t key) const;  // từ -0.5 tới 0.5
 };
 
+// Điểm của từng khóa đoán, của node Last Round Attack. Cao hơn là giống khóa đúng hơn.
+struct KeyRanking {
+    std::vector<std::pair<Bytes, double>> keys;  // điểm cao nhất trước
+    int realRank = 0;                            // thứ hạng của khóa đang nối vào nhóm lùi một vòng, đếm từ 1; 0 = không biết
+};
+
 // "268 of 10000 pairs, p = 0.0268 = 2^-5.22".
 std::string probabilityText(std::int64_t count, std::int64_t total, const char* unit);
 
@@ -66,6 +72,7 @@ struct GroupTestResult {
     std::shared_ptr<const Diffusion> diffusion{};
     std::shared_ptr<const OutputDifferences> differences{};
     std::shared_ptr<const LinearCounts> linear{};
+    std::shared_ptr<const KeyRanking> ranking{};
 };
 
 // Một lần chạy thử trên bản sao của các nhóm. Hai lần có cùng key thì cho cùng kết quả.
@@ -177,4 +184,21 @@ public:
 
 private:
     int seedNumber() const override { return Seed; }
+};
+
+// Tìm một phần khóa của vòng cuối: đoán từng giá trị, lùi một vòng, rồi đếm cặp đúng hiệu hoặc đo độ lệch.
+class LastRoundAttackNode : public GroupTestNode {
+public:
+    enum { EncryptGroup, Plaintext, Ciphertext, UndoGroup, UndoInput, UndoKey, UndoOutput, Pairs, Seed };
+    enum { KeyBits, Difference, Expected, CheckMask, InputMask, OutputMask };  // input
+    enum { Key, Ranking };
+    enum { Differential, Linear };  // lựa chọn Method
+
+    LastRoundAttackNode();
+    const std::vector<int>& groupNumbers() const override;
+    const std::vector<int>& portNumbers(int group) const override;
+
+private:
+    int seedNumber() const override { return Seed; }
+    void choiceChanged() override;
 };

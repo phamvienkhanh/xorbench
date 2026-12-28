@@ -622,6 +622,13 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         for (const auto& [x, y] : {std::pair(0.28f, 0.58f), std::pair(0.50f, 0.42f), std::pair(0.70f, 0.30f), std::pair(0.40f, 0.74f)})
             draw->AddCircleFilled(at(x, y), size * 0.07f, ink);
         break;
+    case NodeIcon::LastRound:
+        // Chìa khóa: vòng tròn và thân có răng.
+        draw->AddCircle(at(0.30f, 0.50f), size * 0.17f, ink, 0, line);
+        stroke(at(0.47f, 0.50f), at(0.88f, 0.50f));
+        stroke(at(0.74f, 0.50f), at(0.74f, 0.66f));
+        stroke(at(0.86f, 0.50f), at(0.86f, 0.66f));
+        break;
     case NodeIcon::Patch:
         // Miếng băng dán chéo: hai đầu đặc, giữa rỗng.
         draw->AddLine(at(0.18f, 0.82f), at(0.38f, 0.62f), ink, size * 0.34f);

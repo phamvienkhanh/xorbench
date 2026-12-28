@@ -112,6 +112,12 @@ int main()
         for (int i = 0; i < 5000 && (frame(1), ln.busy()); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1)); frame(3);
         std::printf("%s | %s\n", ln.error().c_str(), ln.status().c_str());
         CHECK(ln.error().empty() && ln.status().find("Bias: +0.2500") == 0);
+        // Last Round Attack: panel vẽ được ở cả hai cách, đổi cách thì đổi input.
+        using A = LastRoundAttackNode;
+        const NodeId atk = make("Last Round Attack", 300, 600); Node& an = *g.find(atk);
+        editor.selection_ = {atk}; frame(5); CHECK(an.status() == "Choose a group in the panel");
+        an.setNumber(A::EncryptGroup, group); an.setNumber(A::UndoGroup, group); frame(5); CHECK(!an.error().empty()); std::printf("attack: %s\n", an.error().c_str());
+        an.setChoice(0, A::Linear); frame(5); CHECK(an.inputs()[A::OutputMask].visible && !an.inputs()[A::Expected].visible);
     }
     ImGui_ImplNullRender_Shutdown();
     ImGui_ImplNullPlatform_Shutdown();

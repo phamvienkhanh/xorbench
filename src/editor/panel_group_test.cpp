@@ -105,6 +105,24 @@ void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
         ImGui::PopStyleColor();
         return;
     }
+    if (dynamic_cast<LastRoundAttackNode*>(&node) != nullptr) {
+        using T = LastRoundAttackNode;
+        drawGroupCombo(id, node, T::EncryptGroup, "Encrypt with");
+        drawTestedPort(node, T::Plaintext, T::EncryptGroup, true, "plaintext goes into");
+        drawTestedPort(node, T::Ciphertext, T::EncryptGroup, false, "ciphertext comes from");
+        drawGroupCombo(id, node, T::UndoGroup, "Undo the last round with");
+        drawTestedPort(node, T::UndoInput, T::UndoGroup, true, "ciphertext goes into");
+        drawTestedPort(node, T::UndoKey, T::UndoGroup, true, "guessed key goes into");
+        drawTestedPort(node, T::UndoOutput, T::UndoGroup, false, "state before the last round comes from");
+        ImGui::Spacing();
+        drawNumbers(node, -1);
+        ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
+        ImGui::TextWrapped("Encrypts random plaintexts with the key now connected, then tries every value of \"key bits\" to undo the last round. "
+                           "Differential: counts pairs whose difference, on the bits of \"check mask\", is \"expected\". Linear: measures the bias of "
+                           "the two masks. The right guess should score highest.");
+        ImGui::PopStyleColor();
+        return;
+    }
     using D = DecryptionTestNode;
     drawGroupCombo(id, node, D::EncryptGroup, "Encrypt with");
     drawTestedPort(node, D::Plaintext, D::EncryptGroup, true, "plaintext goes into");

@@ -680,6 +680,252 @@ GroupTestRun testLinear(const Graph& graph, const std::vector<ProjectNode>& plac
     return {"", key, samples * keys, run};
 }
 
+
+constexpr int maxKeyBits = 16;
+
+// Cách đưa bytes vào một input của nhóm: port kiểu state lấy hình dạng của giá trị đang nối.
+struct Fit {
+    std::string name;
+    std::optional<StateShape> shape{};
+
+    std::string make(Bytes value, SharedBytes& out) const
+    {
+        if (!shape) {
+            out = share(std::move(value));
+            return {};
+        }
+        if (shape->bytes() != value.size())
+            return "\"" + name + "\" needs " + byteCount(shape->bytes()) + ", got " + byteCount(value.size());
+        out = share(makeState(*shape, value));
+        return {};
+    }
+};
+
+std::optional<Fit> fitOf(const Node& inputs, int port)
+{
+    const InputPort& in = inputs.inputs()[port];
+    if (in.type != ValueType::State)
+        return Fit{in.shownName()};
+    const auto shape = shapeOf(inputs.inputValue(port));
+    if (!shape)
+        return std::nullopt;
+    return Fit{in.shownName(), shape};
+}
+
+GroupTestRun testLastRound(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types,
+                           const GroupTestNode& node)
+{
+    using A = LastRoundAttackNode;
+    const auto number = [&](int i) -> const Number& { return node.numbers()[i]; };
+    const bool linear = node.choices()[0].selected == A::Linear;
+    const auto cipher = static_cast<NodeId>(*number(A::EncryptGroup).value);
+    const auto undo = static_cast<NodeId>(*number(A::UndoGroup).value);
+    const int plaintext = testedPort(graph, placed, cipher, true, number(A::Plaintext));
+    const int ciphertext = testedPort(graph, placed, cipher, false, number(A::Ciphertext));
+    const int undoInput = testedPort(graph, placed, undo, true, number(A::UndoInput));
+    const int undoKey = testedPort(graph, placed, undo, true, number(A::UndoKey));
+    const int undoOutput = testedPort(graph, placed, undo, false, number(A::UndoOutput));
+    if (plaintext < 0 || ciphertext < 0)
+        return {"\"" + nameOf(graph, cipher) + "\" needs an input and an output"};
+    if (undoInput < 0 || undoKey < 0 || undoOutput < 0)
+        return {"\"" + nameOf(graph, undo) + "\" needs two inputs, for the ciphertext and the guessed key, and an output"};
+    if (undoInput == undoKey)
+        return {"Choose different inputs of \"" + nameOf(graph, undo) + "\" for the ciphertext and the guessed key"};
+    const Node& in = *graph.nodes().at(endOf(graph, placed, cipher, GroupRole::Inputs));
+    const Node& out = *graph.nodes().at(endOf(graph, placed, cipher, GroupRole::Outputs));
+    const Node& in2 = *graph.nodes().at(endOf(graph, placed, undo, GroupRole::Inputs));
+    const Node& out2 = *graph.nodes().at(endOf(graph, placed, undo, GroupRole::Outputs));
+    for (const auto& [type, name] : {std::pair(in.inputs()[plaintext].type, in.inputs()[plaintext].shownName()),
+                                     std::pair(out.outputs()[ciphertext].type, out.outputs()[ciphertext].shownName()),
+                                     std::pair(in2.inputs()[undoInput].type, in2.inputs()[undoInput].shownName()),
+                                     std::pair(in2.inputs()[undoKey].type, in2.inputs()[undoKey].shownName()),
+                                     std::pair(out2.outputs()[undoOutput].type, out2.outputs()[undoOutput].shownName())})
+        if (type != ValueType::Bytes && type != ValueType::State)
+            return {"Choose ports with bytes or a state. \"" + name + "\" is not one"};
+
+    // Các input khác của hai nhóm giữ giá trị đang nối: khóa thật là bí mật mà node phải tìm.
+    std::vector<SharedBytes> fixed(maxGroupPorts);
+    std::vector<SharedBytes> fixed2(maxGroupPorts);
+    std::string key;
+    for (const auto& [ends, values, skip] : {std::tuple(&in, &fixed, plaintext), std::tuple(&in2, &fixed2, -1)})
+        for (int i = 0; i < maxGroupPorts; ++i) {
+            const InputPort& port = ends->inputs()[i];
+            if (!port.visible || port.type == ValueType::None || i == skip || (ends == &in2 && (i == undoInput || i == undoKey)))
+                continue;
+            (*values)[static_cast<std::size_t>(i)] = ends->sharedInput(i);
+            if (ends->inputValue(i).empty())
+                return {"Connect a value to \"" + port.shownName() + "\" of \"" + nameOf(graph, ends == &in ? cipher : undo) + "\""};
+            key += "\n" + std::to_string(i) + " " + hexText(ends->inputValue(i));
+        }
+    const TestData texts(in, plaintext);
+    const std::size_t size = texts.size();
+
+    // Các bit của khóa cần đoán, theo thứ tự từ bit cao của byte đầu.
+    const Bytes mask = node.inputValue(A::KeyBits);
+    const Bytes now = plain(in2.inputs()[undoKey].type, in2.sharedInput(undoKey));
+    if (mask.empty())
+        return {"Type \"key bits\" in hex: the bits of \"" + in2.inputs()[undoKey].shownName() + "\" to guess"};
+    std::vector<std::size_t> bits;
+    for (std::size_t i = 0; i < mask.size() * 8; ++i)
+        if ((mask[i / 8] & (0x80 >> i % 8)) != 0)
+            bits.push_back(i);
+    if (bits.empty() || bits.size() > maxKeyBits)
+        return {"\"key bits\" must pick 1 to " + std::to_string(maxKeyBits) + " bits, it picks " + std::to_string(bits.size())};
+    const Bytes inBits = node.inputValue(linear ? A::InputMask : A::Difference);
+    const Bytes outBits = node.inputValue(linear ? A::OutputMask : A::Expected);
+    Bytes check = linear ? Bytes{} : node.inputValue(A::CheckMask);
+    const char* const inName = linear ? "input mask" : "difference";
+    const char* const outName = linear ? "output mask" : "expected";
+    if (inBits.size() != size)
+        return {"Type a " + std::string(inName) + " of " + byteCount(size) + " for \"" + in.inputs()[plaintext].shownName() + "\", now it has "
+                + byteCount(inBits.size())};
+    if (outBits.empty())
+        return {"Type \"" + std::string(outName) + "\" in hex, as long as \"" + out2.outputs()[undoOutput].shownName() + "\""};
+    if (check.empty())
+        check.assign(outBits.size(), 0xFF);
+    if (check.size() != outBits.size())
+        return {"\"check mask\" must be as long as \"expected\""};
+    const std::int64_t pairs = number(A::Pairs).value.value_or(5000);
+    if (pairs < 1 || pairs > maxPairs)
+        return {"Pairs must be 1 to " + std::to_string(maxPairs)};
+
+    const auto encrypt = std::make_shared<const GroupCall>(graph, placed, types, cipher);
+    const auto back = std::make_shared<const GroupCall>(graph, placed, types, undo);
+    for (const auto& [call, group] : {std::pair(encrypt, cipher), std::pair(back, undo)})
+        if (!call->error().empty())
+            return {"\"" + nameOf(graph, group) + "\": " + call->error()};
+    const std::int64_t seed = number(A::Seed).value.value_or(1);
+    key = std::to_string(linear) + " " + std::to_string(pairs) + " " + std::to_string(seed) + " " + std::to_string(plaintext) + " "
+          + std::to_string(ciphertext) + " " + std::to_string(undoInput) + " " + std::to_string(undoKey) + " " + std::to_string(undoOutput) + "\n"
+          + hexText(mask) + " " + hexText(inBits) + " " + hexText(outBits) + " " + hexText(check) + " " + hexText(now) + "\n" + texts.key() + key
+          + "\n" + encrypt->key() + "\n" + back->key();
+    const std::optional<Fit> keyFit = fitOf(in2, undoKey);
+    const std::optional<Fit> inputFit = fitOf(in2, undoInput);
+    for (const int port : {undoKey, undoInput})
+        if (!(port == undoKey ? keyFit : inputFit))
+            return {"\"" + in2.inputs()[port].shownName() + "\" of \"" + nameOf(graph, undo) + "\" is a state: connect one, so its shape is known"};
+    const ValueType plainType = in.inputs()[plaintext].type;
+    const std::string cipherName = nameOf(graph, cipher);
+    const std::string undoName = nameOf(graph, undo);
+    const std::string undoOutputName = out2.outputs()[undoOutput].shownName();
+    const ValueType cipherType = out.outputs()[ciphertext].type;
+    const ValueType resultType = out2.outputs()[undoOutput].type;
+    const std::int64_t texts2 = linear ? pairs : pairs * 2;  // số bản rõ cần mã hóa
+    const std::int64_t candidates = std::int64_t{1} << bits.size();
+
+    const auto run = [=](GroupTestProgress& progress) {
+        std::mutex guard;
+        std::string error;
+        const auto fail = [&](const std::string& reason) {
+            const std::lock_guard lock(guard);
+            if (error.empty())
+                error = reason;
+            return false;
+        };
+        // Mã hóa: bản rõ ngẫu nhiên, với vi sai thì cặp thứ hai XOR thêm hiệu.
+        std::vector<Bytes> plains(static_cast<std::size_t>(texts2));
+        std::vector<SharedBytes> ciphers(static_cast<std::size_t>(texts2));
+        inParallel(texts2, progress.repeat, [&](std::int64_t i) {
+            std::mt19937_64 random = testRandom(seed, linear ? i : i / 2);
+            std::vector<SharedBytes> given = fixed;
+            given[static_cast<std::size_t>(plaintext)] = texts.make(TestData::Fill::Random, random);
+            if (!linear && i % 2 == 1) {
+                Bytes data = *given[static_cast<std::size_t>(plaintext)];
+                for (std::size_t b = 0; b < size; ++b)
+                    data[data.size() - size + b] ^= inBits[b];
+                given[static_cast<std::size_t>(plaintext)] = share(std::move(data));
+            }
+            plains[static_cast<std::size_t>(i)] = plain(plainType, given[static_cast<std::size_t>(plaintext)]);
+            const RepeatResult result = encrypt->run(given, progress.repeat);
+            ++progress.done;
+            if (progress.repeat.cancel)
+                return false;
+            if (!result.error.empty() || result.states[static_cast<std::size_t>(ciphertext)] != OutputState::Ready)
+                return fail("\"" + cipherName + "\" failed: " + (result.error.empty() ? "no result" : result.error));
+            ciphers[static_cast<std::size_t>(i)] = share(result.values[static_cast<std::size_t>(ciphertext)]);
+            return true;
+        });
+        if (!error.empty() || progress.repeat.cancel)
+            return GroupTestResult{error};
+
+        // Mỗi khóa đoán: lùi một vòng mọi bản mã rồi chấm điểm.
+        std::vector<double> scores(static_cast<std::size_t>(candidates));
+        std::vector<Bytes> guesses(static_cast<std::size_t>(candidates));
+        inParallel(candidates, progress.repeat, [&](std::int64_t c) {
+            Bytes guess(mask.size(), 0);  // bit không đoán bằng 0: node không được biết khóa thật
+            for (std::size_t b = 0; b < bits.size(); ++b) {
+                const std::size_t at = bits[b];
+                const bool one = (c >> (bits.size() - 1 - b) & 1) != 0;
+                guess[at / 8] = static_cast<std::uint8_t>(one ? guess[at / 8] | (0x80 >> at % 8) : guess[at / 8] & ~(0x80 >> at % 8));
+            }
+            std::vector<SharedBytes> given = fixed2;
+            if (std::string reason = keyFit->make(guess, given[static_cast<std::size_t>(undoKey)]); !reason.empty())
+                return fail(reason);
+            guesses[static_cast<std::size_t>(c)] = std::move(guess);
+            std::int64_t hits = 0;
+            Bytes before;
+            for (std::int64_t i = 0; i < texts2; ++i) {
+                if (std::string reason = inputFit->make(plain(cipherType, ciphers[static_cast<std::size_t>(i)]), given[static_cast<std::size_t>(undoInput)]);
+                    !reason.empty())
+                    return fail(reason);
+                const RepeatResult result = back->run(given, progress.repeat);
+                if (progress.repeat.cancel)
+                    return false;
+                if (!result.error.empty() || result.states[static_cast<std::size_t>(undoOutput)] != OutputState::Ready)
+                    return fail("\"" + undoName + "\" failed: " + (result.error.empty() ? "no result" : result.error));
+                const Bytes value = plain(resultType, share(result.values[static_cast<std::size_t>(undoOutput)]));
+                if (value.size() != outBits.size())
+                    return fail("Type \"" + std::string(outName) + "\" of " + byteCount(value.size()) + ", as long as \"" + undoOutputName + "\"");
+                if (linear) {
+                    hits += parity(plains[static_cast<std::size_t>(i)], plains[static_cast<std::size_t>(i)].size() - size, inBits) == parity(value, 0, outBits) ? 1 : 0;
+                } else if (i % 2 == 0) {
+                    before = value;
+                } else {
+                    bool same = true;
+                    for (std::size_t b = 0; b < value.size(); ++b)
+                        same = same && ((before[b] ^ value[b]) & check[b]) == (outBits[b] & check[b]);
+                    hits += same ? 1 : 0;
+                }
+            }
+            progress.done += texts2;
+            const double share = static_cast<double>(hits) / static_cast<double>(pairs);
+            scores[static_cast<std::size_t>(c)] = linear ? std::abs(share - 0.5) : share;
+            return true;
+        });
+        if (!error.empty() || progress.repeat.cancel)
+            return GroupTestResult{error};
+
+        const auto ranking = std::make_shared<KeyRanking>();
+        for (std::int64_t c = 0; c < candidates; ++c)
+            ranking->keys.emplace_back(guesses[static_cast<std::size_t>(c)], scores[static_cast<std::size_t>(c)]);
+        std::stable_sort(ranking->keys.begin(), ranking->keys.end(), [](const auto& x, const auto& y) { return x.second > y.second; });
+        const auto picked = [&](const Bytes& value) {
+            Bytes masked = value;
+            for (std::size_t b = 0; b < masked.size(); ++b)
+                masked[b] &= mask[b];
+            return masked;
+        };
+        if (now.size() == mask.size())
+            for (std::size_t r = 0; r < ranking->keys.size(); ++r)
+                if (picked(ranking->keys[r].first) == picked(now))
+                    ranking->realRank = static_cast<int>(r) + 1;
+        std::string report = std::string(linear ? "Linear" : "Differential") + " attack, " + std::to_string(pairs) + (linear ? " known plaintexts, " : " pairs, ")
+                             + std::to_string(candidates) + " guesses for the bits " + hexText(mask) + "\nrank  key  " + (linear ? "|bias|" : "right pairs") + "\n";
+        for (std::size_t r = 0; r < std::min<std::size_t>(ranking->keys.size(), 20); ++r) {
+            char line[64];
+            std::snprintf(line, sizeof line, "%4zu  %s  %.4f%s\n", r + 1, hexText(picked(ranking->keys[r].first)).c_str(), ranking->keys[r].second,
+                          static_cast<int>(r) + 1 == ranking->realRank ? "  <- the key now connected" : "");
+            report += line;
+        }
+        const Bytes best = picked(ranking->keys[0].first);
+        std::string status = "Best guess " + hexText(best);
+        if (ranking->realRank > 0)
+            status += ranking->realRank == 1 ? ", the key now connected" : ", the key now connected is ranked " + std::to_string(ranking->realRank);
+        return GroupTestResult{"", status, {best, toBytes(report)}, nullptr, nullptr, nullptr, ranking};
+    };
+    return {"", key, texts2 * (candidates + 1), run};
+}
+
 }  // namespace
 
 int testedPort(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId group, bool input, const Number& number)
@@ -761,5 +1007,7 @@ GroupTestRun prepareTest(const Graph& graph, const std::vector<ProjectNode>& pla
         return testDifferential(graph, placed, types, node);
     if (dynamic_cast<const LinearTestNode*>(&node) != nullptr)
         return testLinear(graph, placed, types, node);
+    if (dynamic_cast<const LastRoundAttackNode*>(&node) != nullptr)
+        return testLastRound(graph, placed, types, node);
     return checkDecryption(graph, placed, types, node);
 }

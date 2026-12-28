@@ -209,3 +209,39 @@ const std::vector<int>& LinearTestNode::portNumbers(int) const
     static const std::vector<int> ports = {Input, Output};
     return ports;
 }
+
+LastRoundAttackNode::LastRoundAttackNode()
+    : GroupTestNode("Last Round Attack", BodyKind::None,
+                    {{"key bits", ValueType::Bytes, InputKind::Hex},
+                     {"difference", ValueType::Bytes, InputKind::Hex},
+                     {"expected", ValueType::Bytes, InputKind::Hex},
+                     {"check mask", ValueType::Bytes, InputKind::Hex},
+                     {"input mask", ValueType::Bytes, InputKind::Hex, {}, false},
+                     {"output mask", ValueType::Bytes, InputKind::Hex, {}, false}},
+                    {{"key", ValueType::Bytes}, {"ranking", ValueType::Text}}, {}, {{"Method", {"Differential", "Linear"}}},
+                    {{"encrypt group", -2, ""}, {"plaintext", -2, ""}, {"ciphertext", -2, ""}, {"undo group", -2, ""}, {"undo input", -2, ""},
+                     {"undo key", -2, ""}, {"undo output", -2, ""}, {"pairs", -1, "5000", 5000}, {"seed", -2, "", 1}})
+{
+}
+
+const std::vector<int>& LastRoundAttackNode::groupNumbers() const
+{
+    static const std::vector<int> groups = {EncryptGroup, UndoGroup};
+    return groups;
+}
+
+const std::vector<int>& LastRoundAttackNode::portNumbers(int group) const
+{
+    static const std::vector<int> encrypt = {Plaintext, Ciphertext};
+    static const std::vector<int> undo = {UndoInput, UndoKey, UndoOutput};
+    return group == EncryptGroup ? encrypt : undo;
+}
+
+void LastRoundAttackNode::choiceChanged()
+{
+    const bool differential = choices()[0].selected == Differential;
+    for (const int i : {Difference, Expected, CheckMask})
+        showInput(i, differential);
+    for (const int i : {InputMask, OutputMask})
+        showInput(i, !differential);
+}
