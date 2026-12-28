@@ -73,7 +73,7 @@ XorBench is a node-based desktop toolkit for **designing and analysing ciphers**
 ## Working with the user
 - The user writes Vietnamese; answer in Vietnamese with diacritics. Code comments are Vietnamese, UI text is English.
 - Propose steps and wait for approval. Then write them in `docs/SPEC`, do them one at a time, and make one commit per step.
-- Finish the **design branch** (building ciphers) before the analysis and cryptanalysis branch. A proposal must serve that goal and say what the tool does, what goes in, what comes out and when to use it.
+- Work on the **analysis and cryptanalysis branch** now (since 28/12/2026; design steps 137 and 143 wait). A proposal must serve that goal and say what the tool does, what goes in, what comes out and when to use it.
 - The user checks the interface. Do not open the app; build, run the tests and the headless simulations, then list what to look at.
 - Still in development: no backward compatibility for old projects, saved groups or settings.
 - A research app, not for real data: do not propose key protection such as file permissions, warnings or encrypted projects.

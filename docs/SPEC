@@ -1424,6 +1424,7 @@ Tiêu chí hoàn thành:
 ## Nhánh thiết kế, đợt 2
 - đã duyệt ngày 28/12/2026: bước 136, 138, 139, 140, 142.
 - chưa duyệt nên chưa làm: 137 (mẫu khung thuật toán), 141 (node nhân ma trận), 143 (dùng lại code).
+- ngày 28/12/2026: 141 được duyệt và làm trong nhánh phân tích. 137 và 143 để sau.
 - ba bước 136, 138, 142 đều gọi một nhóm như gọi một hàm: chép nhóm ra, đưa input vào, lấy output ở nền. Sơ đồ đang mở không đổi.
 
 ## Bước 136: bảng test vector cho nhóm
@@ -1495,3 +1496,85 @@ Chi tiết:
 
 Tiêu chí hoàn thành:
 - unit test: AES-128 khuếch tán hết sau 2 vòng; một nhóm chỉ XOR khóa thì mỗi bit vào chỉ đổi đúng một bit ra.
+
+## Nhánh phân tích
+- ngày 28/12/2026 đổi hướng: làm nhánh phân tích và thám mã trước, nhánh thiết kế để sau. Đã duyệt bước 141, 144 đến 151.
+- thứ tự của người thiết kế mật mã: đánh giá từng thành phần (S-box, lớp trộn), đo vi sai và tuyến tính trên cả thuật toán qua từng vòng, rồi dùng chính các số đó để tấn công bản rút gọn vòng.
+- mọi công cụ chạy trên một nhóm như Check Decryption và Diffusion Test: chép nhóm ra, gọi ở nền, sơ đồ đang mở không đổi. Nhóm lặp `N times` thì đo sau từng vòng, tối đa 64 vòng.
+- thuật toán mẫu để kiểm chứng là SPN 16 bit trong bài hướng dẫn của Howard Heys ("A Tutorial on Linear and Differential Cryptanalysis"), có sẵn mọi con số từ bảng S-box tới xác suất và khóa tìm được.
+
+## Bước 144: đổi thứ tự hai nhánh
+- CLAUDE.md ghi quy tắc mới: làm nhánh phân tích trước.
+- thêm mục này vào SPEC. Chỉ sửa tài liệu.
+
+## Bước 145: bảng DDT và LAT của S-box
+Việc cần làm:
+- panel của `S-box` có nút `Open tables...`, mở cửa sổ lớn với hai trang `Differences` (DDT) và `Linear` (LAT).
+- DDT: mỗi ô là số x cho `S(x) ^ S(x ^ a) = b`. LAT: số x cho `a·x = b·S(x)` trừ đi một nửa. Ô càng lớn càng đậm. Rê chuột thì hiện xác suất hoặc độ lệch, click một ô thì chép cặp `a`, `b`.
+- `PROPERTIES` thêm: độ lệch tuyến tính lớn nhất, branch number vi sai và tuyến tính, số điểm bất động.
+- thêm bảng có sẵn `Heys tutorial` (E4D12FB83A6C5907).
+
+Tiêu chí hoàn thành:
+- unit test: AES, mỗi hàng khác 0 của DDT có đúng một ô 4 và 126 ô 2, |LAT| lớn nhất là 16, không có điểm bất động. PRESENT: DDT lớn nhất 4, branch number vi sai 3, tuyến tính 2. Heys: DDT (B, 2) = 8, (4, 6) = 6, (2, 5) = 6; LAT (B, 4) = +4, (4, 5) = -4.
+
+## Bước 146: node Differential Test
+Việc cần làm:
+- nhóm Analysis. Chọn nhóm, input cần đặt hiệu và output cần theo dõi. `difference` là hex dài bằng input, `expected` (tùy chọn) là hiệu ra mong đợi. `Pairs` mặc định 10.000.
+- các input còn lại lấy ngẫu nhiên cho mỗi cặp, như Diffusion Test, nên kết quả là trung bình trên nhiều khóa.
+- mỗi vòng cho biết xác suất của `expected` và 10 hiệu ra hay gặp nhất. Output `probability` (text) và `best difference` (bytes) của vòng cuối.
+- input tối đa 16 bit thì có `Every input`: thử mọi giá trị thay vì ngẫu nhiên.
+
+Tiêu chí hoàn thành:
+- unit test: nhóm một S-box với `Every input` khớp DDT; SPN của Heys, hiệu vào 0B00 ra 0606 sau 3 vòng với xác suất gần 27/1024.
+
+## Bước 147: node Linear Test
+Việc cần làm:
+- nhóm Analysis. Chọn nhóm, input, output như Bước 146; `input mask`, `output mask` là hex; `Samples` mặc định 10.000.
+- các input còn lại giữ giá trị đang nối, vì dấu của độ lệch đổi theo khóa. `Keys` lớn hơn 1 thì thử từng khóa ngẫu nhiên và ghi độ lệch của từng khóa.
+- mỗi vòng cho biết độ lệch và tương quan. Output `bias` (text) của vòng cuối.
+
+Tiêu chí hoàn thành:
+- unit test: nhóm một S-box thử mọi giá trị khớp LAT; SPN của Heys, mặt nạ 0B00 và 0505 sau 3 vòng có |độ lệch| gần 1/32.
+
+## Bước 148: project mẫu `Attack a toy cipher`
+- SPN 16 bit của Heys dựng bằng State, S-box, Permutation, XOR và nhóm Repeat, chỉ dùng node có sẵn.
+- đặt sẵn Differential Test và Linear Test với hiệu và mặt nạ của bài hướng dẫn, kèm Note giải thích.
+- unit test: hai node trong project mẫu ra đúng số của Bước 146, 147.
+
+## Bước 149: node Last Round Attack
+Việc cần làm:
+- nhóm Analysis. Tìm một phần khóa của vòng cuối bằng vi sai hoặc tuyến tính.
+- chọn nhóm mã hóa (khóa thật là giá trị đang nối, node coi như không biết) và nhóm lùi một vòng (nhận ciphertext và khóa đoán), giống cặp nhóm của Check Decryption.
+- `Method`: `Differential` (hiệu vào, hiệu mong đợi trước vòng cuối) hoặc `Linear` (hai mặt nạ). Các bit khóa cần đoán, tối đa 16 bit.
+- ra: bảng mọi khóa đoán xếp theo số đếm hoặc độ lệch, output `key` là khóa đứng đầu. Ghi khóa thật đứng thứ mấy.
+
+Tiêu chí hoàn thành:
+- unit test với SPN của Heys: vi sai 5.000 cặp và tuyến tính 10.000 bản rõ đều tìm đúng 8 bit khóa của S-box 2 và 4 ở vòng cuối.
+
+## Bước 150: node Integral Test
+Việc cần làm:
+- nhóm Analysis. Cho một số phần tử của input chạy qua mọi giá trị, phần còn lại giữ nguyên, rồi XOR mọi output lại.
+- chọn nhóm, input, output, cỡ phần tử (4 hoặc 8 bit) và các phần tử `active`.
+- sau mỗi vòng, mỗi phần tử output là `constant`, `all values`, `balanced` hay `unknown`. Trạng thái ghi vòng cuối còn phần tử balanced.
+
+Tiêu chí hoàn thành:
+- unit test: AES dựng từ các lớp, một byte active: sau 3 vòng mọi byte balanced, sau 4 vòng thì không.
+
+## Bước 141: node Matrix
+Việc cần làm:
+- nhóm Cipher Design. Input `s` kiểu state, `matrix` kiểu text: mỗi dòng một hàng, các phần tử hex.
+- phần tử của state n bit thì nhân trên GF(2^n) với đa thức chọn được, mặc định của AES. Ma trận vuông, cỡ bằng số hàng của state ma trận (nhân từng cột) hoặc bằng độ dài state mảng.
+- có sẵn MixColumns của AES. Công tắc `Inverse`.
+- `PROPERTIES`: có đảo ngược được không, branch number vi sai và tuyến tính, có phải MDS không.
+
+Tiêu chí hoàn thành:
+- unit test: khớp MixColumns trong FIPS 197, ma trận ngược, branch number của MixColumns là 5.
+
+## Bước 151: số S-box hoạt động tối thiểu
+Việc cần làm:
+- nhóm Analysis. Chặn dưới cho mọi đường đi vi sai và tuyến tính, cho nhóm dựng bằng S-box, Permutation, Matrix, XOR. Nhóm có Function thì báo không đọc được cấu trúc.
+- ra số S-box hoạt động ít nhất sau từng vòng, và xác suất tốt nhất suy ra từ đó.
+- là bước nặng nhất, chốt chi tiết khi tới.
+
+Tiêu chí hoàn thành:
+- unit test: PRESENT 5 vòng ít nhất 10 S-box hoạt động, AES 4 vòng ít nhất 25.
