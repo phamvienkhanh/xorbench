@@ -566,6 +566,104 @@ void testDiffusion()
     CHECK(node.error().find("has 128 bytes, this test needs at most 64") != std::string::npos);
 }
 
+// SPN 16 bit trong bài hướng dẫn của Heys: cộng khóa, S-box, hoán vị bit, lặp `rounds` vòng.
+struct HeysGroup {
+    Bench bench;
+    Graph& graph = bench.graph;
+    NodeId start = bench.add("State"), key = bench.add("Hex"), add = bench.add("XOR"), box = bench.add("S-box"), bits = bench.add("Permutation"),
+           view = bench.add("Hex");
+    NodeId group = 0;
+    int plaintext = 0;  // port của nhóm
+
+    explicit HeysGroup(int rounds)
+    {
+        Node& state = *graph.find(start);
+        state.setChoice(0, 0);  // mảng 4 phần tử 4 bit
+        state.setChoice(1, 1);
+        state.setNumber(0, 4);
+        graph.find(key)->setLocal(0, unhex("1234"));
+        static_cast<TableNode&>(*graph.find(box)).usePreset(3);
+        graph.find(bits)->setChoice(0, 1);
+        graph.find(bits)->setLocal(1, toBytes("0 4 8 12 1 5 9 13 2 6 10 14 3 7 11 15"));
+        CHECK(graph.connect(start, 0, add, 0) && graph.connect(key, 0, add, 1) && graph.connect(add, 0, box, 0) && graph.connect(box, 0, bits, 0)
+              && graph.connect(bits, 0, view, 0));
+        evaluate(graph);
+        group = makeGroup(graph, bench.placed, {add, box, bits}, builtinNodes()).id;
+        const NodeId in = endOf(graph, bench.placed, group, GroupRole::Inputs);
+        const Link first = *graph.linkTo(add, 0);
+        plaintext = first.fromPort;
+        const NodeId previous = addInside(bench, group, "Previous Round");
+        graph.find(previous)->setChoice(0, 3);
+        graph.disconnect(add, 0);
+        CHECK(graph.connect(in, first.fromPort, previous, 0) && graph.connect(previous, 0, add, 0) && graph.connect(bits, 0, previous, 1));
+        Node& out = *graph.find(endOf(graph, bench.placed, group, GroupRole::Outputs));
+        out.setChoice(0, 1);
+        out.setNumber(Rounds, rounds);
+    }
+};
+
+void testDifferential()
+{
+    using D = DifferentialTestNode;
+    // Một S-box Heys trên 2 phần tử 4 bit, thử mọi input: số cặp đúng bằng DDT nhân 16.
+    Bench bench;
+    Graph& graph = bench.graph;
+    const NodeId start = bench.add("State"), box = bench.add("S-box"), view = bench.add("Hex");
+    graph.find(start)->setChoice(0, 0);
+    graph.find(start)->setChoice(1, 1);
+    graph.find(start)->setNumber(0, 2);
+    static_cast<TableNode&>(*graph.find(box)).usePreset(3);
+    CHECK(graph.connect(start, 0, box, 0) && graph.connect(box, 0, view, 0));
+    evaluate(graph);
+    const NodeId group = makeGroup(graph, bench.placed, {box}, builtinNodes()).id;
+    const NodeId test = bench.add("Differential Test");
+    Node& node = *graph.find(test);
+    node.setNumber(D::Group, group);
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error() == "Type a difference of 1 byte for \"s\", now it has 0 bytes");
+    node.setLocal(D::Difference, unhex("00"));
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().find("all zeros") != std::string::npos);
+    node.setLocal(D::Difference, unhex("b0"));
+    node.setLocal(D::Expected, unhex("20"));
+    node.setToggle(D::everyInput, true);
+    finishRepeats(graph, bench.placed);
+    const auto result = dynamic_cast<GroupTestNode&>(node).result();
+    CHECK(node.error().empty() && result != nullptr && result->differences != nullptr);
+    if (result == nullptr || result->differences == nullptr)
+        return;
+    const OutputDifferences& found = *result->differences;
+    CHECK(found.pairs == 256 && found.rounds.size() == 1 && found.rounds[0].expected == 128);
+    const std::vector<int> ddt = differenceTable({0xE, 4, 0xD, 1, 2, 0xF, 0xB, 8, 3, 0xA, 6, 0xC, 5, 9, 0, 7});
+    bool same = true;
+    for (const auto& [value, count] : found.rounds[0].common)
+        same = same && value.size() == 1 && (value[0] & 15) == 0 && count == ddt[0xB * 16 + (value[0] >> 4)] * 16;
+    CHECK(same && found.rounds[0].common[0].first == unhex("20"));
+    CHECK(toString(node.outputValue(D::Probability)) == "0.5" && node.outputValue(D::Best) == unhex("20"));
+    CHECK(node.status() == "Expected difference: 128 of 256 pairs, p = 0.5 = 2^-1.00");
+    node.setLocal(D::Expected, unhex("2000"));
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error() == "Type an expected difference of 1 byte for \"state\", now it has 2 bytes");
+
+    // SPN của Heys, 3 vòng: 0B00 thành 0606 với xác suất gần 27/1024.
+    HeysGroup heys(3);
+    const NodeId spn = heys.bench.add("Differential Test");
+    Node& tester = *heys.graph.find(spn);
+    tester.setNumber(D::Group, heys.group);
+    tester.setNumber(D::Input, heys.plaintext);
+    tester.setLocal(D::Difference, unhex("0b00"));
+    tester.setLocal(D::Expected, unhex("0606"));
+    finishRepeats(heys.graph, heys.bench.placed);
+    const auto spnResult = dynamic_cast<GroupTestNode&>(tester).result();
+    CHECK(tester.error().empty() && spnResult != nullptr && spnResult->differences != nullptr);
+    if (spnResult == nullptr || spnResult->differences == nullptr)
+        return;
+    const OutputDifferences& spnFound = *spnResult->differences;
+    const double p = static_cast<double>(spnFound.rounds.back().expected) / 10000;
+    std::printf("Heys 3 rounds: %s\n", tester.status().c_str());
+    CHECK(spnFound.rounds.size() == 3 && p > 0.021 && p < 0.032);
+}
+
 // Các vòng của AES: S-box, ShiftRows, MixColumns, cộng khóa. Khuếch tán hết sau 2 vòng.
 void testAesDiffusion()
 {
@@ -636,4 +734,5 @@ void designTests()
     testPermutation();
     testDiffusion();
     testAesDiffusion();
+    testDifferential();
 }

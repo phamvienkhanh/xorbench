@@ -127,6 +127,7 @@ ctest --preset debug -R state     # chỉ nhóm có tên chứa "state"
 - Node Compare có nút `Side by side` để xem hai dữ liệu cạnh nhau, byte khác nhau tô đỏ. Chỗ một bên bị chèn hoặc mất byte thì bên kia để trống, nên phần sau vẫn khớp. Trang `Byte counts` vẽ chồng phân bố byte của hai dữ liệu.
 - Patch (nhóm Bytes): ghi đè, chèn hoặc xóa byte ở một vị trí. Trong `Inspect`, chọn một đoạn rồi bấm `Change with a Patch node` để sửa đúng đoạn đó.
 - Crib Drag (nhóm Analysis): nối XOR của hai bản mã dùng chung khóa hoặc nonce, gõ một từ đoán được, node liệt kê những vị trí mà bản kia đọc được. Bấm `Read both texts...` để đọc dần cả hai tin: gõ chữ vào tin này thì tin kia hiện ra.
+- Node `Differential Test` (nhóm Analysis) đo xác suất một hiệu ở input của một nhóm đi tới từng hiệu ở output, sau mỗi vòng. Chọn nhóm, input và output trong panel, gõ `difference` (và `expected` nếu muốn) bằng hex. Mỗi cặp là một input ngẫu nhiên và chính nó XOR `difference`; các input khác như khóa lấy ngẫu nhiên cho từng cặp. `Every input` thử mọi giá trị khi input không quá 16 bit. Output `report` liệt kê 10 hiệu hay gặp nhất của từng vòng.
 - Nhóm Analysis còn có Find Pattern (tìm mẫu byte, có thể dùng `??`) và Randomness Test (dữ liệu có giống ngẫu nhiên không).
 - Nhóm Misc, cuối panel trái, chứa Strings (các chuỗi đọc được trong file lạ), Detect Format (đoán định dạng) và Note.
 - Click vào FPS ở footbar để xem 10 node tính lâu nhất; click vào một dòng để tới node đó.

@@ -1,6 +1,7 @@
 #include "core/group_test.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <random>
 #include <utility>
@@ -148,6 +149,36 @@ const std::vector<int>& DiffusionTestNode::groupNumbers() const
 }
 
 const std::vector<int>& DiffusionTestNode::portNumbers(int) const
+{
+    static const std::vector<int> ports = {Input, Output};
+    return ports;
+}
+
+std::string probabilityText(std::int64_t count, std::int64_t total, const char* unit)
+{
+    std::string text = std::to_string(count) + " of " + std::to_string(total) + " " + unit;
+    if (count == 0 || total == 0)
+        return text;
+    const double p = static_cast<double>(count) / static_cast<double>(total);
+    char number[48];
+    std::snprintf(number, sizeof number, ", p = %.4g = 2^%.2f", p, std::log2(p));
+    return text + number;
+}
+
+DifferentialTestNode::DifferentialTestNode()
+    : GroupTestNode("Differential Test", BodyKind::None, {{"difference", ValueType::Bytes, InputKind::Hex}, {"expected", ValueType::Bytes, InputKind::Hex}},
+                    {{"probability", ValueType::Text}, {"best difference", ValueType::Bytes}, {"report", ValueType::Text}}, {{"Every input"}}, {},
+                    {{"group", -2, ""}, {"input", -2, ""}, {"output", -2, ""}, {"pairs", -1, "10000", 10000}, {"seed", -2, "", 1}})
+{
+}
+
+const std::vector<int>& DifferentialTestNode::groupNumbers() const
+{
+    static const std::vector<int> groups = {Group};
+    return groups;
+}
+
+const std::vector<int>& DifferentialTestNode::portNumbers(int) const
 {
     static const std::vector<int> ports = {Input, Output};
     return ports;

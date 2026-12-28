@@ -62,6 +62,7 @@ enum class NodeIcon {
     Permutation,
     CheckDecryption,
     Diffusion,
+    Differential,
     Group,
     GroupInputs,
     GroupOutputs,

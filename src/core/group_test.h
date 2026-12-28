@@ -37,11 +37,25 @@ struct Diffusion {
 // "49.8%". Chưa đủ 100% thì không làm tròn thành 100%.
 std::string shareText(double share);
 
+// Hiệu ra hay gặp sau từng vòng, của node Differential Test.
+struct OutputDifferences {
+    struct Round {
+        std::int64_t expected = 0;                            // số cặp ra đúng hiệu mong đợi
+        std::vector<std::pair<Bytes, std::int64_t>> common;  // hay gặp nhất trước, tối đa 10
+    };
+    std::int64_t pairs = 0;
+    std::vector<Round> rounds{};
+};
+
+// "268 of 10000 pairs, p = 0.0268 = 2^-5.22".
+std::string probabilityText(std::int64_t count, std::int64_t total, const char* unit);
+
 struct GroupTestResult {
     std::string error;
     std::string status{};
     std::vector<Bytes> values{};  // của từng output
     std::shared_ptr<const Diffusion> diffusion{};
+    std::shared_ptr<const OutputDifferences> differences{};
 };
 
 // Một lần chạy thử trên bản sao của các nhóm. Hai lần có cùng key thì cho cùng kết quả.
@@ -116,6 +130,22 @@ public:
     enum { Group, Input, Output, Samples, Seed };
 
     DiffusionTestNode();
+    const std::vector<int>& groupNumbers() const override;
+    const std::vector<int>& portNumbers(int group) const override;
+
+private:
+    int seedNumber() const override { return Seed; }
+};
+
+// Một hiệu ở input đi tới những hiệu nào ở output, sau từng vòng.
+class DifferentialTestNode : public GroupTestNode {
+public:
+    enum { Group, Input, Output, Pairs, Seed };
+    enum { Difference, Expected };  // input
+    enum { Probability, Best, Report };
+    static constexpr int everyInput = 0;  // công tắc
+
+    DifferentialTestNode();
     const std::vector<int>& groupNumbers() const override;
     const std::vector<int>& portNumbers(int group) const override;
 

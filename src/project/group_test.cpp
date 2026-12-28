@@ -253,6 +253,59 @@ void summarize(Diffusion& diffusion)
     }
 }
 
+// Phần chung của các phép đo trên một input và một output của nhóm, sau từng vòng.
+struct Measure {
+    std::string error;
+    int input = -1;
+    int output = -1;
+    std::string inputName{};
+    std::string outputName{};
+    std::shared_ptr<const GroupCall> call{};
+    std::map<int, TestData> made{};  // dữ liệu cho mọi input của nhóm
+    std::size_t size = 0;            // số byte của input được đo
+    std::size_t column = 0;          // của output trong bảng các vòng
+    std::string key{};
+};
+
+Measure measure(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, NodeId group, const Number& inputNumber,
+                const Number& outputNumber)
+{
+    const int flipped = testedPort(graph, placed, group, true, inputNumber);
+    const int watched = testedPort(graph, placed, group, false, outputNumber);
+    if (flipped < 0 || watched < 0)
+        return {"\"" + nameOf(graph, group) + "\" needs an input and an output"};
+    const Node& in = *graph.nodes().at(endOf(graph, placed, group, GroupRole::Inputs));
+    const Node& out = *graph.nodes().at(endOf(graph, placed, group, GroupRole::Outputs));
+    Measure m{"", flipped, watched, in.inputs()[flipped].shownName(), out.outputs()[watched].shownName()};
+    if (isShort(in.inputs()[flipped].type) || in.inputs()[flipped].type == ValueType::None)
+        return {"Choose an input with bytes, text or a state. \"" + m.inputName + "\" is not one"};
+    if (isShort(out.outputs()[watched].type) || out.outputs()[watched].type == ValueType::None)
+        return {"Choose an output with bytes, text or a state. \"" + m.outputName + "\" is not one"};
+
+    m.call = std::make_shared<const GroupCall>(graph, placed, types, group);
+    if (!m.call->error().empty())
+        return {"\"" + nameOf(graph, group) + "\": " + m.call->error()};
+    if (m.call->splits())
+        return {"\"" + nameOf(graph, group) + "\" works on one piece of its input per round, so rounds cannot be compared"};
+    m.key = std::to_string(flipped) + " " + std::to_string(watched);
+    for (int i = 0; i < maxGroupPorts; ++i) {
+        if (!in.inputs()[i].visible || in.inputs()[i].type == ValueType::None)
+            continue;
+        const TestData data(in, i);
+        if (!data.error().empty())
+            return {data.error()};
+        m.key += "\n" + std::to_string(i) + " " + data.key();
+        m.made.emplace(i, data);
+    }
+    m.size = m.made.at(flipped).size();
+    if (m.size > maxMeasuredBytes)
+        return {"\"" + m.inputName + "\" has " + byteCount(m.size) + ", this test needs at most " + std::to_string(maxMeasuredBytes)};
+    m.key += "\n" + m.inputName + "\n" + m.outputName + "\n" + m.call->key();
+    for (int i = 0; i < watched; ++i)
+        m.column += out.outputs()[i].visible ? 1 : 0;
+    return m;
+}
+
 GroupTestRun testDiffusion(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types,
                            const GroupTestNode& node)
 {
@@ -262,44 +315,18 @@ GroupTestRun testDiffusion(const Graph& graph, const std::vector<ProjectNode>& p
     const std::int64_t samples = number(D::Samples).value.value_or(20);
     if (samples < 1 || samples > maxSamples)
         return {"Samples must be 1 to " + std::to_string(maxSamples)};
-    const int flipped = testedPort(graph, placed, group, true, number(D::Input));
-    const int watched = testedPort(graph, placed, group, false, number(D::Output));
-    if (flipped < 0 || watched < 0)
-        return {"\"" + nameOf(graph, group) + "\" needs an input and an output"};
-    const Node& in = *graph.nodes().at(endOf(graph, placed, group, GroupRole::Inputs));
-    const Node& out = *graph.nodes().at(endOf(graph, placed, group, GroupRole::Outputs));
-    const std::string input = in.inputs()[flipped].shownName();
-    const std::string output = out.outputs()[watched].shownName();
-    if (isShort(in.inputs()[flipped].type) || in.inputs()[flipped].type == ValueType::None)
-        return {"Choose an input with bytes, text or a state. \"" + input + "\" is not one"};
-    if (isShort(out.outputs()[watched].type) || out.outputs()[watched].type == ValueType::None)
-        return {"Choose an output with bytes, text or a state. \"" + output + "\" is not one"};
-
-    const auto call = std::make_shared<const GroupCall>(graph, placed, types, group);
-    if (!call->error().empty())
-        return {"\"" + nameOf(graph, group) + "\": " + call->error()};
-    if (call->splits())
-        return {"\"" + nameOf(graph, group) + "\" works on one piece of its input per round, so rounds cannot be compared"};
+    const Measure m = measure(graph, placed, types, group, number(D::Input), number(D::Output));
+    if (!m.error.empty())
+        return {m.error};
     const std::int64_t seed = number(D::Seed).value.value_or(1);
-    std::string key = std::to_string(samples) + " " + std::to_string(seed) + " " + std::to_string(flipped) + " " + std::to_string(watched);
-    std::map<int, TestData> made;
-    for (int i = 0; i < maxGroupPorts; ++i) {
-        if (!in.inputs()[i].visible || in.inputs()[i].type == ValueType::None)
-            continue;
-        const TestData data(in, i);
-        if (!data.error().empty())
-            return {data.error()};
-        key += "\n" + std::to_string(i) + " " + data.key();
-        made.emplace(i, data);
-    }
-    const std::size_t size = made.at(flipped).size();
-    if (size > maxMeasuredBytes)
-        return {"\"" + input + "\" has " + byteCount(size) + ", this test needs at most " + std::to_string(maxMeasuredBytes)};
-    key += "\n" + input + "\n" + output + "\n" + call->key();
-    std::size_t column = 0;  // của output này trong bảng các vòng
-    for (int i = 0; i < watched; ++i)
-        column += out.outputs()[i].visible ? 1 : 0;
-
+    const std::string key = std::to_string(samples) + " " + std::to_string(seed) + "\n" + m.key;
+    const int flipped = m.input;
+    const std::size_t size = m.size;
+    const auto call = m.call;
+    const auto made = m.made;
+    const std::size_t column = m.column;
+    const std::string input = m.inputName;
+    const std::string output = m.outputName;
     const int bits = static_cast<int>(size) * 8;
     const auto run = [=](GroupTestProgress& progress) {
         std::mutex guard;
@@ -388,6 +415,129 @@ GroupTestRun testDiffusion(const Graph& graph, const std::vector<ProjectNode>& p
     return {"", std::move(key), samples * (bits + 1), run};
 }
 
+
+constexpr std::int64_t maxPairs = 1'000'000;
+constexpr std::size_t shownDifferences = 10;
+
+GroupTestRun testDifferential(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types,
+                              const GroupTestNode& node)
+{
+    using D = DifferentialTestNode;
+    const auto number = [&](int i) -> const Number& { return node.numbers()[i]; };
+    const auto group = static_cast<NodeId>(*number(D::Group).value);
+    const bool every = node.toggles()[D::everyInput].on;
+    const Measure m = measure(graph, placed, types, group, number(D::Input), number(D::Output));
+    if (!m.error.empty())
+        return {m.error};
+    const Bytes difference = node.inputValue(D::Difference);
+    const Bytes expected = node.inputValue(D::Expected);
+    if (difference.size() != m.size)
+        return {"Type a difference of " + byteCount(m.size) + " for \"" + m.inputName + "\", now it has " + byteCount(difference.size())};
+    if (std::all_of(difference.begin(), difference.end(), [](std::uint8_t byte) { return byte == 0; }))
+        return {"The difference is all zeros, so both inputs of a pair are the same"};
+    const std::size_t bits = m.size * 8;
+    if (every && bits > 16)
+        return {"\"Every input\" works with inputs of at most 16 bits. \"" + m.inputName + "\" has " + std::to_string(bits)};
+    const std::int64_t pairs = every ? std::int64_t{1} << bits : number(D::Pairs).value.value_or(10000);
+    if (pairs < 1 || pairs > maxPairs)
+        return {"Pairs must be 1 to " + std::to_string(maxPairs)};
+    const std::int64_t seed = number(D::Seed).value.value_or(1);
+    const std::string key = std::to_string(pairs) + " " + std::to_string(seed) + " " + std::to_string(every) + " " + hexText(difference) + " "
+                            + hexText(expected) + "\n" + m.key;
+
+    const auto run = [=](GroupTestProgress& progress) {
+        std::mutex guard;
+        std::string error;
+        std::vector<std::map<std::string, std::int64_t>> counts;  // hiệu ra viết thành chuỗi byte
+        std::size_t rounds = 0;
+        std::size_t outputSize = 0;
+        const auto fail = [&](const std::string& reason) {
+            if (error.empty())
+                error = reason;
+            return false;
+        };
+        inParallel(pairs, progress.repeat, [&](std::int64_t pair) {
+            std::mt19937_64 random = testRandom(seed, pair);
+            std::vector<SharedBytes> given(maxGroupPorts);
+            for (const auto& [port, data] : m.made)
+                given[static_cast<std::size_t>(port)] = data.make(TestData::Fill::Random, random);
+            // Dữ liệu của state nằm ở cuối, sau phần ghi hình dạng.
+            Bytes first = *given[static_cast<std::size_t>(m.input)];
+            const std::size_t at = first.size() - m.size;
+            if (every)
+                for (std::size_t i = 0; i < m.size; ++i)
+                    first[at + i] = static_cast<std::uint8_t>(pair >> (8 * (m.size - 1 - i)));
+            Bytes second = first;
+            for (std::size_t i = 0; i < m.size; ++i)
+                second[at + i] ^= difference[i];
+            std::vector<Bytes> a;
+            std::vector<Bytes> b;
+            given[static_cast<std::size_t>(m.input)] = share(std::move(first));
+            std::string reason = readRounds(m.call->run(given, progress.repeat, maxMeasuredRounds), m.column, a);
+            given[static_cast<std::size_t>(m.input)] = share(std::move(second));
+            if (reason.empty())
+                reason = readRounds(m.call->run(given, progress.repeat, maxMeasuredRounds), m.column, b);
+            progress.done += 2;
+            const std::lock_guard lock(guard);
+            if (progress.repeat.cancel)
+                return false;
+            if (!reason.empty())
+                return fail(reason);
+            if (a.size() != b.size())
+                return fail("The two inputs of a pair run a different number of rounds");
+            if (counts.empty()) {
+                counts.resize(a.size());
+                rounds = a.size();
+                outputSize = a[0].size();
+            }
+            rounds = std::min(rounds, a.size());
+            for (std::size_t r = 0; r < rounds; ++r) {
+                if (a[r].size() != outputSize || b[r].size() != outputSize)
+                    return fail("\"" + m.outputName + "\" does not always have the same length");
+                for (std::size_t i = 0; i < outputSize; ++i)
+                    a[r][i] ^= b[r][i];
+                ++counts[r][std::string(a[r].begin(), a[r].end())];
+            }
+            return true;
+        });
+        if (!error.empty() || progress.repeat.cancel)
+            return GroupTestResult{error};
+        if (!expected.empty() && expected.size() != outputSize)
+            return GroupTestResult{"Type an expected difference of " + byteCount(outputSize) + " for \"" + m.outputName + "\", now it has "
+                                   + byteCount(expected.size())};
+
+        const auto found = std::make_shared<OutputDifferences>(OutputDifferences{pairs});
+        found->rounds.resize(rounds);
+        std::string report = "Difference " + hexText(difference) + " in \"" + m.inputName + "\", watching \"" + m.outputName + "\", "
+                             + std::to_string(pairs) + (every ? " pairs, every input\n" : " random pairs\n");
+        for (std::size_t r = 0; r < rounds; ++r) {
+            OutputDifferences::Round& round = found->rounds[r];
+            if (const auto hit = counts[r].find(std::string(expected.begin(), expected.end())); !expected.empty() && hit != counts[r].end())
+                round.expected = hit->second;
+            std::vector<std::pair<Bytes, std::int64_t>> all;
+            for (const auto& [value, count] : counts[r])
+                all.emplace_back(Bytes(value.begin(), value.end()), count);
+            const std::size_t shown = std::min(all.size(), shownDifferences);
+            std::partial_sort(all.begin(), all.begin() + static_cast<std::ptrdiff_t>(shown), all.end(),
+                              [](const auto& x, const auto& y) { return x.second != y.second ? x.second > y.second : x.first < y.first; });
+            all.resize(shown);
+            round.common = std::move(all);
+            report += "\nRound " + std::to_string(r + 1) + (expected.empty() ? "" : ", expected " + hexText(expected) + ": " + probabilityText(round.expected, pairs, "pairs")) + "\n";
+            for (const auto& [value, count] : round.common)
+                report += "  " + hexText(value) + "  " + probabilityText(count, pairs, "pairs") + "\n";
+        }
+        const OutputDifferences::Round& last = found->rounds.back();
+        const std::string after = rounds > 1 ? " after round " + std::to_string(rounds) : "";
+        const std::int64_t shown = expected.empty() ? last.common[0].second : last.expected;
+        const std::string status = expected.empty() ? "Most common" + after + ": " + hexText(last.common[0].first) + ", " + probabilityText(shown, pairs, "pairs")
+                                                    : "Expected difference" + after + ": " + probabilityText(shown, pairs, "pairs");
+        char p[32];
+        std::snprintf(p, sizeof p, "%.6g", static_cast<double>(shown) / static_cast<double>(pairs));
+        return GroupTestResult{"", status, {toBytes(p), last.common[0].first, toBytes(report)}, nullptr, found};
+    };
+    return {"", key, pairs * 2, run};
+}
+
 }  // namespace
 
 int testedPort(const Graph& graph, const std::vector<ProjectNode>& placed, NodeId group, bool input, const Number& number)
@@ -463,6 +613,9 @@ GroupTestRun prepareTest(const Graph& graph, const std::vector<ProjectNode>& pla
     for (const int i : node.groupNumbers())
         if (std::find(groups.begin(), groups.end(), static_cast<NodeId>(*node.numbers()[i].value)) == groups.end())
             return {"The " + node.numbers()[i].label + " no longer exists, choose another"};
-    return dynamic_cast<const DiffusionTestNode*>(&node) != nullptr ? testDiffusion(graph, placed, types, node)
-                                                                   : checkDecryption(graph, placed, types, node);
+    if (dynamic_cast<const DiffusionTestNode*>(&node) != nullptr)
+        return testDiffusion(graph, placed, types, node);
+    if (dynamic_cast<const DifferentialTestNode*>(&node) != nullptr)
+        return testDifferential(graph, placed, types, node);
+    return checkDecryption(graph, placed, types, node);
 }

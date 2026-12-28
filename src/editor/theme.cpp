@@ -100,7 +100,9 @@ Theme darkTheme()
                     // Previous Round, Round Number
                     IM_COL32(240, 160, 90, 255), IM_COL32(225, 190, 110, 255),
                     // Check Decryption, Diffusion Test
-                    IM_COL32(125, 215, 165, 255), IM_COL32(130, 185, 250, 255)},
+                    IM_COL32(125, 215, 165, 255), IM_COL32(130, 185, 250, 255),
+                    // Differential Test
+                    IM_COL32(250, 150, 120, 255)},
 
         .nodeWidth = 200.0f,
         .rounding = 8.0f,

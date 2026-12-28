@@ -95,6 +95,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Round Number", "Count rounds: 0, 1, 2, ...", "Cipher Design", NodeIcon::RoundNumber, make<RoundNumberNode>},
         {"Check Decryption", "Does a group undo another", "Cipher Design", NodeIcon::CheckDecryption, make<DecryptionTestNode>},
         {"Diffusion Test", "How far one bit spreads", "Cipher Design", NodeIcon::Diffusion, make<DiffusionTestNode>},
+        {"Differential Test", "Where an input difference goes", "Analysis", NodeIcon::Differential, make<DifferentialTestNode>},
     };
     return types;
 }

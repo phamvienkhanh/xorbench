@@ -610,6 +610,12 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
             draw->AddCircleFilled(at(0.82f, y), size * 0.07f, ink);
         }
         break;
+    case NodeIcon::Differential:
+        // Chữ Δ: một hiệu đi vào.
+        stroke(at(0.50f, 0.18f), at(0.16f, 0.82f));
+        stroke(at(0.16f, 0.82f), at(0.84f, 0.82f));
+        stroke(at(0.84f, 0.82f), at(0.50f, 0.18f));
+        break;
     case NodeIcon::Patch:
         // Miếng băng dán chéo: hai đầu đặc, giữa rỗng.
         draw->AddLine(at(0.18f, 0.82f), at(0.38f, 0.62f), ink, size * 0.34f);

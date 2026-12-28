@@ -77,6 +77,21 @@ void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
         ImGui::EndDisabled();
         return;
     }
+    if (dynamic_cast<DifferentialTestNode*>(&node) != nullptr) {
+        using T = DifferentialTestNode;
+        drawGroupCombo(id, node, T::Group, "Group to test");
+        drawTestedPort(node, T::Input, T::Group, true, "put the difference into");
+        drawTestedPort(node, T::Output, T::Group, false, "watch");
+        ImGui::Spacing();
+        ImGui::BeginDisabled(node.toggles()[T::everyInput].on);
+        drawNumbers(node, -1);
+        ImGui::EndDisabled();
+        ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
+        ImGui::TextWrapped("Each pair is a random input and the same input XOR \"difference\". Other inputs, such as the key, get a new random "
+                           "value for each pair. \"report\" lists the most common output differences after each round.");
+        ImGui::PopStyleColor();
+        return;
+    }
     using D = DecryptionTestNode;
     drawGroupCombo(id, node, D::EncryptGroup, "Encrypt with");
     drawTestedPort(node, D::Plaintext, D::EncryptGroup, true, "plaintext goes into");
