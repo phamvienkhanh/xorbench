@@ -248,7 +248,7 @@ void LastRoundAttackNode::choiceChanged()
 
 IntegralTestNode::IntegralTestNode()
     : GroupTestNode("Integral Test", BodyKind::None, {{"active", ValueType::Text, InputKind::Line, toBytes("0")}},
-                    {{"report", ValueType::Text}, {"last balanced round", ValueType::Number}}, {}, {{"Element size", {"4 bits", "8 bits"}, 1}},
+                    {{"report", ValueType::Text}, {"last balanced round", ValueType::Number}}, {}, {{"Element size", {"1 bit", "2 bits", "3 bits", "4 bits", "5 bits", "6 bits", "7 bits", "8 bits", "16 bits"}, 7}},
                     {{"group", -2, ""}, {"input", -2, ""}, {"output", -2, ""}, {"seed", -2, "", 1}})
 {
 }

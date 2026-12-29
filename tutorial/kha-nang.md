@@ -15,8 +15,8 @@ Mọi công cụ đều **tổng quát**: chúng đọc thuật toán từ các 
 | [Differential Test](cong-cu/differential.md) | một hiệu vào đi tới hiệu ra nào, xác suất bao nhiêu | có | bất kỳ, kể cả Function | Heys |
 | [Linear Test](cong-cu/linear.md) | một xấp xỉ tuyến tính lệch bao nhiêu | có | bất kỳ, kể cả Function | Heys |
 | [Last Round Attack](cong-cu/last-round-attack.md) | tìm được khóa vòng cuối không, với bao nhiêu dữ liệu | có | bất kỳ, bạn tự dựng nhóm lùi một vòng | Heys |
-| [Integral Test](cong-cu/integral.md) | còn tổng XOR bằng 0 tới vòng nào | có | bất kỳ, nhưng phần tử chỉ 4 hoặc 8 bit | AES |
-| [Active S-boxes](cong-cu/active-sboxes.md) | cần bao nhiêu vòng để chặn mọi đường đi vi sai và tuyến tính | không, đọc cấu trúc | SPN hướng phần tử: S-box, Permutation dời phần tử, Matrix, XOR | AES |
+| [Integral Test](cong-cu/integral.md) | còn tổng XOR bằng 0 tới vòng nào | có | bất kỳ; phần tử 1 tới 8 hoặc 16 bit | AES |
+| [Active S-boxes](cong-cu/active-sboxes.md) | cần bao nhiêu vòng để chặn mọi đường đi vi sai và tuyến tính | không, đọc cấu trúc | SPN hướng phần tử: S-box, Matrix, và mọi node chỉ dời phần tử hoặc cộng khóa | AES |
 
 "Chạy nhóm" nghĩa là công cụ đo bằng dữ liệu thật trên bản sao của nhóm, nên dùng được với mọi cách dựng, kể cả node Function. Công cụ không chạy nhóm thì phải đọc được cấu trúc, nên chỉ nhận một số loại node.
 
@@ -76,16 +76,17 @@ Thường dùng cả hai: chặn dưới cho biết cần bao nhiêu vòng, phé
 
 ### Integral Test
 - **Dựa trên:** Daemen, Knudsen và Rijmen (1997); Knudsen và Wagner (2002).
-- **Giới hạn:** phần tử 4 hoặc 8 bit; tối đa 16 bit active, tức 2^16 lần chạy nhóm.
+- **Giới hạn:** phần tử 1 tới 8 bit hoặc 16 bit; tối đa 16 bit active, tức 2^16 input cho mỗi lần chạy.
 - **Thời gian:** các lớp AES 4 vòng, 2 byte active (65.536 input, chạy 2 lần): khoảng 3 giây.
-- **Đáng tin:** tự chạy 2 lần (phần tử 8 bit) hoặc 4 lần (4 bit) với phần cố định và khóa khác nhau, nên cơ hội ra `B` do tình cờ còn 2^-16 cho mỗi phần tử.
-- **Đang thiếu:** chưa nhận phần tử cỡ khác như 5 bit hay 16 bit; mới kiểm trên AES.
+- **Đáng tin:** tự chạy nhiều lần (8 bit: 2 lần, 4 bit: 4 lần, 1 bit: 16 lần) với phần cố định và khóa khác nhau, nên cơ hội ra `B` do tình cờ tối đa 2^-16 cho mỗi phần tử.
+- **Đang thiếu:** mới kiểm trên AES.
 
 ### Active S-boxes
 - **Dựa trên:** wide trail của Daemen và Rijmen (2002).
 - **Vào:** một nhóm lặp `N times` với Previous Round kiểu State.
-- **Đọc được:** S-box rộng đúng bằng một phần tử, Permutation dời phần tử, Matrix, XOR với khóa. Mọi vòng phải giống nhau. State tối đa 20 phần tử.
-- **Không đọc được:** hoán vị bit (như PRESENT và Heys), Feistel, ARX, node Function và các node tuyến tính khác như xoay bit. Node báo rõ node nào không đọc được.
+- **Đọc được:** S-box khả nghịch rộng đúng bằng một phần tử, Matrix, và mọi node chỉ dời phần tử hoặc cộng thêm một giá trị (nhận ra bằng cách thử, nên Function làm ShiftRows cũng được). Mọi vòng phải giống nhau. State tối đa 20 phần tử.
+- **Không đọc được:** hoán vị bit (như PRESENT và Heys), Feistel, ARX, và lớp trộn không dựng bằng Matrix. Node báo rõ node nào không đọc được.
+- **Trả lời thẳng:** vòng đầu tiên mà mọi đường đi vi sai và tuyến tính khó hơn dò hết các khối.
 - **Thời gian:** AES 4 vòng: dưới 0,2 giây.
 - **Đáng tin:** là chặn dưới đúng cho mọi đường đi; S-box không khả nghịch thì báo lỗi.
 - **Đang thiếu:** mới kiểm trên AES. Tìm kiếm theo từng bit cho mọi thuật toán là một bước sau.

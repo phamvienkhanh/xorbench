@@ -138,7 +138,8 @@ void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
     if (dynamic_cast<ActiveSboxesNode*>(&node) != nullptr) {
         drawGroupCombo(id, node, ActiveSboxesNode::Group, "Group of one round, repeated N times");
         ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
-        ImGui::TextWrapped("Reads the round from Previous Round back to its \"next\" input: S-box, Permutation moving elements, Matrix and XOR. "
+        ImGui::TextWrapped("Reads the round from Previous Round back to its \"next\" input: S-box and Matrix, and any other node that only moves "
+                           "elements or adds a value such as a key, found by trying it on a few states. "
                            "It counts whole elements, as in the wide trail strategy: the S-box must be invertible and as wide as an element. "
                            "The count is a lower bound for every trail, it does not run the group.");
         ImGui::PopStyleColor();

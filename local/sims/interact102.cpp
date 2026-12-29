@@ -121,7 +121,7 @@ int main()
         // Integral Test trên nhóm một S-box: phần tử 0 active thì phần tử 0 ra mọi giá trị, phần tử 1 không đổi.
         using I = IntegralTestNode;
         const NodeId itg = make("Integral Test", 300, 900); Node& in = *g.find(itg);
-        in.setNumber(I::Group, group); in.setChoice(0, 0); editor.selection_ = {itg}; frame(5);
+        in.setNumber(I::Group, group); in.setChoice(0, 3); editor.selection_ = {itg}; frame(5);
         for (int i = 0; i < 5000 && (frame(1), in.busy()); ++i) std::this_thread::sleep_for(std::chrono::milliseconds(1)); frame(3);
         std::printf("%s | %s\n", in.error().c_str(), in.status().c_str());
         CHECK(in.error().empty() && toString(in.outputValue(I::Report)).find("round 1  AC") != std::string::npos);

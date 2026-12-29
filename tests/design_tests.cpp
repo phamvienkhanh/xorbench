@@ -946,6 +946,16 @@ void testIntegral()
     CHECK(node.status() == "Every element balanced after round 3");
     CHECK(toString(node.outputValue(I::Report)).find("Each letter holds in 2 runs with other constants and keys, so a B by chance has probability 2^-16") != std::string::npos);
 
+    // Phần tử 1 bit: 8 bit đầu active cũng là một byte active, nên mọi bit balanced sau 3 vòng.
+    node.setChoice(0, 0);
+    node.setLocal(I::Active, toBytes("0 1 2 3 4 5 6 7"));
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().empty() && node.status() == "Every element balanced after round 3");
+    node.setChoice(0, 4);  // 5 bit: 128 bit không chia hết
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error() == "\"s\" has 128 bits, not a whole number of elements of 5 bits");
+    node.setChoice(0, 7);
+
     // Vị trí sai, quá nhiều bit active.
     const auto error = [&](const char* active) {
         node.setLocal(I::Active, toBytes(active));
@@ -990,7 +1000,9 @@ void testActiveSboxes()
     CHECK(node.error().empty() && toString(node.outputValue(A::Active)) == "25");
     CHECK(report.find("\n    1             1") != std::string::npos && report.find("\n    2             5") != std::string::npos);
     CHECK(report.find("\n    3             9") != std::string::npos && report.find("2^-150") != std::string::npos);
-    CHECK(node.status() == "At least 25 active S-boxes in 4 rounds, so a differential trail has p at most 2^-150");
+    CHECK(node.status() == "At least 25 active S-boxes in 4 rounds, so a differential trail has p at most 2^-150, below 2^-128 from round 4");
+    CHECK(report.find("Every differential trail has p below 2^-128 (the state size) from round 4") != std::string::npos);
+    CHECK(report.find("Every linear trail has correlation squared below 2^-128 from round 4") != std::string::npos);
 
     // Bỏ MixColumns thì mỗi vòng chỉ cần 1 S-box hoạt động.
     graph.find(mix)->setBypassed(true);
@@ -1006,7 +1018,35 @@ void testActiveSboxes()
     CHECK(node.error().find("is not invertible") != std::string::npos);
     graph.find(box)->setLocal(1, aesSbox());
 
-    // Hoán vị bit như PRESENT thì chưa đọc được.
+    // ShiftRows dựng bằng Function cũng đọc được, vì node chỉ dời phần tử; MixColumns dựng bằng Function thì không.
+    const auto function = [&](const char* name) {
+        const NodeId id = addInside(bench, group, "Function");
+        for (const FunctionExample& example : functionExamples())
+            if (std::string(example.name) == name)
+                graph.find(id)->setStored(writeFunction(example.setup));
+        trustCode(graph.find(id)->codeKey());
+        return id;
+    };
+    const NodeId shift = function("ShiftRows");
+    graph.disconnect(rows, 0);
+    graph.disconnect(mix, 0);
+    CHECK(graph.connect(box, 0, shift, 0) && graph.connect(shift, 0, mix, 0));
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().empty() && toString(node.outputValue(A::Active)) == "25");
+    const NodeId columns = function("MixColumns");
+    graph.disconnect(add, 0);
+    CHECK(graph.connect(mix, 0, columns, 0) && graph.connect(columns, 0, add, 0));
+    graph.find(mix)->setBypassed(true);
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().find("does more than move whole elements") != std::string::npos);
+    graph.disconnect(add, 0);
+    graph.disconnect(shift, 0);
+    CHECK(graph.connect(mix, 0, add, 0) && graph.connect(box, 0, rows, 0) && graph.connect(rows, 0, mix, 0));
+    graph.find(mix)->setBypassed(false);
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().empty() && toString(node.outputValue(A::Active)) == "25");
+
+    // Hoán vị bit thì chưa đọc được.
     graph.find(rows)->setChoice(0, 1);
     finishRepeats(graph, bench.placed);
     CHECK(node.error().find("moves bits") != std::string::npos);
