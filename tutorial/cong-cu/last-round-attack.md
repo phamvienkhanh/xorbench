@@ -53,5 +53,5 @@ rank  key  right pairs
 - Khóa thật đứng thứ vài trên 256 vẫn là thành công một phần: chỉ còn phải thử vài khóa thay vì 256.
 
 ## Giới hạn
-- **Chậm khi nhiều dữ liệu.** Số lần chạy nhóm là (số bản rõ) × (2^số bit đoán + 1), và mỗi cặp vi sai tính là hai bản rõ. Đoán 8 bit với 500 cặp mất khoảng 4 giây trên máy 4 nhân; 5.000 cặp mất khoảng 40 giây trở lên. Mỗi bit đoán thêm làm thời gian tăng gấp đôi.
+- **Chậm khi nhiều dữ liệu.** Số lần chạy nhóm là (số bản rõ) × (2^số bit đoán + 1), và mỗi cặp vi sai tính là hai bản rõ. Đoán 8 bit với 500 cặp mất khoảng 3 giây trên máy 4 nhân; 5.000 cặp mất khoảng 30 giây. Mỗi bit đoán thêm làm thời gian tăng gấp đôi.
 - Cách này chỉ đúng khi các bit khóa không đoán không ảnh hưởng tới phần được kiểm tra. Vòng cuối có thêm lớp trộn thì phải lùi qua cả lớp đó, và thường phải đoán nhiều bit hơn.

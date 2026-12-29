@@ -56,6 +56,11 @@ public:
         given_.value = std::move(value);
         recompute();
     }
+    void give(const Given& given)
+    {
+        given_ = given;
+        recompute();
+    }
 
 private:
     std::string compute(const std::vector<bool>&, std::vector<Bytes>&) override
@@ -113,6 +118,8 @@ struct Copy {
     std::vector<RoundNumberNode*> counters{};
     std::vector<std::pair<NodeId, PreviousRoundNode*>> kept{};
     std::vector<std::optional<Bytes>> keptValues{};
+    std::vector<GivenNode*> sources = std::vector<GivenNode*>(maxGroupPorts, nullptr);  // nguồn của từng input, xem setUp()
+    bool prepared = false;
 
     const Bytes& data() const { return *given[static_cast<std::size_t>(plan.splitPort)].value; }
     Place after(Place place) const
@@ -177,7 +184,25 @@ struct Copy {
             }
             auto source = std::make_unique<GivenNode>(value);
             split = i == plan.splitPort ? source.get() : split;
+            sources[static_cast<std::size_t>(i)] = source.get();
             project.graph.connect(project.graph.add(std::move(source)), 0, in, i);
+        }
+        prepared = true;
+    }
+
+    // Dùng lại bản sao đã chạy cho input mới, thay vì chép nhóm lần nữa: các vòng bắt đầu lại từ đầu.
+    void reuse(std::vector<Given> next)
+    {
+        given = std::move(next);
+        for (const auto& [id, previous] : kept)
+            previous->give(std::nullopt);
+        keptValues.assign(kept.size(), std::nullopt);
+        for (int i = 0; i < maxGroupPorts; ++i) {
+            const Given& value = given[static_cast<std::size_t>(i)];
+            if (GivenNode* source = sources[static_cast<std::size_t>(i)])
+                source->give(value);
+            else
+                endNode(project.graph, project.nodes, group, GroupRole::Inputs).provide(i, value.value, value.state);
         }
     }
 
@@ -390,7 +415,8 @@ struct Copy {
         }
         Part part;
         if (result.error.empty()) {
-            setUp();
+            if (!prepared)
+                setUp();
             // Không có gì phụ thuộc vào các vòng trước thì không cần chạy để xem một vòng.
             if (view == 0 || !kept.empty())
                 runAll(progress, view > 0 ? view : plan.rounds, part);
@@ -562,11 +588,31 @@ GroupCall::GroupCall(const Graph& graph, const std::vector<ProjectNode>& placed,
     for (const Choice& choice : graph.nodes().at(endOf(graph, placed, group, GroupRole::Outputs))->choices())
         key_ += std::to_string(choice.selected) + "\n";
     key_ += exportProject(copy->project, types);
-    run_ = [copy, kinds, once](const std::vector<SharedBytes>& inputs, RepeatProgress& progress, std::int64_t keep) {
-        const std::unique_ptr<Copy> work = copy->again();
+    // Bản sao đã chạy xong, để lần gọi sau dùng lại: chép nhóm tốn nhiều hơn chạy nhóm nhỏ.
+    struct Spare {
+        std::mutex guard;
+        std::vector<std::unique_ptr<Copy>> copies;
+    };
+    run_ = [copy, kinds, once, spare = std::make_shared<Spare>()](const std::vector<SharedBytes>& inputs, RepeatProgress& progress, std::int64_t keep) {
+        std::vector<Given> given;
         for (std::size_t i = 0; i < kinds.size(); ++i) {
             const bool present = i < inputs.size() && inputs[i] != nullptr;
-            work->given.push_back({present ? inputs[i] : share({}), present ? OutputState::Ready : OutputState::Waiting, kinds[i]});
+            given.push_back({present ? inputs[i] : share({}), present ? OutputState::Ready : OutputState::Waiting, kinds[i]});
+        }
+        std::unique_ptr<Copy> work;
+        {
+            const std::lock_guard lock(spare->guard);
+            if (!spare->copies.empty()) {
+                work = std::move(spare->copies.back());
+                spare->copies.pop_back();
+            }
+        }
+        if (work) {
+            work->reuse(std::move(given));
+            work->plan = copy->plan;
+        } else {
+            work = copy->again();
+            work->given = std::move(given);
         }
         countRounds(work->plan, work->given);
         if (keep > 0) {
@@ -576,6 +622,10 @@ GroupCall::GroupCall(const Graph& graph, const std::vector<ProjectNode>& placed,
         RepeatResult result = work->run(progress, 0);
         if (const std::string start = "Round 1: "; once && result.error.starts_with(start))
             result.error.erase(0, start.size());
+        if (!progress.cancel) {
+            const std::lock_guard lock(spare->guard);
+            spare->copies.push_back(std::move(work));
+        }
         return result;
     };
 }

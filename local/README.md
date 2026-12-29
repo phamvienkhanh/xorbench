@@ -14,6 +14,7 @@ Mọi thứ sinh ra khi chạy nằm trong `build/local`, không được commit
 | `bash local/tools/screens.sh` | Vẽ cả cửa sổ app ra PNG ở `build/local/screens`, không mở cửa sổ. Chọn màn hình cần xem trong `screens_list.h` |
 | `bash local/tools/fuzz.sh 50 1 2 3` | Thao tác ngẫu nhiên 50 giây cho mỗi seed 1, 2, 3; thêm `FUZZ=fuzz_import` ở trước để mở file project hỏng |
 | `bash local/tools/fuzz_show.sh` | Hành động cuối và ngăn xếp hàm của lần chạy trên |
+| `bash local/tools/run.sh analysis` | Đo thời gian các công cụ phân tích ở cỡ bài thường gặp, báo lỗi khi vượt mục tiêu của Bước 157 (vài phút, phần lớn là biên dịch) |
 | `bash local/tools/run.sh repeat speed` | Đo tốc độ nhóm lặp; bỏ `speed` để chạy riêng các test của nó |
 | `bash local/tools/run.sh crack_rate file.txt` | Đo tỉ lệ XOR Crack đoán đúng khóa trên một file text |
 | `bash local/tools/run.sh contrast_accent` | Tương phản màu node trên các theme; `contrast_note` cho chữ của ghi chú |

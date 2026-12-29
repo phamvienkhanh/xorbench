@@ -724,54 +724,71 @@ void testLinear()
     CHECK(tester.error().find("Connect a value to") == 0);
 }
 
+// SPN đủ 4 vòng của Heys, nhóm lùi một vòng và node Last Round Attack đã chọn hai nhóm.
+struct HeysAttack {
+    using A = LastRoundAttackNode;
+    HeysGroup heys{3};
+    Graph& graph = heys.graph;
+    Bench& bench = heys.bench;
+    NodeId cipher = 0;
+    NodeId undo = 0;
+    NodeId attack = 0;
+
+    HeysAttack()
+    {
+        // Vòng 4: cộng K4, S-box, cộng K5 (không hoán vị).
+        const NodeId k4 = bench.add("Hex"), x4 = bench.add("XOR"), box4 = bench.add("S-box"), k5 = bench.add("Hex"), x5 = bench.add("XOR"), result = bench.add("Hex");
+        graph.find(k4)->setLocal(0, unhex("9e07"));
+        graph.find(k5)->setLocal(0, unhex("7a3c"));
+        static_cast<TableNode&>(*graph.find(box4)).usePreset(3);
+        finishRepeats(graph, bench.placed);
+        const Link rounds = *graph.linkTo(heys.view, 0);  // dây ra khỏi nhóm đi từ node Outputs bên trong
+        graph.disconnect(heys.view, 0);
+        CHECK(graph.connect(rounds.from, rounds.fromPort, x4, 0));
+        CHECK(graph.connect(k4, 0, x4, 1));
+        evaluate(graph);  // XOR theo kiểu của dây vào, nên phải tính xong mới nối được ra port state
+        CHECK(graph.connect(x4, 0, box4, 0) && graph.connect(box4, 0, x5, 0) && graph.connect(k5, 0, x5, 1));
+        evaluate(graph);
+        CHECK(graph.connect(x5, 0, result, 0));
+        finishRepeats(graph, bench.placed);
+        cipher = makeGroup(graph, bench.placed, {heys.group, x4, box4, x5}, builtinNodes()).id;
+        // Lùi một vòng: cộng khóa đoán rồi S-box ngược.
+        const NodeId seen = bench.add("State"), guess = bench.add("Hex"), xu = bench.add("XOR"), boxu = bench.add("S-box"), u4 = bench.add("Hex");
+        graph.find(seen)->setChoice(0, 0);
+        graph.find(seen)->setChoice(1, 1);
+        graph.find(seen)->setNumber(0, 4);
+        graph.find(guess)->setLocal(0, unhex("7a3c"));
+        static_cast<TableNode&>(*graph.find(boxu)).usePreset(3);
+        graph.find(boxu)->setToggle(0, true);
+        CHECK(graph.connect(seen, 0, xu, 0) && graph.connect(guess, 0, xu, 1));
+        evaluate(graph);
+        CHECK(graph.connect(xu, 0, boxu, 0) && graph.connect(boxu, 0, u4, 0));
+        evaluate(graph);
+        undo = makeGroup(graph, bench.placed, {xu, boxu}, builtinNodes()).id;
+        const Node& undoIn = *graph.find(endOf(graph, bench.placed, undo, GroupRole::Inputs));
+        int cipherPort = -1, keyPort = -1;
+        for (int i = 0; i < maxGroupPorts; ++i)
+            if (undoIn.inputs()[i].visible)
+                (undoIn.inputs()[i].type == ValueType::State ? cipherPort : keyPort) = i;
+        finishRepeats(graph, bench.placed);
+
+        attack = bench.add("Last Round Attack");
+        Node& node = *graph.find(attack);
+        node.setNumber(A::EncryptGroup, cipher);
+        node.setNumber(A::UndoGroup, undo);
+        node.setNumber(A::UndoInput, cipherPort);
+        node.setNumber(A::UndoKey, keyPort);
+    }
+};
+
 // Tấn công vòng cuối trên SPN đủ 4 vòng của Heys: tìm 8 bit khóa cuối ở S-box 2 và 4.
 void testLastRoundAttack()
 {
     using A = LastRoundAttackNode;
-    HeysGroup heys(3);
-    Graph& graph = heys.graph;
-    Bench& bench = heys.bench;
-    // Vòng 4: cộng K4, S-box, cộng K5 (không hoán vị).
-    const NodeId k4 = bench.add("Hex"), x4 = bench.add("XOR"), box4 = bench.add("S-box"), k5 = bench.add("Hex"), x5 = bench.add("XOR"), result = bench.add("Hex");
-    graph.find(k4)->setLocal(0, unhex("9e07"));
-    graph.find(k5)->setLocal(0, unhex("7a3c"));
-    static_cast<TableNode&>(*graph.find(box4)).usePreset(3);
-    finishRepeats(graph, bench.placed);
-    const Link rounds = *graph.linkTo(heys.view, 0);  // dây ra khỏi nhóm đi từ node Outputs bên trong
-    graph.disconnect(heys.view, 0);
-    CHECK(graph.connect(rounds.from, rounds.fromPort, x4, 0));
-    CHECK(graph.connect(k4, 0, x4, 1));
-    evaluate(graph);  // XOR theo kiểu của dây vào, nên phải tính xong mới nối được ra port state
-    CHECK(graph.connect(x4, 0, box4, 0) && graph.connect(box4, 0, x5, 0) && graph.connect(k5, 0, x5, 1));
-    evaluate(graph);
-    CHECK(graph.connect(x5, 0, result, 0));
-    finishRepeats(graph, bench.placed);
-    const NodeId cipher = makeGroup(graph, bench.placed, {heys.group, x4, box4, x5}, builtinNodes()).id;
-    // Lùi một vòng: cộng khóa đoán rồi S-box ngược.
-    const NodeId seen = bench.add("State"), guess = bench.add("Hex"), xu = bench.add("XOR"), boxu = bench.add("S-box"), u4 = bench.add("Hex");
-    graph.find(seen)->setChoice(0, 0);
-    graph.find(seen)->setChoice(1, 1);
-    graph.find(seen)->setNumber(0, 4);
-    graph.find(guess)->setLocal(0, unhex("7a3c"));
-    static_cast<TableNode&>(*graph.find(boxu)).usePreset(3);
-    graph.find(boxu)->setToggle(0, true);
-    CHECK(graph.connect(seen, 0, xu, 0) && graph.connect(guess, 0, xu, 1));
-    evaluate(graph);
-    CHECK(graph.connect(xu, 0, boxu, 0) && graph.connect(boxu, 0, u4, 0));
-    evaluate(graph);
-    const NodeId undo = makeGroup(graph, bench.placed, {xu, boxu}, builtinNodes()).id;
-    const Node& undoIn = *graph.find(endOf(graph, bench.placed, undo, GroupRole::Inputs));
-    int cipherPort = -1, keyPort = -1;
-    for (int i = 0; i < maxGroupPorts; ++i)
-        if (undoIn.inputs()[i].visible)
-            (undoIn.inputs()[i].type == ValueType::State ? cipherPort : keyPort) = i;
-    finishRepeats(graph, bench.placed);
-
-    Node& node = *graph.find(bench.add("Last Round Attack"));
-    node.setNumber(A::EncryptGroup, cipher);
-    node.setNumber(A::UndoGroup, undo);
-    node.setNumber(A::UndoInput, cipherPort);
-    node.setNumber(A::UndoKey, keyPort);
+    HeysAttack setup;
+    Graph& graph = setup.graph;
+    Bench& bench = setup.bench;
+    Node& node = *graph.find(setup.attack);
     finishRepeats(graph, bench.placed);
     CHECK(node.error().find("Type \"key bits\"") == 0);
     node.setLocal(A::KeyBits, unhex("0f0f"));

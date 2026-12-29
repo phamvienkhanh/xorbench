@@ -51,5 +51,5 @@ Thêm node `Last Round Attack`:
 Sau vài giây, node báo `Best guess 0a0c, the key now connected`. Đó đúng là các bit của `7a3c` nằm trong mặt nạ `0f0f`: hai nibble `a` và `c`.
 
 ## 8. Thử với ít dữ liệu và với `Linear`
-- Chuyển `Method` sang `Linear`, mặt nạ `0b00` và `0505`. Với 500 bản rõ, khóa đứng đầu là sai và khóa thật đứng thứ 245 trên 256. Với 2.000 bản rõ, khóa thật lên thứ 4. Với 10.000 bản rõ (khoảng 40 giây), nó đứng thứ 3 và ba khóa đầu có điểm sát nhau: 0,0315, 0,0313, 0,0303.
+- Chuyển `Method` sang `Linear`, mặt nạ `0b00` và `0505`. Với 500 bản rõ, khóa đứng đầu là sai và khóa thật đứng thứ 245 trên 256. Với 2.000 bản rõ, khóa thật lên thứ 4. Với 10.000 bản rõ (khoảng 30 giây), nó đứng thứ 3 và ba khóa đầu có điểm sát nhau: 0,0315, 0,0313, 0,0303.
 - Bài học: độ lệch 1/32 cần vài lần 1.024 bản rõ mới bắt đầu thấy được, và khi điểm sát nhau thì phải coi cả nhóm đứng đầu là ứng viên. Với cặp khóa này, vi sai cần ít dữ liệu hơn tuyến tính.

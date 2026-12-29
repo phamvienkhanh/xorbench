@@ -1649,3 +1649,22 @@ Việc cần làm:
 
 Tiêu chí hoàn thành:
 - unit test trên đạt; các project mẫu và các test lưu, nạp cũ vẫn đạt.
+
+## Bước 157: hiệu năng các công cụ chạy nhóm
+Việc cần làm:
+- `GroupCall` giữ lại bản sao nhóm đã chạy xong để lần gọi sau dùng lại: đặt input mới, cho các node Previous Round về vòng đầu, rồi chạy. Chỉ chép nhóm khi chưa có bản sao rảnh. Lần chạy bị hủy thì bỏ bản sao đó.
+- bài đo `bash local/tools/run.sh analysis` (bản tối ưu), báo lỗi khi vượt mục tiêu.
+- trang khả năng của site ghi thời gian đo được.
+
+Mục tiêu, máy 4 nhân:
+- Differential Test, Heys 3 vòng, 10.000 cặp: 1 giây.
+- Linear Test, Heys 3 vòng, 10.000 mẫu, 10 khóa: 4 giây.
+- Last Round Attack, Heys, 8 bit khóa, 5.000 cặp vi sai hoặc 10.000 bản rõ tuyến tính: 40 giây mỗi cách.
+- Diffusion Test, các lớp AES 3 vòng, 20 mẫu: 1 giây.
+- Integral Test, các lớp AES 4 vòng, 2 byte active: 3 giây.
+- Active S-boxes, AES 4 vòng: 1 giây.
+
+Khi làm:
+- dùng lại bản sao làm Last Round Attack nhanh gấp khoảng 2 lần: unit test 500 cặp từ 5,2 xuống 2,6 giây; cỡ bài hướng dẫn khoảng 30 giây mỗi cách (trước đây khoảng 50). Đo lần đầu: Differential 0,44 s, Linear 2,8 s, Diffusion 0,07 s, Integral 1,6 s, Active S-boxes 0,15 s.
+- mục tiêu dưới 10 giây cho Last Round Attack chưa đạt: phần còn lại là chi phí tính lại sơ đồ mỗi lần chạy nhóm (cập nhật kiểu của dây và port nhóm), cần một bước riêng nếu muốn nhanh hơn.
+- Differential Test ghi chung một chỗ dưới một khóa, nhưng phần đó không đáng kể so với chạy nhóm nên giữ nguyên.

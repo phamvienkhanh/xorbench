@@ -1,6 +1,6 @@
 # Khả năng của công cụ
 
-Trang này ghi đúng hiện trạng của từng công cụ: nó trả lời câu hỏi gì, dựa trên phương pháp nào, đọc được thuật toán dựng theo kiểu nào, giới hạn ở đâu, và khi nào kết quả đáng tin. Chỗ nào còn thiếu thì ghi rõ là đang thiếu; các bước sửa đã được đề xuất và sẽ cập nhật trang này khi xong.
+Trang này ghi đúng hiện trạng của từng công cụ: nó trả lời câu hỏi gì, dựa trên phương pháp nào, đọc được thuật toán dựng theo kiểu nào, giới hạn ở đâu, và khi nào kết quả đáng tin. Thời gian đo bằng `bash local/tools/run.sh analysis` ở bản tối ưu trên máy 4 nhân; bài đo báo lỗi khi vượt mục tiêu ghi trong SPEC. Chỗ nào còn thiếu thì ghi rõ là đang thiếu; các bước sửa đã được đề xuất và sẽ cập nhật trang này khi xong.
 
 Mọi công cụ đều **tổng quát**: chúng đọc thuật toán từ các node bạn ghép, không có chỗ nào viết riêng cho AES, PRESENT hay SPN của Heys. Các thuật toán đó chỉ là bài kiểm tra để so với số đã công bố.
 
@@ -50,29 +50,33 @@ Thường dùng cả hai: chặn dưới cho biết cần bao nhiêu vòng, phé
 - **Dựa trên:** SAC của Webster và Tavares (1985), tính đầy đủ của Kam và Davida (1979).
 - **Giới hạn:** input và output tối đa 64 byte, 64 vòng đầu, tối đa 1.000 mẫu cho mỗi bit.
 - **Đáng tin:** "khuếch tán hết" không bao giờ báo sớm, vì mỗi ảnh hưởng thấy được là có thật. Nhưng với ít mẫu, một cặp bit ít khi ảnh hưởng nhau có thể bị bỏ sót, nên vòng khuếch tán hết có thể bị báo muộn.
-- **Đang thiếu:** mới kiểm trên AES; chưa có thời gian đo.
+- **Thời gian:** các lớp AES 3 vòng, 20 mẫu: khoảng 0,1 giây.
+- **Đang thiếu:** mới kiểm trên AES.
 
 ### Differential Test
 - **Dựa trên:** Biham và Shamir (1991); Lai, Massey và Murphy (1991).
 - **Giới hạn:** tối đa 1.000.000 cặp; `Every input` cho input tối đa 16 bit; `expected` phải khớp cả output.
 - **Đáng tin:** xác suất là trung bình trên nhiều khóa ngẫu nhiên.
-- **Đang thiếu:** chưa tự báo khi kết quả chỉ là nhiễu (hiệu đứng đầu chỉ xuất hiện một hai lần); mới kiểm trên Heys; chưa có thời gian đo.
+- **Thời gian:** Heys 3 vòng, 10.000 cặp: khoảng 0,5 giây.
+- **Đang thiếu:** chưa tự báo khi kết quả chỉ là nhiễu (hiệu đứng đầu chỉ xuất hiện một hai lần); mới kiểm trên Heys.
 
 ### Linear Test
 - **Dựa trên:** Matsui (1993).
 - **Giới hạn:** tối đa 1.000.000 mẫu và 100 khóa.
+- **Thời gian:** Heys 3 vòng, 10.000 mẫu cho mỗi khóa, 10 khóa: khoảng 3 giây.
 - **Đáng tin:** với một khóa, `within noise` đánh dấu đúng độ lệch quá nhỏ.
 - **Đang thiếu:** với nhiều khóa, `average |bias|` có mức nền khoảng 0,4/√samples mà không được đánh dấu là nhiễu; đại lượng chuẩn cho nhiều khóa là ELP (Nyberg 1994), chưa có. Mới kiểm trên Heys.
 
 ### Last Round Attack
 - **Dựa trên:** Biham và Shamir (1991), Algorithm 2 của Matsui (1993), theo cách trình bày của Heys (2002).
 - **Giới hạn:** đoán tối đa 16 bit khóa; các bit không đoán luôn bằng 0.
-- **Thời gian:** đoán 8 bit với 500 cặp khoảng 4 giây trên máy 4 nhân, 5.000 cặp khoảng 40 tới 50 giây. Mỗi bit đoán thêm làm thời gian gấp đôi.
-- **Đang thiếu:** chưa báo khi phần được kiểm còn phụ thuộc vào bit khóa không đoán, hay khi nhiều khóa cùng điểm; chậm vì mỗi lần chạy nhóm lại chép cả nhóm; mới kiểm trên Heys.
+- **Thời gian:** đoán 8 bit với 5.000 cặp vi sai, hay 10.000 bản rõ tuyến tính: khoảng 30 giây. Mỗi bit đoán thêm làm thời gian gấp đôi.
+- **Đang thiếu:** chưa báo khi phần được kiểm còn phụ thuộc vào bit khóa không đoán, hay khi nhiều khóa cùng điểm; mới kiểm trên Heys. Phần lớn thời gian còn lại là chi phí tính lại sơ đồ của mỗi lần chạy nhóm, chưa tối ưu.
 
 ### Integral Test
 - **Dựa trên:** Daemen, Knudsen và Rijmen (1997); Knudsen và Wagner (2002).
 - **Giới hạn:** phần tử 4 hoặc 8 bit; tối đa 16 bit active, tức 2^16 lần chạy nhóm.
+- **Thời gian:** các lớp AES 4 vòng, 2 byte active (65.536 input): khoảng 2 giây.
 - **Đang thiếu:** chỉ chạy một lần với một khóa, nên một phần tử có thể ra `B` do tình cờ (1/16 với 4 bit, 1/256 với 8 bit); chưa nhận phần tử cỡ khác như 5 bit hay 16 bit; mới kiểm trên AES.
 
 ### Active S-boxes
@@ -80,5 +84,6 @@ Thường dùng cả hai: chặn dưới cho biết cần bao nhiêu vòng, phé
 - **Vào:** một nhóm lặp `N times` với Previous Round kiểu State.
 - **Đọc được:** S-box rộng đúng bằng một phần tử, Permutation dời phần tử, Matrix, XOR với khóa. Mọi vòng phải giống nhau. State tối đa 20 phần tử.
 - **Không đọc được:** hoán vị bit (như PRESENT và Heys), Feistel, ARX, node Function và các node tuyến tính khác như xoay bit. Node báo rõ node nào không đọc được.
+- **Thời gian:** AES 4 vòng: dưới 0,2 giây.
 - **Đáng tin:** là chặn dưới đúng cho mọi đường đi khi S-box khả nghịch.
 - **Đang thiếu:** chưa tự kiểm S-box có khả nghịch không; mới kiểm trên AES. Tìm kiếm theo từng bit cho mọi thuật toán là một bước sau.
