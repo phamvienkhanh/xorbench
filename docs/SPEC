@@ -1622,3 +1622,18 @@ Năm nguyên tắc của người dùng (29/12/2026) cho mọi công cụ phân 
 Việc cần làm:
 - ghi năm nguyên tắc vào CLAUDE.md và mục này. Đổi lại Bước 152 thành tìm kiếm theo bit cho mọi thuật toán.
 - rà các công cụ đã có theo từng nguyên tắc, báo chỗ chưa đạt và đề xuất cách sửa. Chỉ sửa tài liệu, chưa đổi code; các bước sửa chờ duyệt.
+
+## Bước 161: trang web hướng dẫn công cụ phân tích
+Đánh số 161 vì 155 tới 160 đã dành cho các bước sửa đề xuất ở Bước 154.
+
+Việc cần làm:
+- dựng site bằng MkDocs Material, nội dung là markdown tiếng Việt trong thư mục `tutorial/`, cấu hình ở `mkdocs.yml`.
+- workflow GitHub Actions dựng site và đăng lên GitHub Pages mỗi lần đẩy lên master. Đăng ở `phamvienkhanh.github.io/xorbench`.
+- chuyển nội dung của `docs/huong-dan-phan-tich.md` sang site, mỗi công cụ một trang; README trỏ tới site.
+- trang `Khả năng của công cụ`: với mỗi công cụ, câu hỏi nó trả lời, phương pháp và nguồn, cấu trúc đọc được, giới hạn cỡ, thời gian chạy đã biết, khi nào kết quả đáng tin. Ghi đúng hiện trạng, kể cả các chỗ chưa đạt ở Bước 154.
+- trang tài liệu tham khảo; mỗi trang công cụ có dòng "Dựa trên".
+- các bài thực hành chi tiết cho từng công cụ viết dần trong các bước sửa 155 tới 160; bài tình huống xuyên suốt làm sau cùng.
+
+Tiêu chí hoàn thành:
+- `mkdocs build --strict` không lỗi, không cảnh báo.
+- mọi số liệu giữ nguyên như tài liệu cũ, vốn lấy từ kết quả chạy thật của app.

@@ -1,0 +1,54 @@
+site_name: XorBench, hướng dẫn công cụ phân tích
+site_url: https://phamvienkhanh.github.io/xorbench/
+repo_url: https://github.com/phamvienkhanh/xorbench
+docs_dir: tutorial
+strict: true
+exclude_docs: requirements.txt
+validation:
+  links:
+    anchors: warn
+theme:
+  name: material
+  language: vi
+  features:
+    - navigation.sections
+    - navigation.footer
+    - search.highlight
+    - content.code.copy
+  palette:
+    - scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Chế độ tối
+    - scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Chế độ sáng
+markdown_extensions:
+  - tables
+  - admonition
+  - toc:
+      permalink: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+nav:
+  - Bắt đầu: index.md
+  - Khả năng của công cụ: kha-nang.md
+  - Chuẩn bị: chuan-bi.md
+  - Công cụ:
+      - Bảng DDT và LAT của S-box: cong-cu/sbox.md
+      - Matrix: cong-cu/matrix.md
+      - Check Decryption: cong-cu/check-decryption.md
+      - Diffusion Test: cong-cu/diffusion.md
+      - Differential Test: cong-cu/differential.md
+      - Linear Test: cong-cu/linear.md
+      - Last Round Attack: cong-cu/last-round-attack.md
+      - Integral Test: cong-cu/integral.md
+      - Active S-boxes: cong-cu/active-sboxes.md
+      - Công cụ cho dữ liệu: cong-cu/du-lieu.md
+  - Bài thực hành:
+      - Từ S-box tới khóa: thuc-hanh/heys.md
+  - Thông báo thường gặp: thong-bao.md
+  - Thuật ngữ: thuat-ngu.md
+  - Tài liệu tham khảo: tham-khao.md

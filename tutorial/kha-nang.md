@@ -1,0 +1,84 @@
+# Khả năng của công cụ
+
+Trang này ghi đúng hiện trạng của từng công cụ: nó trả lời câu hỏi gì, dựa trên phương pháp nào, đọc được thuật toán dựng theo kiểu nào, giới hạn ở đâu, và khi nào kết quả đáng tin. Chỗ nào còn thiếu thì ghi rõ là đang thiếu; các bước sửa đã được đề xuất và sẽ cập nhật trang này khi xong.
+
+Mọi công cụ đều **tổng quát**: chúng đọc thuật toán từ các node bạn ghép, không có chỗ nào viết riêng cho AES, PRESENT hay SPN của Heys. Các thuật toán đó chỉ là bài kiểm tra để so với số đã công bố.
+
+## Tổng quan
+
+| Công cụ | Câu hỏi | Chạy nhóm? | Thuật toán đọc được | Đã kiểm trên |
+|---|---|---|---|---|
+| [S-box](cong-cu/sbox.md) | S-box mạnh hay yếu, chỗ yếu ở đâu | không | mọi S-box n bit sang n bit, 3 tới 8 bit | AES, PRESENT, Heys |
+| [Matrix](cong-cu/matrix.md) | lớp trộn ép hiệu lan ra bao nhiêu phần tử | không | ma trận vuông trên GF(2^n), tối đa 8 hàng | AES |
+| [Check Decryption](cong-cu/check-decryption.md) | giải mã có đảo ngược đúng mã hóa không | có | bất kỳ | unit test của chính nó |
+| [Diffusion Test](cong-cu/diffusion.md) | sau mấy vòng mọi bit vào ảnh hưởng mọi bit ra | có | bất kỳ, kể cả Function | AES |
+| [Differential Test](cong-cu/differential.md) | một hiệu vào đi tới hiệu ra nào, xác suất bao nhiêu | có | bất kỳ, kể cả Function | Heys |
+| [Linear Test](cong-cu/linear.md) | một xấp xỉ tuyến tính lệch bao nhiêu | có | bất kỳ, kể cả Function | Heys |
+| [Last Round Attack](cong-cu/last-round-attack.md) | tìm được khóa vòng cuối không, với bao nhiêu dữ liệu | có | bất kỳ, bạn tự dựng nhóm lùi một vòng | Heys |
+| [Integral Test](cong-cu/integral.md) | còn tổng XOR bằng 0 tới vòng nào | có | bất kỳ, nhưng phần tử chỉ 4 hoặc 8 bit | AES |
+| [Active S-boxes](cong-cu/active-sboxes.md) | cần bao nhiêu vòng để chặn mọi đường đi vi sai và tuyến tính | không, đọc cấu trúc | SPN hướng phần tử: S-box, Permutation dời phần tử, Matrix, XOR | AES |
+
+"Chạy nhóm" nghĩa là công cụ đo bằng dữ liệu thật trên bản sao của nhóm, nên dùng được với mọi cách dựng, kể cả node Function. Công cụ không chạy nhóm thì phải đọc được cấu trúc, nên chỉ nhận một số loại node.
+
+## Hai cách để biết một con số
+
+- **Đo** (Diffusion, Differential, Linear, Integral, Last Round Attack): chạy thuật toán trên nhiều dữ liệu ngẫu nhiên. Đúng với mọi cách dựng, nhưng có sai số thống kê và chỉ thấy được xác suất không quá nhỏ. Với N cặp hay N mẫu, xác suất dưới khoảng 1/N và độ lệch dưới khoảng 1/(2√N) là không thấy được. Xem [Khi nào một con số có nghĩa](chuan-bi.md#khi-nào-một-con-số-có-nghĩa).
+- **Chứng minh chặn** (Active S-boxes, branch number của Matrix): suy từ cấu trúc, đúng cho mọi đường đi, không có sai số. Đổi lại chỉ đọc được các cấu trúc đã biết cách lập luận.
+
+Thường dùng cả hai: chặn dưới cho biết cần bao nhiêu vòng, phép đo cho biết bản rút gọn vòng thực sự yếu tới đâu.
+
+## Từng công cụ
+
+### S-box: DDT, LAT và PROPERTIES
+- **Dựa trên:** Biham và Shamir (1991), Matsui (1993), Nyberg (1993).
+- **Vào:** bảng S-box 8 tới 256 phần tử.
+- **Ra:** DDT, LAT, độ đồng đều vi sai, độ phi tuyến, bậc đại số, branch number vi sai và tuyến tính, số điểm bất động.
+- **Giới hạn:** chưa nhận S-box n bit sang m bit khác nhau, như S-box 6 sang 4 bit của DES.
+- **Thời gian:** tức thì.
+- **Đáng tin:** số chính xác, không lấy mẫu.
+
+### Matrix
+- **Dựa trên:** branch number trong wide trail của Daemen và Rijmen (2002).
+- **Giới hạn:** branch number chỉ tính với ma trận tối đa 8 hàng.
+- **Đang thiếu:** mới kiểm trên MixColumns của AES.
+
+### Check Decryption
+- **Dựa trên:** phép thử trực tiếp, không phải phương pháp thám mã.
+- **Giới hạn:** tối đa 100.000 lần thử. Đạt mọi lần thử không phải là chứng minh.
+
+### Diffusion Test
+- **Dựa trên:** SAC của Webster và Tavares (1985), tính đầy đủ của Kam và Davida (1979).
+- **Giới hạn:** input và output tối đa 64 byte, 64 vòng đầu, tối đa 1.000 mẫu cho mỗi bit.
+- **Đáng tin:** "khuếch tán hết" không bao giờ báo sớm, vì mỗi ảnh hưởng thấy được là có thật. Nhưng với ít mẫu, một cặp bit ít khi ảnh hưởng nhau có thể bị bỏ sót, nên vòng khuếch tán hết có thể bị báo muộn.
+- **Đang thiếu:** mới kiểm trên AES; chưa có thời gian đo.
+
+### Differential Test
+- **Dựa trên:** Biham và Shamir (1991); Lai, Massey và Murphy (1991).
+- **Giới hạn:** tối đa 1.000.000 cặp; `Every input` cho input tối đa 16 bit; `expected` phải khớp cả output.
+- **Đáng tin:** xác suất là trung bình trên nhiều khóa ngẫu nhiên.
+- **Đang thiếu:** chưa tự báo khi kết quả chỉ là nhiễu (hiệu đứng đầu chỉ xuất hiện một hai lần); mới kiểm trên Heys; chưa có thời gian đo.
+
+### Linear Test
+- **Dựa trên:** Matsui (1993).
+- **Giới hạn:** tối đa 1.000.000 mẫu và 100 khóa.
+- **Đáng tin:** với một khóa, `within noise` đánh dấu đúng độ lệch quá nhỏ.
+- **Đang thiếu:** với nhiều khóa, `average |bias|` có mức nền khoảng 0,4/√samples mà không được đánh dấu là nhiễu; đại lượng chuẩn cho nhiều khóa là ELP (Nyberg 1994), chưa có. Mới kiểm trên Heys.
+
+### Last Round Attack
+- **Dựa trên:** Biham và Shamir (1991), Algorithm 2 của Matsui (1993), theo cách trình bày của Heys (2002).
+- **Giới hạn:** đoán tối đa 16 bit khóa; các bit không đoán luôn bằng 0.
+- **Thời gian:** đoán 8 bit với 500 cặp khoảng 4 giây trên máy 4 nhân, 5.000 cặp khoảng 40 tới 50 giây. Mỗi bit đoán thêm làm thời gian gấp đôi.
+- **Đang thiếu:** chưa báo khi phần được kiểm còn phụ thuộc vào bit khóa không đoán, hay khi nhiều khóa cùng điểm; chậm vì mỗi lần chạy nhóm lại chép cả nhóm; mới kiểm trên Heys.
+
+### Integral Test
+- **Dựa trên:** Daemen, Knudsen và Rijmen (1997); Knudsen và Wagner (2002).
+- **Giới hạn:** phần tử 4 hoặc 8 bit; tối đa 16 bit active, tức 2^16 lần chạy nhóm.
+- **Đang thiếu:** chỉ chạy một lần với một khóa, nên một phần tử có thể ra `B` do tình cờ (1/16 với 4 bit, 1/256 với 8 bit); chưa nhận phần tử cỡ khác như 5 bit hay 16 bit; mới kiểm trên AES.
+
+### Active S-boxes
+- **Dựa trên:** wide trail của Daemen và Rijmen (2002).
+- **Vào:** một nhóm lặp `N times` với Previous Round kiểu State.
+- **Đọc được:** S-box rộng đúng bằng một phần tử, Permutation dời phần tử, Matrix, XOR với khóa. Mọi vòng phải giống nhau. State tối đa 20 phần tử.
+- **Không đọc được:** hoán vị bit (như PRESENT và Heys), Feistel, ARX, node Function và các node tuyến tính khác như xoay bit. Node báo rõ node nào không đọc được.
+- **Đáng tin:** là chặn dưới đúng cho mọi đường đi khi S-box khả nghịch.
+- **Đang thiếu:** chưa tự kiểm S-box có khả nghịch không; mới kiểm trên AES. Tìm kiếm theo từng bit cho mọi thuật toán là một bước sau.

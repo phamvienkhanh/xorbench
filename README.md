@@ -2,7 +2,7 @@
 
 Công cụ mật mã trực quan dạng node-based. Xem [docs/SPEC](docs/SPEC).
 
-Cơ chế và cách dùng từng công cụ phân tích: [docs/huong-dan-phan-tich.md](docs/huong-dan-phan-tich.md).
+Hướng dẫn chi tiết các công cụ phân tích: [phamvienkhanh.github.io/xorbench](https://phamvienkhanh.github.io/xorbench/), nội dung nằm trong [tutorial/](tutorial/).
 
 ## Cài thư viện phụ thuộc
 

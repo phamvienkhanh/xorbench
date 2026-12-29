@@ -81,7 +81,7 @@ XorBench is a node-based desktop toolkit for **designing and analysing ciphers**
 
 ## Analysis tools
 Every analysis tool, new or changed, must meet the user's five principles (29/12/2026). A proposal says how it meets each one.
-1. **Established method:** name the paper or method it follows; the guide `docs/huong-dan-phan-tich.md` explains the mechanism the same way and lists the source.
+1. **Established method:** name the paper or method it follows; the tutorial site (`tutorial/`, built with MkDocs) explains the mechanism the same way and lists the source.
 2. **General:** read the structure only from the nodes the user connects. No code path for one cipher (AES, PRESENT, Heys SPN); named ciphers are test cases only. When a structure cannot be read, say which node and why.
 3. **Accurate:** unit tests match published numbers on at least two different ciphers. The tool says clearly when a result is only noise or chance, and when the input does not meet the method's assumptions.
 4. **Performance:** a target running time for the usual problem size, written in the step, and a benchmark that keeps it.
@@ -96,4 +96,5 @@ Every analysis tool, new or changed, must meet the user's five principles (29/12
 - While working: `bash local/check.sh quick interact99` runs the debug build, the unit tests and only the named simulations.
 - Once before a commit: `bash local/verify.sh "title" "body"` runs everything (debug, release, all simulations) and commits only if it passes. It does not push.
 - New simulation: `python3 -I local/sims/new.py interactNN`. See `local/README.md` for the other tools.
-- Never commit anything from `build/`.
+- Never commit anything from `build/` or `site/`.
+- Tutorial: `mkdocs build` must pass (strict) after editing `tutorial/` or `mkdocs.yml`.
