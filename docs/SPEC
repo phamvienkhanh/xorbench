@@ -1637,3 +1637,15 @@ Việc cần làm:
 Tiêu chí hoàn thành:
 - `mkdocs build --strict` không lỗi, không cảnh báo.
 - mọi số liệu giữ nguyên như tài liệu cũ, vốn lấy từ kết quả chạy thật của app.
+
+## Bước 155: ghi nguồn cho từng công cụ
+- đã làm cùng Bước 161: mỗi trang công cụ có dòng "Dựa trên", site có trang tài liệu tham khảo.
+
+## Bước 156: project có XOR giữa State và bytes không mở lại được
+Việc cần làm:
+- unit test tái hiện: XOR nhận State và bytes, nối ra port state, rồi nối lại dây State. Dây ra port state đứng trước dây State trong file, nên lúc nạp XOR chưa biết mình ra State và báo `invalid link`.
+- khi nạp, dây chưa nối được thì thử lại sau khi các dây khác đã nối, tới khi không nối thêm được dây nào mới báo lỗi.
+- tài liệu bỏ lời cảnh báo về lỗi này.
+
+Tiêu chí hoàn thành:
+- unit test trên đạt; các project mẫu và các test lưu, nạp cũ vẫn đạt.

@@ -34,7 +34,7 @@ Bài của Heys có vòng cuối gồm XOR khóa, S-box, rồi XOR thêm một k
 2. Nối output của `Three rounds` vào một node XOR cùng khóa thứ nhất, rồi vào một node S-box dùng bảng `Heys tutorial`, rồi vào một XOR cùng khóa thứ hai. Nối XOR cuối ra một node Hex, để nhóm có output.
 3. Chọn `Three rounds`, hai XOR và S-box, nhấn `Ctrl+G`. Đặt tên nhóm là `Cipher`.
 
-Nên đưa khóa qua node State như trên thay vì nối thẳng Hex vào XOR. Hiện app có lỗi: project có XOR giữa State và bytes nối ra port State đôi khi lưu xong không mở lại được.
+Có thể nối thẳng Hex vào XOR, nhưng đưa khóa qua node State như trên thì dễ đọc hơn, vì khóa hiện theo từng phần tử 4 bit.
 
 ## 6. Dựng nhóm lùi một vòng
 1. Thêm hai node State cùng hình dạng: một cho bản mã (giá trị bất kỳ), một cho khóa đoán. Gõ `7a3c` vào khóa đoán để báo cáo cho biết khóa thật đứng thứ mấy.

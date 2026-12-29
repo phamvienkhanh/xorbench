@@ -583,8 +583,37 @@ void testSettings()
 
 }  // namespace
 
+// XOR giữa State và bytes nối ra port state: kiểu của XOR chỉ biết sau khi tính, nạp lại vẫn phải nối được.
+void testStateXorSaved()
+{
+    const auto& types = builtinNodes();
+    Project project;
+    const auto place = [&](const char* name) {
+        const int type = typeNamed(name);
+        const NodeId id = project.graph.add(types[type].make());
+        project.nodes.push_back({id, type, 0, 0});
+        return id;
+    };
+    const NodeId state = place("State");
+    const NodeId key = place("Hex");
+    const NodeId gate = place("XOR");
+    const NodeId box = place("S-box");
+    project.graph.find(key)->setLocal(0, Bytes(16, 0x11));
+    CHECK(project.graph.connect(key, 0, gate, 0));
+    CHECK(project.graph.connect(state, 0, gate, 1));
+    evaluate(project.graph);
+    CHECK(project.graph.connect(gate, 0, box, 0));
+    // Nối lại dây State: dây ra port state giờ đứng trước dây State trong file.
+    project.graph.disconnect(gate, 1);
+    CHECK(project.graph.connect(state, 0, gate, 1));
+
+    Project loaded = importProject(exportProject(project, types), types);
+    CHECK(loaded.graph.links().size() == 3);
+}
+
 void projectTests()
 {
+    testStateXorSaved();
     testSamples();
     testLooksLikeProject();
     testProject();

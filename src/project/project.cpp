@@ -306,6 +306,7 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
     std::map<NodeId, NodeId> groupOf;
     for (const ProjectNode& node : project.nodes)
         groupOf[node.id] = node.group;
+    std::vector<Link> pending;
     for (const json& item : root.at("links")) {
         const NodeId from = ids.at(item.at("from").get<int>());
         const NodeId to = ids.at(item.at("to").get<int>());
@@ -318,7 +319,15 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
             indexOf(project.graph.find(from)->outputs(), item.at("output").get<std::string>(), &OutputPort::name);
         const int input =
             indexOf(project.graph.find(to)->inputs(), item.at("input").get<std::string>(), &InputPort::name);
-        if (project.graph.linkTo(to, input) != nullptr || !project.graph.connect(from, output, to, input))
+        if (std::any_of(pending.begin(), pending.end(), [&](const Link& link) { return link.to == to && link.toPort == input; }))
+            fail("invalid link");
+        pending.push_back({from, output, to, input});
+    }
+    // Kiểu của XOR và các node theo kiểu dây chỉ biết khi dây vào đã nối, nên dây chưa nối được thì thử lại sau.
+    while (!pending.empty()) {
+        const std::size_t before = pending.size();
+        std::erase_if(pending, [&](const Link& link) { return project.graph.connect(link.from, link.fromPort, link.to, link.toPort); });
+        if (pending.size() == before)
             fail("invalid link");
     }
     for (const json& item : root.value("watched", json::array())) {
