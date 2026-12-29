@@ -138,10 +138,16 @@ void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
     if (dynamic_cast<ActiveSboxesNode*>(&node) != nullptr) {
         drawGroupCombo(id, node, ActiveSboxesNode::Group, "Group of one round, repeated N times");
         ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
-        ImGui::TextWrapped("Reads the round from Previous Round back to its \"next\" input: S-box and Matrix, and any other node that only moves "
-                           "elements or adds a value such as a key, found by trying it on a few states. "
-                           "It counts whole elements, as in the wide trail strategy: the S-box must be invertible and as wide as an element. "
-                           "The count is a lower bound for every trail, it does not run the group.");
+        if (node.choices()[ActiveSboxesNode::Count].selected == ActiveSboxesNode::WholeElements)
+            ImGui::TextWrapped("Reads the round from Previous Round back to its \"next\" input: S-box and Matrix, and any other node that only moves "
+                               "elements or adds a value such as a key, found by trying it on a few states. "
+                               "It counts whole elements, as in the wide trail strategy: the S-box must be invertible and as wide as an element. "
+                               "The count is a lower bound for every trail, it does not run the group.");
+        else
+            ImGui::TextWrapped("Reads one S-box layer per round; every other node must be linear over bits plus a constant, such as a bit "
+                               "permutation, Matrix or XOR with a key, found by trying each bit. Then it searches bit by bit for the fewest active "
+                               "S-boxes (branch and bound, after Matsui). Exact for the count, but it can take long for many rounds or 8 bit S-boxes: "
+                               "the progress bar shows each round, and you can cancel.");
         ImGui::PopStyleColor();
         return;
     }

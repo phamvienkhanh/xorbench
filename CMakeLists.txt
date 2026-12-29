@@ -40,6 +40,7 @@ add_library(xorbench_core STATIC
     src/core/group_end.cpp
     src/core/round.cpp
     src/core/matrix.cpp
+    src/core/bit_trails.cpp
     src/core/sbox.cpp
     src/core/group_test.cpp
     src/core/state.cpp

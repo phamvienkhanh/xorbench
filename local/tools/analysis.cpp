@@ -109,6 +109,20 @@ int main()
         node.setNumber(ActiveSboxesNode::Group, aes.group);
         measure("Active S-boxes, AES layers 4 rounds", aes.bench, node, 1);
     }
+    {
+        PresentGroup present(9);
+        Node& node = *present.graph.find(present.bench.add("Active S-boxes"));
+        node.setNumber(ActiveSboxesNode::Group, present.group);
+        node.setChoice(ActiveSboxesNode::Count, ActiveSboxesNode::Bits);
+        measure("Active S-boxes by bits, PRESENT 9 rounds", present.bench, node, 10);
+    }
+    {
+        GiftGroup gift(9);
+        Node& node = *gift.graph.find(gift.bench.add("Active S-boxes"));
+        node.setNumber(ActiveSboxesNode::Group, gift.group);
+        node.setChoice(ActiveSboxesNode::Count, ActiveSboxesNode::Bits);
+        measure("Active S-boxes by bits, GIFT-64 9 rounds", gift.bench, node, 10);
+    }
     std::printf(slow == 0 && failures == 0 ? "all within target\n" : "%d slow, %d failed checks\n", slow, failures);
     return slow == 0 && failures == 0 ? 0 : 1;
 }

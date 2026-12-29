@@ -16,7 +16,7 @@ Mọi công cụ đều **tổng quát**: chúng đọc thuật toán từ các 
 | [Linear Test](cong-cu/linear.md) | một xấp xỉ tuyến tính lệch bao nhiêu | có | bất kỳ, kể cả Function | Heys, PRESENT |
 | [Last Round Attack](cong-cu/last-round-attack.md) | tìm được khóa vòng cuối không, với bao nhiêu dữ liệu | có | bất kỳ, bạn tự dựng nhóm lùi một vòng | Heys, PRESENT |
 | [Integral Test](cong-cu/integral.md) | còn tổng XOR bằng 0 tới vòng nào | có | bất kỳ; phần tử 1 tới 8 hoặc 16 bit | AES, PRESENT |
-| [Active S-boxes](cong-cu/active-sboxes.md) | cần bao nhiêu vòng để chặn mọi đường đi vi sai và tuyến tính | không, đọc cấu trúc | SPN hướng phần tử: S-box, Matrix, và mọi node chỉ dời phần tử hoặc cộng khóa | AES, LED |
+| [Active S-boxes](cong-cu/active-sboxes.md) | cần bao nhiêu vòng để chặn mọi đường đi vi sai và tuyến tính | không, đọc cấu trúc | SPN: theo phần tử (S-box, Matrix, node dời phần tử hoặc cộng khóa), hoặc theo bit (một S-box, lớp tuyến tính trên GF(2) bất kỳ) | AES, LED, PRESENT, GIFT-64 |
 
 "Chạy nhóm" nghĩa là công cụ đo bằng dữ liệu thật trên bản sao của nhóm, nên dùng được với mọi cách dựng, kể cả node Function. Công cụ không chạy nhóm thì phải đọc được cấu trúc, nên chỉ nhận một số loại node.
 
@@ -83,12 +83,13 @@ Thường dùng cả hai: chặn dưới cho biết cần bao nhiêu vòng, phé
 - **Đã kiểm:** AES, một byte active: mọi byte balanced sau 3 vòng. PRESENT, một nibble active, phần tử 1 bit: mọi bit balanced sau vòng 4, tức 3,5 vòng của Z'aba và cộng sự (2008), vì nửa vòng cuối chỉ là lớp bit.
 
 ### Active S-boxes
-- **Dựa trên:** wide trail của Daemen và Rijmen (2002).
+- **Dựa trên:** wide trail của Daemen và Rijmen (2002); đếm theo bit theo tìm kiếm có cắt nhánh của Matsui (1994).
 - **Vào:** một nhóm lặp `N times` với Previous Round kiểu State.
 - **Đọc được:** S-box khả nghịch rộng đúng bằng một phần tử, Matrix, và mọi node chỉ dời phần tử hoặc cộng thêm một giá trị (nhận ra bằng cách thử, nên Function làm ShiftRows cũng được). Mọi vòng phải giống nhau. State tối đa 20 phần tử.
-- **Không đọc được:** hoán vị bit (như PRESENT và Heys), Feistel, ARX, và lớp trộn không dựng bằng Matrix. Node báo rõ node nào không đọc được.
+- **Đếm theo bit (`Count` là `Bits`):** một S-box mỗi vòng, mọi node khác tuyến tính trên GF(2) (nhận ra bằng cách thử từng bit), state tối đa 128 bit. Số đếm là chính xác.
+- **Không đọc được:** Feistel, ARX; đếm theo phần tử thì không đọc hoán vị bit và lớp trộn không dựng bằng Matrix. Node báo rõ node nào không đọc được.
 - **Trả lời thẳng:** vòng đầu tiên mà mọi đường đi vi sai và tuyến tính khó hơn dò hết các khối.
-- **Thời gian:** AES 4 vòng: dưới 0,2 giây.
+- **Thời gian:** AES 4 vòng theo phần tử: dưới 0,2 giây. Theo bit, PRESENT và GIFT-64 9 vòng: vài giây (xem bài đo).
 - **Đáng tin:** là chặn dưới đúng cho mọi đường đi; S-box không khả nghịch thì báo lỗi.
-- **Đã kiểm:** AES và LED, mỗi cái 25 S-box hoạt động sau 4 vòng như bài báo.
-- **Đang thiếu:** tìm kiếm theo từng bit cho mọi thuật toán là một bước sau.
+- **Đã kiểm:** AES và LED, mỗi cái 25 S-box hoạt động sau 4 vòng như bài báo. Theo bit: PRESENT 1, 2, 4, 6, 10 (vi sai); GIFT-64 vi sai 1, 2, 3, 5, 7, 10 và tuyến tính 1, 2, 3, 5, 7, 9.
+- **Đang thiếu:** số đếm chưa cho xác suất đường đi tốt nhất (cần tìm theo trọng số, như Matsui), nên với PRESENT tuyến tính chặn còn lỏng.

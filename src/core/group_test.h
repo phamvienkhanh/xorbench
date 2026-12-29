@@ -232,6 +232,8 @@ class ActiveSboxesNode : public GroupTestNode {
 public:
     enum { Group, Seed };
     enum { Report, Active };
+    enum { Count };                  // choice
+    enum { WholeElements, Bits };  // các giá trị của Count
 
     ActiveSboxesNode();
     const std::vector<int>& groupNumbers() const override;

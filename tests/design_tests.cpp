@@ -618,6 +618,24 @@ struct PresentGroup : SpnGroup {
     explicit PresentGroup(int rounds) : SpnGroup(rounds, 16, 1, "", unhex("0123456789abcdef")) {}
 };
 
+// GIFT-64 (Banik và cộng sự, CHES 2017): S-box GS và lớp bit P64, cũng đánh số bit từ bit thấp nhất. Một khóa cho mọi vòng.
+struct GiftGroup : SpnGroup {
+    explicit GiftGroup(int rounds) : SpnGroup(rounds, 16, 1, giftLayer().c_str(), unhex("0123456789abcdef"))
+    {
+        graph.find(box)->setLocal(1, unhex("1a4c6f392db7508e"));
+        graph.find(bits)->setChoice(1, 1);  // bảng ghi chỗ mỗi bit đi tới
+        graph.find(bits)->setChoice(3, 1);  // bit 0 là bit thấp nhất
+    }
+
+    static std::string giftLayer()
+    {
+        std::string table;
+        for (int i = 0; i < 64; ++i)
+            table += std::to_string(4 * (i / 16) + 16 * ((3 * (i % 16 / 4) + i % 4) % 4) + i % 4) + " ";
+        return table;
+    }
+};
+
 // State 64 bit của PRESENT viết thành 8 byte, byte đầu chứa các bit cao nhất; bit 0 là bit thấp nhất như trong bài báo.
 Bytes presentWord(std::uint64_t word)
 {
@@ -1197,6 +1215,17 @@ void testActiveSboxes()
     finishRepeats(graph, bench.placed);
     CHECK(node.error().find("moves bits") != std::string::npos);
 
+    // Đếm theo bit: lớp không tuyến tính trên GF(2) thì báo lỗi kèm tên node.
+    node.setChoice(ActiveSboxesNode::Count, ActiveSboxesNode::Bits);
+    const NodeId nonlinear = function("S-box");
+    graph.disconnect(rows, 0);
+    CHECK(graph.connect(box, 0, nonlinear, 0) && graph.connect(nonlinear, 0, rows, 0));
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().find("is not linear over bits") != std::string::npos);
+    graph.disconnect(rows, 0);
+    CHECK(graph.connect(box, 0, rows, 0));
+    node.setChoice(ActiveSboxesNode::Count, ActiveSboxesNode::WholeElements);
+
     // LED: S-box 4 bit, ShiftRows và MixColumnsSerial trên GF(2^4). Cũng 25 S-box hoạt động sau 4 vòng (bài báo LED).
     graph.find(rows)->setChoice(0, 0);
     for (const NodeId id : {start, key})
@@ -1208,6 +1237,54 @@ void testActiveSboxes()
     std::printf("LED: %s %s\n", node.error().c_str(), node.status().c_str());
     CHECK(node.error().empty() && toString(node.outputValue(A::Active)) == "25");
     CHECK(node.status().starts_with("At least 25 active S-boxes in 4 rounds, so a differential trail has p at most 2^-50"));
+}
+
+// Đếm theo từng bit, khớp số đã công bố: PRESENT (Bogdanov và cộng sự 2007), GIFT-64 (Banik và cộng sự 2017, bảng số S-box hoạt động).
+void testActiveBits()
+{
+    using A = ActiveSboxesNode;
+    const auto count = [](SpnGroup& spn) {
+        Node& node = *spn.graph.find(spn.bench.add("Active S-boxes"));
+        node.setNumber(A::Group, spn.group);
+        node.setChoice(A::Count, A::Bits);
+        const auto start = std::chrono::steady_clock::now();
+        finishRepeats(spn.graph, spn.bench.placed);
+        std::printf("%s (%.2f s)\n%s", node.error().c_str(), std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(),
+                    toString(node.outputValue(A::Report)).c_str());
+        return &node;
+    };
+    const auto rows = [](const Node& node, const std::vector<std::pair<int, int>>& expected) {
+        const std::string report = toString(node.outputValue(A::Report));
+        bool all = node.error().empty();
+        for (std::size_t r = 0; r < expected.size(); ++r) {
+            char line[64];
+            std::snprintf(line, sizeof line, "\n%5zu  %12d", r + 1, expected[r].first);
+            const std::size_t at = report.find(line);
+            all = all && at != std::string::npos;
+            if (at != std::string::npos && expected[r].second > 0) {
+                std::snprintf(line, sizeof line, "  %6d  ", expected[r].second);
+                all = all && report.find(line, at) < report.find('\n', at + 1);
+            }
+        }
+        return all;
+    };
+    PresentGroup present(5);
+    const Node& onPresent = *count(present);
+    // Tuyến tính: PRESENT có đường đi một S-box mỗi vòng (bit đơn sang bit đơn), nên số đếm tuyến tính là 1 mỗi vòng.
+    CHECK(rows(onPresent, {{1, 1}, {2, 2}, {4, 3}, {6, 4}, {10, 5}}) && toString(onPresent.outputValue(A::Active)) == "10");
+    CHECK(onPresent.status() == "At least 10 active S-boxes in 5 rounds, so a differential trail has p at most 2^-20");
+
+    GiftGroup gift(6);
+    const Node& onGift = *count(gift);
+    CHECK(rows(onGift, {{1, 1}, {2, 2}, {3, 3}, {5, 5}, {7, 7}, {10, 9}}));
+
+    // Hai lớp S-box trong một vòng thì chưa đọc được.
+    const NodeId second = addInside(present.bench, present.group, "S-box");
+    static_cast<TableNode&>(*present.graph.find(second)).usePreset(1);
+    present.graph.disconnect(present.bits, 0);
+    CHECK(present.graph.connect(present.box, 0, second, 0) && present.graph.connect(second, 0, present.bits, 0));
+    finishRepeats(present.graph, present.bench.placed);
+    CHECK(onPresent.error().find("are both S-box layers") != std::string::npos);
 }
 
 void testMatrix()
@@ -1281,5 +1358,6 @@ void designTests()
     testLastRoundAttack();
     testIntegral();
     testActiveSboxes();
+    testActiveBits();
     testMatrix();
 }

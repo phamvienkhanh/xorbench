@@ -1726,3 +1726,23 @@ Việc cần làm:
 Tiêu chí hoàn thành:
 - unit test: PRESENT với số mẫu mặc định khuếch tán hết sau 3 vòng; nhóm chỉ XOR khóa ghi `No full diffusion seen in 100 samples`.
 - bài đo Diffusion Test (AES 3 vòng, 100 mẫu) vẫn dưới 1 giây.
+
+## Bước 152 (làm, 29/12/2026): S-box hoạt động theo từng bit
+Duyệt 29/12/2026. Câu hỏi trả lời: với thuật toán có lớp tuyến tính trộn bit (hoán vị bit, ma trận nhị phân), cần bao nhiêu vòng để mọi đường đi vi sai và tuyến tính đủ khó. Đếm theo phần tử ở Bước 151 không đọc được các thuật toán này.
+
+Việc cần làm:
+- `Active S-boxes` có lựa chọn `Count`: `Whole elements` (wide trail như cũ, mặc định) hoặc `Bits` (tìm kiếm theo từng bit).
+- `Bits`: mỗi vòng có đúng một node S-box (S-box khả nghịch, rộng bằng một phần tử). Mọi node khác của vòng, kể cả Matrix, Permutation, XOR và Function, được đọc thành một ánh xạ affine trên GF(2) bằng cách cho từng bit đơn vị đi qua, rồi kiểm lại với vài state ngẫu nhiên; không affine thì báo lỗi kèm tên node. Các ánh xạ ghép thành một ma trận nhị phân M; M không khả nghịch thì báo lỗi.
+- tìm kiếm có cắt nhánh theo Matsui (1994): số S-box hoạt động ít nhất B(r) tính lần lượt r = 1, 2, ...; khi tìm cho r vòng thì cắt nhánh bằng B của số vòng còn lại, và chọn hiệu ra từng S-box một, cắt khi số S-box hoạt động chắc chắn của vòng sau đã quá. Vi sai đi theo DDT khác 0 và M; tuyến tính đi theo LAT khác 0 và (M^-1)^T.
+- state tối đa 128 bit, S-box 3 tới 8 bit. Có thanh tiến độ theo vòng và nút hủy như các công cụ khác.
+- report ghi số S-box hoạt động mỗi vòng cho vi sai và tuyến tính, chặn trên của p và tương quan từ DDT, LAT lớn nhất, và vòng đầu tiên dưới 2^-(cỡ state). Ghi rõ đây là chặn từ số S-box, đường đi thật có thể khó hơn.
+- site: trang Active S-boxes và trang khả năng.
+
+Tiêu chí hoàn thành:
+- unit test, khớp số đã công bố: PRESENT (Bogdanov và cộng sự 2007) vi sai 1, 2, 4, 6, 10 cho 1 tới 5 vòng; GIFT-64 (Banik và cộng sự 2017) vi sai 1, 2, 3, 5, 7, 10 và tuyến tính 1, 2, 3, 5, 7, 9 cho 1 tới 6 vòng. Lỗi rõ với node không affine và với vòng có hai S-box.
+- hiệu năng: bài đo PRESENT và GIFT-64 9 vòng, cả vi sai và tuyến tính, dưới 10 giây mỗi thuật toán (bản release).
+
+Khi làm (Bước 152):
+- bài đo: PRESENT 9 vòng 0,4 giây, GIFT-64 9 vòng 3,3 giây, cả vi sai và tuyến tính (release, 4 luồng không dùng tới vì tìm kiếm chạy một luồng).
+- PRESENT tuyến tính ra 1 S-box mỗi vòng: đúng, vì có đường đi bit đơn sang bit đơn với |tương quan| 2^-2 mỗi S-box. Chặn tính từ ô LAT lớn nhất nên rất lỏng; tìm đường đi theo trọng số (xác suất tốt nhất, Matsui 1994) để một bước sau nếu cần.
+- report và trạng thái dùng chung một hàm với đếm theo phần tử.

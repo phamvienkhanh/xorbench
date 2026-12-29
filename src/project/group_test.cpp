@@ -13,6 +13,7 @@
 #include <sstream>
 #include <thread>
 
+#include "core/bit_trails.h"
 #include "core/evaluator.h"
 #include "core/inspect.h"
 #include "core/round.h"
@@ -1421,8 +1422,180 @@ std::vector<int> fewestActive(const std::vector<Layer>& layers, int words, std::
     return result;
 }
 
+// Bảng số S-box hoạt động theo vòng, thêm vào report; trả về dòng trạng thái. probability, correlation: log2 lớn nhất qua một S-box.
+std::string activeReport(const std::vector<int>& differential, const std::vector<int>& linear, double probability, double correlation, int stateBits,
+                         std::int64_t rounds, std::string& report)
+{
+    report += "round  differential  max probability  linear  max correlation\n";
+    for (std::size_t r = 0; r < differential.size(); ++r) {
+        char line[96];
+        std::snprintf(line, sizeof line, "%5zu  %12d  %15s  %6d  %15s\n", r + 1, differential[r],
+                      ("2^" + std::to_string(static_cast<int>(std::lround(differential[r] * probability)))).c_str(), linear[r],
+                      ("2^" + std::to_string(static_cast<int>(std::lround(linear[r] * correlation)))).c_str());
+        report += line;
+    }
+    // Cần bao nhiêu vòng để mọi đường đi khó hơn dò hết các khối: p dưới 2^-n, và với tuyến tính, tương quan bình phương dưới 2^-n
+    // (cần khoảng 1/c^2 bản rõ). n là số bit của state.
+    const double block = static_cast<double>(stateBits);
+    const auto enough = [&](const std::vector<int>& active, double log2Each) {
+        for (std::size_t r = 0; r < active.size(); ++r)
+            if (active[r] * log2Each < -block)
+                return static_cast<int>(r) + 1;
+        return 0;
+    };
+    const int safeDifferential = enough(differential, probability);
+    const int safeLinear = enough(linear, 2 * correlation);
+    const auto roundsText = [&](int r) {
+        return r > 0 ? "from round " + std::to_string(r) : "not within the " + std::to_string(rounds) + (rounds == 1 ? " round" : " rounds") + " counted";
+    };
+    const std::string blockText = "2^-" + std::to_string(stateBits);
+    report += "\nEvery differential trail has p below " + blockText + " (the state size) " + roundsText(safeDifferential)
+              + ".\nEvery linear trail has correlation squared below " + blockText + " " + roundsText(safeLinear) + ".\n";
+    const int last = differential.back();
+    return "At least " + std::to_string(last) + " active S-boxes in " + std::to_string(rounds) + (rounds == 1 ? " round" : " rounds")
+           + ", so a differential trail has p at most 2^" + std::to_string(static_cast<int>(std::lround(last * probability)))
+           + (safeDifferential > 0 ? ", below " + blockText + " from round " + std::to_string(safeDifferential) : "");
+}
+
+// Mỗi node của vòng, với input nhận state và output đưa state đi tiếp.
+struct RoundStep {
+    NodeId id;
+    int input;
+    int output;
+};
+
+// Một node không phải S-box, đọc theo từng bit: g(x) = f(x) ^ f(0) phải tuyến tính trên GF(2). columns[i] là g của bit đơn vị i.
+// Bit i là bit i % b (tính từ bit thấp) của phần tử i / b.
+std::string probeLinear(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, NodeId id, int port, int output,
+                        const StateShape& shape, std::vector<TrailBits>& columns)
+{
+    const int width = shape.bits;
+    const int n = shape.size() * width;
+    const auto toBits = [&](const Bytes& data) {
+        TrailBits bits{};
+        for (int i = 0; i < n; ++i)
+            if ((stateElement(shape, data, i / width) >> (i % width) & 1) != 0)
+                bits[static_cast<std::size_t>(i / 64)] |= std::uint64_t{1} << (i % 64);
+        return bits;
+    };
+    constexpr int checks = 3;
+    std::vector<Bytes> states(static_cast<std::size_t>(1 + n + checks), Bytes(shape.bytes()));
+    for (int i = 0; i < n; ++i)
+        setStateElement(shape, states[static_cast<std::size_t>(1 + i)], i / width, std::uint64_t{1} << (i % width));
+    std::mt19937_64 random(0x5eed);
+    const std::uint64_t full = width == 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << width) - 1;
+    for (int k = 0; k < checks; ++k)
+        for (int e = 0; e < shape.size(); ++e)
+            setStateElement(shape, states[static_cast<std::size_t>(1 + n + k)], e, random() & full);
+    std::vector<Bytes> results;
+    if (std::string error = probeNode(graph, placed, types, id, port, output, shape, states, results); !error.empty())
+        return error;
+    const TrailBits zero = toBits(results[0]);
+    const auto moved = [&](std::size_t k) {
+        TrailBits bits = toBits(results[k]);
+        bits[0] ^= zero[0];
+        bits[1] ^= zero[1];
+        return bits;
+    };
+    columns.clear();
+    for (int i = 0; i < n; ++i)
+        columns.push_back(moved(static_cast<std::size_t>(1 + i)));
+    for (int k = 0; k < checks; ++k) {
+        const TrailBits in = toBits(states[static_cast<std::size_t>(1 + n + k)]);
+        TrailBits sum{};
+        for (int i = 0; i < n; ++i)
+            if ((in[static_cast<std::size_t>(i / 64)] >> (i % 64) & 1) != 0) {
+                sum[0] ^= columns[static_cast<std::size_t>(i)][0];
+                sum[1] ^= columns[static_cast<std::size_t>(i)][1];
+            }
+        if (sum != moved(static_cast<std::size_t>(1 + n + k)))
+            return "\"" + nameOf(graph, id) + "\" is not linear over bits (plus a constant such as a key). Counting bit by bit reads one S-box layer "
+                   "and layers that are linear over bits, such as bit permutations, Matrix and XOR with a key";
+    }
+    return {};
+}
+
+// Active S-boxes theo từng bit: một lớp S-box, các node khác ghép thành một ma trận nhị phân.
+GroupTestRun countBits(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, const std::vector<RoundStep>& chain,
+                       const StateShape& shape, std::int64_t rounds)
+{
+    const int n = shape.size() * shape.bits;
+    BitRound round{{}, shape.size(), {}};
+    for (int i = 0; i < n; ++i) {
+        TrailBits unit{};
+        unit[static_cast<std::size_t>(i / 64)] = std::uint64_t{1} << (i % 64);
+        round.columns.push_back(unit);
+    }
+    std::string sboxName;
+    std::string key = "bits " + std::to_string(rounds) + " " + shape.text() + (shape.byColumns ? "c" : "") + (shape.little ? "l" : "");
+    for (const auto& [id, input, out] : chain) {
+        const Node& box = *graph.nodes().at(id);
+        const std::string name = nameOf(graph, id);
+        if (box.bypassed())
+            continue;
+        if (box.title() == "S-box") {
+            if (!sboxName.empty())
+                return {"\"" + sboxName + "\" and \"" + name + "\" are both S-box layers. Counting bit by bit reads rounds with one S-box layer"};
+            sboxName = name;
+            if (!readSbox(box.inputValue(1), round.box).empty())
+                return {"\"" + name + "\" has no valid table"};
+            if (box.toggles()[0].on) {
+                Sbox inverse;
+                if (!invertSbox(round.box, inverse).empty())
+                    return {"\"" + name + "\" is not invertible"};
+                round.box = inverse;
+            }
+            if (sboxBits(round.box) != shape.bits)
+                return {"\"" + name + "\" is a " + std::to_string(sboxBits(round.box)) + " bit S-box, but the state has elements of " + std::to_string(shape.bits)
+                        + " bits. Use elements as wide as the S-box"};
+            Sbox inverse;
+            if (!invertSbox(round.box, inverse).empty())
+                return {"\"" + name + "\" is not invertible, so a nonzero difference can become zero and this count is no lower bound"};
+            key += " s" + hexText(round.box);
+            continue;
+        }
+        std::vector<TrailBits> layer;
+        if (std::string error = probeLinear(graph, placed, types, id, input, out, shape, layer); !error.empty())
+            return {error};
+        // Ghép: các cột hiện có đi tiếp qua lớp này.
+        for (TrailBits& column : round.columns) {
+            TrailBits next{};
+            for (int i = 0; i < n; ++i)
+                if ((column[static_cast<std::size_t>(i / 64)] >> (i % 64) & 1) != 0) {
+                    next[0] ^= layer[static_cast<std::size_t>(i)][0];
+                    next[1] ^= layer[static_cast<std::size_t>(i)][1];
+                }
+            column = next;
+        }
+    }
+    if (sboxName.empty())
+        return {"The round has no S-box"};
+    // Lớp trước S-box và lớp sau S-box cùng lặp lại, nên ghép chung thành lớp sau S-box: đếm S-box hoạt động không đổi.
+    std::vector<TrailBits> inverse;
+    if (std::string error = invertColumns(round.columns, inverse); !error.empty())
+        return {error + ", so a nonzero difference can vanish and this count is no lower bound"};
+    for (const TrailBits& column : round.columns)
+        key += " " + std::to_string(column[0]) + "." + std::to_string(column[1]);
+    const SboxFacts facts = studySbox(round.box);
+    const double entries = static_cast<double>(round.box.size());
+    const double probability = std::log2(facts.uniformity / entries);
+    const double correlation = facts.linearity == 0 ? -1e9 : std::log2(2.0 * facts.linearity / entries);
+    const auto run = [=](GroupTestProgress& progress) {
+        const std::vector<int> differential = fewestActiveBits(round, rounds, false, progress.repeat, progress.done);
+        const std::vector<int> linear = fewestActiveBits(round, rounds, true, progress.repeat, progress.done);
+        if (progress.repeat.cancel || differential.size() != static_cast<std::size_t>(rounds) || linear.size() != differential.size())
+            return GroupTestResult{};
+        std::string report = "Fewest active S-boxes, searching bit by bit (branch and bound after Matsui 1994). Exact for the count;\n"
+                             "probability and correlation are bounds from the largest DDT and LAT entries, real trails can be weaker.\n";
+        const std::string status = activeReport(differential, linear, probability, correlation, n, rounds, report);
+        return GroupTestResult{"", status, {toBytes(report), toBytes(std::to_string(differential.back()))}};
+    };
+    return {"", key, 2 * rounds, run};
+}
+
 GroupTestRun testActive(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, const GroupTestNode& node)
 {
+    const bool bitLevel = node.choices()[ActiveSboxesNode::Count].selected == ActiveSboxesNode::Bits;
     const auto group = static_cast<NodeId>(*node.numbers()[ActiveSboxesNode::Group].value);
     const RepeatPlan plan = repeatPlan(graph, placed, group);
     if (!plan.error.empty())
@@ -1444,7 +1617,9 @@ GroupTestRun testActive(const Graph& graph, const std::vector<ProjectNode>& plac
     if (!shape)
         return {"Previous Round must carry a state, so the elements are known"};
     const int words = shape->size();
-    if (words > maxWords)
+    if (bitLevel && words * shape->bits > maxTrailBits)
+        return {"The state has " + std::to_string(words * shape->bits) + " bits, counting bit by bit works with at most " + std::to_string(maxTrailBits)};
+    if (!bitLevel && words > maxWords)
         return {"The state has " + std::to_string(words) + " elements, this count works with at most " + std::to_string(maxWords)};
 
     // Đi ngược từ input next của Previous Round về output của nó, qua đúng một đường.
@@ -1458,13 +1633,7 @@ GroupTestRun testActive(const Graph& graph, const std::vector<ProjectNode>& plac
                 return true;
         return false;
     };
-    // Mỗi node của vòng, với input nhận state và output đưa state đi tiếp.
-    struct Step {
-        NodeId id;
-        int input;
-        int output;
-    };
-    std::vector<Step> chain;
+    std::vector<RoundStep> chain;
     const Link* into = graph.linkTo(previous, PreviousRoundNode::next);
     if (into == nullptr)
         return {"Connect the end of the round to \"next\" of Previous Round"};
@@ -1489,6 +1658,9 @@ GroupTestRun testActive(const Graph& graph, const std::vector<ProjectNode>& plac
         at = back->from;
     }
     std::reverse(chain.begin(), chain.end());
+
+    if (bitLevel)
+        return countBits(graph, placed, types, chain, *shape, rounds);
 
     std::vector<Layer> layers;
     std::string key = std::to_string(rounds) + " " + shape->text() + (shape->byColumns ? "c" : "") + (shape->little ? "l" : "");
@@ -1564,36 +1736,9 @@ GroupTestRun testActive(const Graph& graph, const std::vector<ProjectNode>& plac
         if (progress.repeat.cancel)
             return GroupTestResult{};
         std::string report = "Fewest active S-boxes, counting whole elements of " + std::to_string(shape->bits)
-                             + " bits (a lower bound for every trail)\nround  differential  max probability  linear  max correlation\n";
-        for (std::size_t r = 0; r < differential.size(); ++r) {
-            char line[96];
-            std::snprintf(line, sizeof line, "%5zu  %12d  %15s  %6d  %15s\n", r + 1, differential[r],
-                          ("2^" + std::to_string(static_cast<int>(std::lround(differential[r] * probability)))).c_str(), linear[r],
-                          ("2^" + std::to_string(static_cast<int>(std::lround(linear[r] * correlation)))).c_str());
-            report += line;
-        }
-        // Cần bao nhiêu vòng để mọi đường đi khó hơn dò hết các khối: p dưới 2^-n, và với tuyến tính, tương quan bình phương dưới 2^-n
-        // (cần khoảng 1/c^2 bản rõ). n là số bit của state.
-        const double block = static_cast<double>(words * shape->bits);
-        const auto enough = [&](const std::vector<int>& active, double log2Each) {
-            for (std::size_t r = 0; r < active.size(); ++r)
-                if (active[r] * log2Each < -block)
-                    return static_cast<int>(r) + 1;
-            return 0;
-        };
-        const int safeDifferential = enough(differential, probability);
-        const int safeLinear = enough(linear, 2 * correlation);
-        const auto roundsText = [&](int r) {
-            return r > 0 ? "from round " + std::to_string(r) : "not within the " + std::to_string(rounds) + (rounds == 1 ? " round" : " rounds") + " counted";
-        };
-        const std::string blockText = "2^-" + std::to_string(words * shape->bits);
-        report += "\nEvery differential trail has p below " + blockText + " (the state size) " + roundsText(safeDifferential)
-                  + ".\nEvery linear trail has correlation squared below " + blockText + " " + roundsText(safeLinear) + ".\n";
-        const int last = differential.back();
-        const std::string status = "At least " + std::to_string(last) + " active S-boxes in " + std::to_string(rounds) + (rounds == 1 ? " round" : " rounds")
-                                   + ", so a differential trail has p at most 2^" + std::to_string(static_cast<int>(std::lround(last * probability)))
-                                   + (safeDifferential > 0 ? ", below " + blockText + " from round " + std::to_string(safeDifferential) : "");
-        return GroupTestResult{"", status, {toBytes(report), toBytes(std::to_string(last))}};
+                             + " bits (a lower bound for every trail)\n";
+        const std::string status = activeReport(differential, linear, probability, correlation, words * shape->bits, rounds, report);
+        return GroupTestResult{"", status, {toBytes(report), toBytes(std::to_string(differential.back()))}};
     };
     return {"", key, rounds, run};
 }

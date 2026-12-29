@@ -266,7 +266,7 @@ const std::vector<int>& IntegralTestNode::portNumbers(int) const
 }
 
 ActiveSboxesNode::ActiveSboxesNode()
-    : GroupTestNode("Active S-boxes", BodyKind::None, {}, {{"report", ValueType::Text}, {"active", ValueType::Number}}, {}, {},
+    : GroupTestNode("Active S-boxes", BodyKind::None, {}, {{"report", ValueType::Text}, {"active", ValueType::Number}}, {}, {{"Count", {"Whole elements", "Bits"}}},
                     {{"group", -2, ""}, {"seed", -2, "", 1}})
 {
 }
