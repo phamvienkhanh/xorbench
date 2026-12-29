@@ -1595,6 +1595,12 @@ Việc cần làm:
 Tiêu chí hoàn thành:
 - unit test: PRESENT 5 vòng ít nhất 10 S-box hoạt động.
 
+Đổi lại (29/12/2026), theo nguyên tắc ở Bước 154, chưa duyệt để làm:
+- không làm riêng cho PRESENT. Tìm kiếm theo từng bit cho mọi nhóm có một lớp S-box và một lớp tuyến tính trên GF(2) bất kỳ (hoán vị bit, Permutation, Matrix, XOR với khóa).
+- lớp tuyến tính đọc thành ma trận nhị phân bằng cách cho từng bit đơn vị đi qua, nên không cần nhận dạng từng loại node.
+- phương pháp có cơ sở: tìm đường đi tốt nhất có cắt nhánh của Matsui (1994) trên DDT và LAT, hoặc mô hình MILP của Mouha và cộng sự (2011), Sun và cộng sự (2014). Chọn khi tới.
+- kiểm chứng trên ít nhất hai thuật toán: PRESENT 5 vòng ít nhất 10 S-box hoạt động, và một thuật toán hoán vị bit khác có số đã công bố (ví dụ GIFT-64 hoặc RECTANGLE).
+
 ## Bước 153: tài liệu hướng dẫn công cụ phân tích
 Việc cần làm:
 - `docs/huong-dan-phan-tich.md`, tiếng Việt. Mỗi công cụ có: câu hỏi nó trả lời, cơ chế, cách dùng từng bước, cách đọc kết quả và giới hạn.
@@ -1604,3 +1610,15 @@ Việc cần làm:
 
 Tiêu chí hoàn thành:
 - mọi số liệu trong ví dụ lấy từ kết quả chạy thật của app; tên nút và tên port đúng như trong app.
+
+## Bước 154: nguyên tắc cho công cụ phân tích
+Năm nguyên tắc của người dùng (29/12/2026) cho mọi công cụ phân tích, mới hay sửa, kèm tiêu chí kiểm được:
+1. **Có cơ sở:** dựa trên một phương pháp đã công bố. Mỗi công cụ ghi rõ bài báo hay phương pháp nào, và tài liệu hướng dẫn giải thích cơ chế theo đó, có ghi nguồn.
+2. **Tổng quát:** không làm công cụ chỉ phân tích cho một thuật toán cụ thể. Công cụ chỉ đọc cấu trúc từ các node người dùng ghép, không có chỗ nào viết riêng cho AES, PRESENT hay SPN của Heys. Các thuật toán đó chỉ là bài kiểm tra. Không đọc được cấu trúc thì báo node nào và vì sao.
+3. **Chính xác:** unit test khớp số đã công bố trên ít nhất hai thuật toán khác nhau. Công cụ báo rõ khi kết quả chỉ là nhiễu hay tình cờ, và khi đầu vào không thỏa giả thiết của phương pháp.
+4. **Hiệu năng:** mỗi công cụ có thời gian chạy mục tiêu cho cỡ bài thường gặp, ghi trong bước, và có bài đo để giữ mức đó.
+5. **Hữu dụng:** mỗi công cụ trả lời được một câu hỏi thật khi đánh giá thuật toán, ví dụ "cần bao nhiêu vòng để an toàn trước vi sai", và bước ghi rõ câu hỏi đó.
+
+Việc cần làm:
+- ghi năm nguyên tắc vào CLAUDE.md và mục này. Đổi lại Bước 152 thành tìm kiếm theo bit cho mọi thuật toán.
+- rà các công cụ đã có theo từng nguyên tắc, báo chỗ chưa đạt và đề xuất cách sửa. Chỉ sửa tài liệu, chưa đổi code; các bước sửa chờ duyệt.

@@ -79,6 +79,14 @@ XorBench is a node-based desktop toolkit for **designing and analysing ciphers**
 - A research app, not for real data: do not propose key protection such as file permissions, warnings or encrypted projects.
 - Known and left alone for now: Esc does not close menus.
 
+## Analysis tools
+Every analysis tool, new or changed, must meet the user's five principles (29/12/2026). A proposal says how it meets each one.
+1. **Established method:** name the paper or method it follows; the guide `docs/huong-dan-phan-tich.md` explains the mechanism the same way and lists the source.
+2. **General:** read the structure only from the nodes the user connects. No code path for one cipher (AES, PRESENT, Heys SPN); named ciphers are test cases only. When a structure cannot be read, say which node and why.
+3. **Accurate:** unit tests match published numbers on at least two different ciphers. The tool says clearly when a result is only noise or chance, and when the input does not meet the method's assumptions.
+4. **Performance:** a target running time for the usual problem size, written in the step, and a benchmark that keeps it.
+5. **Useful:** it answers a real question when judging a cipher, such as "how many rounds resist differential attacks", and the step says which question.
+
 ## Code
 - Layers: `src/editor` -> `src/core` <- `src/nodes`. `src/core` has no ImGui, OpenSSL or JSON; `src/project` has no ImGui. Do not modify the submodules in `3rd/`.
 - Data that changes often (tables, colours, lists) goes in a `.cpp`, not in a widely included header, so little is rebuilt.
