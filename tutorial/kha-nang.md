@@ -56,28 +56,30 @@ Thường dùng cả hai: chặn dưới cho biết cần bao nhiêu vòng, phé
 ### Differential Test
 - **Dựa trên:** Biham và Shamir (1991); Lai, Massey và Murphy (1991).
 - **Giới hạn:** tối đa 1.000.000 cặp; `Every input` cho input tối đa 16 bit; `expected` phải khớp cả output.
-- **Đáng tin:** xác suất là trung bình trên nhiều khóa ngẫu nhiên.
+- **Đáng tin:** xác suất là trung bình trên nhiều khóa ngẫu nhiên. Số đếm có thể chỉ là tình cờ thì ghi `within noise` (phân phối Poisson, hiệu chỉnh Bonferroni cho hiệu hay gặp nhất).
 - **Thời gian:** Heys 3 vòng, 10.000 cặp: khoảng 0,5 giây.
-- **Đang thiếu:** chưa tự báo khi kết quả chỉ là nhiễu (hiệu đứng đầu chỉ xuất hiện một hai lần); mới kiểm trên Heys.
+- **Đang thiếu:** mới kiểm trên Heys.
 
 ### Linear Test
 - **Dựa trên:** Matsui (1993).
 - **Giới hạn:** tối đa 1.000.000 mẫu và 100 khóa.
 - **Thời gian:** Heys 3 vòng, 10.000 mẫu cho mỗi khóa, 10 khóa: khoảng 3 giây.
-- **Đáng tin:** với một khóa, `within noise` đánh dấu đúng độ lệch quá nhỏ.
-- **Đang thiếu:** với nhiều khóa, `average |bias|` có mức nền khoảng 0,4/√samples mà không được đánh dấu là nhiễu; đại lượng chuẩn cho nhiều khóa là ELP (Nyberg 1994), chưa có. Mới kiểm trên Heys.
+- **Đáng tin:** `within noise` đánh dấu độ lệch quá nhỏ so với số mẫu. Nhiều khóa thì báo `RMS bias` từ ELP (Nyberg 1994), ngưỡng nhiễu theo phân phối chi bình phương.
+- **Đang thiếu:** mới kiểm trên Heys.
 
 ### Last Round Attack
 - **Dựa trên:** Biham và Shamir (1991), Algorithm 2 của Matsui (1993), theo cách trình bày của Heys (2002).
 - **Giới hạn:** đoán tối đa 16 bit khóa; các bit không đoán luôn bằng 0.
 - **Thời gian:** đoán 8 bit với 5.000 cặp vi sai, hay 10.000 bản rõ tuyến tính: khoảng 30 giây. Mỗi bit đoán thêm làm thời gian gấp đôi.
-- **Đang thiếu:** chưa báo khi phần được kiểm còn phụ thuộc vào bit khóa không đoán, hay khi nhiều khóa cùng điểm; mới kiểm trên Heys. Phần lớn thời gian còn lại là chi phí tính lại sơ đồ của mỗi lần chạy nhóm, chưa tối ưu.
+- **Đáng tin:** báo lỗi khi phần được kiểm còn phụ thuộc vào bit khóa không đoán, và báo khi nhiều khóa cùng điểm.
+- **Đang thiếu:** mới kiểm trên Heys. Phần lớn thời gian còn lại là chi phí tính lại sơ đồ của mỗi lần chạy nhóm, chưa tối ưu.
 
 ### Integral Test
 - **Dựa trên:** Daemen, Knudsen và Rijmen (1997); Knudsen và Wagner (2002).
 - **Giới hạn:** phần tử 4 hoặc 8 bit; tối đa 16 bit active, tức 2^16 lần chạy nhóm.
-- **Thời gian:** các lớp AES 4 vòng, 2 byte active (65.536 input): khoảng 2 giây.
-- **Đang thiếu:** chỉ chạy một lần với một khóa, nên một phần tử có thể ra `B` do tình cờ (1/16 với 4 bit, 1/256 với 8 bit); chưa nhận phần tử cỡ khác như 5 bit hay 16 bit; mới kiểm trên AES.
+- **Thời gian:** các lớp AES 4 vòng, 2 byte active (65.536 input, chạy 2 lần): khoảng 3 giây.
+- **Đáng tin:** tự chạy 2 lần (phần tử 8 bit) hoặc 4 lần (4 bit) với phần cố định và khóa khác nhau, nên cơ hội ra `B` do tình cờ còn 2^-16 cho mỗi phần tử.
+- **Đang thiếu:** chưa nhận phần tử cỡ khác như 5 bit hay 16 bit; mới kiểm trên AES.
 
 ### Active S-boxes
 - **Dựa trên:** wide trail của Daemen và Rijmen (2002).
@@ -85,5 +87,5 @@ Thường dùng cả hai: chặn dưới cho biết cần bao nhiêu vòng, phé
 - **Đọc được:** S-box rộng đúng bằng một phần tử, Permutation dời phần tử, Matrix, XOR với khóa. Mọi vòng phải giống nhau. State tối đa 20 phần tử.
 - **Không đọc được:** hoán vị bit (như PRESENT và Heys), Feistel, ARX, node Function và các node tuyến tính khác như xoay bit. Node báo rõ node nào không đọc được.
 - **Thời gian:** AES 4 vòng: dưới 0,2 giây.
-- **Đáng tin:** là chặn dưới đúng cho mọi đường đi khi S-box khả nghịch.
-- **Đang thiếu:** chưa tự kiểm S-box có khả nghịch không; mới kiểm trên AES. Tìm kiếm theo từng bit cho mọi thuật toán là một bước sau.
+- **Đáng tin:** là chặn dưới đúng cho mọi đường đi; S-box không khả nghịch thì báo lỗi.
+- **Đang thiếu:** mới kiểm trên AES. Tìm kiếm theo từng bit cho mọi thuật toán là một bước sau.

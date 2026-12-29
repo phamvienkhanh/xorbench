@@ -35,5 +35,5 @@ round 4  ????????????????  0 of 16 balanced
 - `last balanced round` là vòng cuối còn ít nhất một phần tử không phải `?`. Ở đây là 3, nghĩa là 256 bản rõ đủ để phân biệt AES 3 vòng với ngẫu nhiên.
 
 ## Giới hạn
-- Một phần tử có thể ra `B` do tình cờ, với xác suất 1/256 nếu rộng 8 bit và 1/16 nếu rộng 4 bit. Bấm `New random data` vài lần, và đổi cả khóa. Chỉ tin phần tử nào lần nào cũng `B`.
-- Kết quả đúng với khóa đang nối và phần input giữ nguyên hiện tại. Đây là quan sát, không phải chứng minh.
+- Một phần tử ra `B` do tình cờ với xác suất 1/256 nếu rộng 8 bit và 1/16 nếu rộng 4 bit. Vì vậy node tự chạy nhiều lần: lần đầu với khóa đang nối, các lần sau với phần không active và khóa ngẫu nhiên khác. Phần tử 8 bit chạy 2 lần, 4 bit chạy 4 lần, và một chữ chỉ được giữ khi lần nào cũng đúng. Cơ hội ra `B` giả còn 2^-16 cho mỗi phần tử.
+- Đây là quan sát trên vài khóa, không phải chứng minh.

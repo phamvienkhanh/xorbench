@@ -1668,3 +1668,16 @@ Khi làm:
 - dùng lại bản sao làm Last Round Attack nhanh gấp khoảng 2 lần: unit test 500 cặp từ 5,2 xuống 2,6 giây; cỡ bài hướng dẫn khoảng 30 giây mỗi cách (trước đây khoảng 50). Đo lần đầu: Differential 0,44 s, Linear 2,8 s, Diffusion 0,07 s, Integral 1,6 s, Active S-boxes 0,15 s.
 - mục tiêu dưới 10 giây cho Last Round Attack chưa đạt: phần còn lại là chi phí tính lại sơ đồ mỗi lần chạy nhóm (cập nhật kiểu của dây và port nhóm), cần một bước riêng nếu muốn nhanh hơn.
 - Differential Test ghi chung một chỗ dưới một khóa, nhưng phần đó không đáng kể so với chạy nhóm nên giữ nguyên.
+
+## Bước 158: báo nhiễu và kiểm giả thiết
+Việc cần làm:
+- Differential Test: số đếm nào có thể chỉ là tình cờ thì ghi `within noise`. Với output n bit, mỗi hiệu ra có xác suất 2^-n nên số lần gặp theo phân phối Poisson; coi là tình cờ khi xác suất trên 1/1000. Hiệu hay gặp nhất được chọn trong mọi hiệu nên nhân thêm 2^n (hiệu chỉnh Bonferroni); `expected` thì không.
+- Linear Test nhiều khóa: thay trung bình |độ lệch| bằng `RMS bias`, căn của trung bình bình phương độ lệch, tức nửa căn của ELP (Nyberg 1994). Ngưỡng nhiễu: 4 × samples × bias² của mỗi khóa theo chi bình phương 1 bậc, tổng K khóa theo chi bình phương K bậc, cùng mức với ngưỡng của một khóa (khoảng 2 sigma), xấp xỉ Wilson-Hilferty.
+- Integral Test: chạy nhiều lần, lần đầu với giá trị đang nối, các lần sau với phần không active và khóa ngẫu nhiên khác; một chữ chỉ giữ khi lần nào cũng đúng, khác loại thì còn `B`. Phần tử 8 bit chạy 2 lần, 4 bit chạy 4 lần, để cơ hội `B` giả dưới 2^-16.
+- Active S-boxes: S-box không khả nghịch thì báo lỗi.
+- Last Round Attack: trước khi chấm điểm, lùi 128 bản mã đầu với bit khóa không đoán bằng 0 và bằng hai giá trị ngẫu nhiên; kết quả kiểm đổi thì báo lỗi. Báo khi khóa đứng đầu cùng điểm với khóa khác, và khi khóa đang nối cùng điểm với các khóa khác.
+- panel và site ghi các điều trên.
+
+Tiêu chí hoàn thành:
+- unit test: Differential Test với 20 cặp ghi `within noise`, với 10.000 cặp thì không; Linear Test 3 khóa, mặt nạ của Heys không phải nhiễu, mặt nạ không liên hệ là nhiễu; Integral Test của AES vẫn ra như cũ; Active S-boxes báo lỗi với S-box không khả nghịch; Last Round Attack báo lỗi khi đoán thiếu bit và báo cùng điểm khi quá ít cặp.
+- Integral Test chạy gấp đôi số lần với phần tử 8 bit, nên mục tiêu ở Bước 157 cho 2 byte active đổi thành 5 giây.

@@ -101,7 +101,7 @@ int main()
         node.setNumber(IntegralTestNode::Group, aes.group);
         node.setNumber(IntegralTestNode::Input, aes.plaintext);
         node.setLocal(IntegralTestNode::Active, toBytes("0 5"));
-        measure("Integral Test, AES layers 4 rounds, 2 active bytes", aes.bench, node, 3);
+        measure("Integral Test, AES layers 4 rounds, 2 active bytes", aes.bench, node, 5);
     }
     {
         AesLayers aes(4);

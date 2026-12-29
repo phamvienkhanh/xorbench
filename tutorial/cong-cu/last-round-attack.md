@@ -51,7 +51,9 @@ rank  key  right pairs
 - `<- the key now connected` đánh dấu khóa đang nối vào nhóm lùi.
 - Điểm của khóa đứng đầu phải gần với xác suất hoặc độ lệch đã đo ở r - 1 vòng, và cách khóa thứ hai một khoảng rõ. Điểm các khóa sát nhau nghĩa là chưa đủ dữ liệu.
 - Khóa thật đứng thứ vài trên 256 vẫn là thành công một phần: chỉ còn phải thử vài khóa thay vì 256.
+- Nhiều khóa cùng điểm thì thứ tự giữa chúng không có nghĩa. Dòng trạng thái báo `tied with ... other keys` khi khóa đứng đầu bằng điểm khóa khác, và `shares ranks a to b` khi khóa đang nối cùng điểm với các khóa từ hạng a tới b.
 
 ## Giới hạn
 - **Chậm khi nhiều dữ liệu.** Số lần chạy nhóm là (số bản rõ) × (2^số bit đoán + 1), và mỗi cặp vi sai tính là hai bản rõ. Đoán 8 bit với 500 cặp mất khoảng 3 giây trên máy 4 nhân; 5.000 cặp mất khoảng 30 giây. Mỗi bit đoán thêm làm thời gian tăng gấp đôi.
-- Cách này chỉ đúng khi các bit khóa không đoán không ảnh hưởng tới phần được kiểm tra. Vòng cuối có thêm lớp trộn thì phải lùi qua cả lớp đó, và thường phải đoán nhiều bit hơn.
+- Cách này chỉ đúng khi các bit khóa không đoán không ảnh hưởng tới phần được kiểm tra. Trước khi chấm điểm, node lùi 128 bản mã đầu với các bit không đoán bằng 0 rồi bằng hai giá trị ngẫu nhiên. Kết quả kiểm của bản mã nào đổi thì node báo lỗi `... also depend on key bits that "key bits" does not guess`: hãy đoán thêm các bit đó, hoặc thu hẹp `check mask` hay `output mask`.
+- Vòng cuối có thêm lớp trộn thì phải lùi qua cả lớp đó, và thường phải đoán nhiều bit hơn.

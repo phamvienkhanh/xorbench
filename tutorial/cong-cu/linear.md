@@ -14,7 +14,7 @@ correlation = 2 * bias
 
 Thuật toán tốt cho độ lệch gần 0 với mọi cặp mặt nạ. Độ lệch xa 0 cho kẻ tấn công một phương trình tuyến tính đúng thường xuyên hơn đoán mò.
 
-**Dấu của độ lệch phụ thuộc khóa.** Khóa được XOR vào thì chỉ có thể lật cả phương trình, nên độ lệch đổi từ + sang -, còn độ lớn gần như giữ nguyên. Nếu lấy trung bình có dấu trên nhiều khóa, độ lệch sẽ triệt tiêu. Vì vậy node đo riêng từng khóa rồi lấy trung bình của độ lớn.
+**Dấu của độ lệch phụ thuộc khóa.** Khóa được XOR vào thì chỉ có thể lật cả phương trình, nên độ lệch đổi từ + sang -, còn độ lớn gần như giữ nguyên. Nếu lấy trung bình có dấu trên nhiều khóa, độ lệch sẽ triệt tiêu. Vì vậy node đo riêng từng khóa rồi lấy trung bình của bình phương tương quan, gọi là thế tuyến tính kỳ vọng ELP (Nyberg 1994). Node báo `RMS bias`, tức căn của trung bình bình phương độ lệch, bằng nửa căn của ELP, để so được với độ lệch của một khóa.
 
 Có thể ước lượng trước bằng LAT. Với m S-box hoạt động có độ lệch ε1, ..., εm, bổ đề piling-up cho độ lệch cả đường đi là `2^(m-1) * ε1 * ... * εm`.
 
@@ -31,9 +31,9 @@ Ví dụ trên project mẫu với mặt nạ `0b00` và `0505`, sau 3 vòng:
 bias -0.0303 (correlation -0.0606, |bias| = 2^-5.04)
 ```
 
-- `bias` là số có dấu của vòng cuối khi `keys` là 1, và là trung bình độ lớn khi `keys` lớn hơn 1.
-- `within noise` ở dòng của một khóa nghĩa là độ lệch quá nhỏ so với số mẫu, chưa kết luận được. Tăng `samples` rồi xem lại.
+- `bias` là số có dấu của vòng cuối khi `keys` là 1, và là `RMS bias` khi `keys` lớn hơn 1.
+- `within noise` nghĩa là độ lệch quá nhỏ so với số mẫu, chưa kết luận được. Với một khóa, ngưỡng là |bias| × √samples < 1, khoảng 2 lần độ lệch chuẩn của nhiễu. Với nhiều khóa, 4 × samples × bias² của mỗi khóa theo phân phối chi bình phương, và node dùng ngưỡng cùng mức. Tăng `samples` rồi xem lại.
 - Một tấn công tuyến tính cần số bản rõ cỡ vài lần 1/bias². Với độ lệch 1/32, đó là vài lần 1.024.
 
 ## Giới hạn
-Với `keys` lớn hơn 1, dòng `average |bias|` không bao giờ về 0 dù không có liên hệ gì, vì nó là trung bình của các số dương. Mức nền của nó là khoảng 0,4/√samples, tức 0,004 với 10.000 mẫu, và **không giảm khi tăng số khóa**. Dòng này có thể thiếu chữ `within noise` dù chỉ là nhiễu, nên hãy tự so với mức nền. Muốn hạ mức nền thì tăng `samples`.
+Với `keys` lớn hơn 1, `RMS bias` không về 0 dù không có liên hệ gì: mức nền của nó là khoảng 0,5/√samples, tức 0,005 với 10.000 mẫu. Nhãn `within noise` đã tính tới mức nền này. Muốn thấy độ lệch nhỏ hơn thì tăng `samples`; tăng `keys` chỉ làm nhãn chắc hơn.

@@ -101,7 +101,7 @@ void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
         drawNumbers(node, -1);
         ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
         ImGui::TextWrapped("Counts how often the bits picked by \"input mask\" and by \"output mask\" have the same parity. With one key, other "
-                           "inputs keep the value now connected, because the sign of the bias depends on the key. With more keys, each one is random.");
+                           "inputs keep the value now connected, because the sign of the bias depends on the key. With more keys, each one is random and the result is the RMS bias over the keys (ELP).");
         ImGui::PopStyleColor();
         return;
     }
@@ -119,7 +119,7 @@ void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
         ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
         ImGui::TextWrapped("Encrypts random plaintexts with the key now connected, then tries every value of \"key bits\" to undo the last round. "
                            "Differential: counts pairs whose difference, on the bits of \"check mask\", is \"expected\". Linear: measures the bias of "
-                           "the two masks. The right guess should score highest.");
+                           "the two masks. The right guess should score highest. Key bits not guessed are 0, so the checked bits must not depend on them.");
         ImGui::PopStyleColor();
         return;
     }
@@ -130,7 +130,8 @@ void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
         drawTestedPort(node, T::Output, T::Group, false, "watch");
         ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
         ImGui::TextWrapped("\"active\" lists the elements, counted from 0, that take every value. The rest of the input is one random value and other "
-                           "inputs keep the value now connected. \"report\" shows each output element after each round.");
+                           "inputs keep the value now connected; further runs use other random values and keys, and a letter must hold in every run. "
+                           "\"report\" shows each output element after each round.");
         ImGui::PopStyleColor();
         return;
     }
@@ -138,7 +139,7 @@ void Editor::drawGroupTest(NodeId id, GroupTestNode& node)
         drawGroupCombo(id, node, ActiveSboxesNode::Group, "Group of one round, repeated N times");
         ImGui::PushStyleColor(ImGuiCol_Text, theme_.previewText);
         ImGui::TextWrapped("Reads the round from Previous Round back to its \"next\" input: S-box, Permutation moving elements, Matrix and XOR. "
-                           "It counts whole elements, as in the wide trail strategy of AES: the S-box must be as wide as an element. "
+                           "It counts whole elements, as in the wide trail strategy: the S-box must be invertible and as wide as an element. "
                            "The count is a lower bound for every trail, it does not run the group.");
         ImGui::PopStyleColor();
         return;

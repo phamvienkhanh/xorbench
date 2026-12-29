@@ -429,6 +429,30 @@ GroupTestRun testDiffusion(const Graph& graph, const std::vector<ProjectNode>& p
 constexpr std::int64_t maxPairs = 1'000'000;
 constexpr std::size_t shownDifferences = 10;
 
+// Một hiệu ra gặp count lần trong total cặp có thể chỉ là tình cờ không. Với hàm ngẫu nhiên, mỗi hiệu ra có xác suất 2^-bits,
+// nên số lần gặp theo phân phối Poisson. tried là log2 số hiệu được xem cùng lúc: xem mọi hiệu để chọn hiệu hay gặp nhất thì
+// cơ hội tình cờ nhân lên bấy nhiêu lần (hiệu chỉnh Bonferroni). Coi là tình cờ khi xác suất đó trên 1/1000.
+bool chance(std::int64_t count, std::int64_t total, double bits, double tried)
+{
+    const double logMean = std::log(static_cast<double>(total)) - bits * std::log(2.0);
+    if (count <= std::exp(logMean))
+        return true;
+    // log P(X >= count) = log của số hạng đầu + log của tổng các số hạng sau, tính so với số hạng đầu.
+    const double first = -std::exp(logMean) + static_cast<double>(count) * logMean - std::lgamma(static_cast<double>(count) + 1);
+    double sum = 1;
+    double term = 1;
+    for (std::int64_t k = count + 1; k < count + 10'000 && term > 1e-12 * sum; ++k) {
+        term *= std::exp(logMean) / static_cast<double>(k);
+        sum += term;
+    }
+    return (first + std::log(sum)) / std::log(2.0) + tried > std::log2(0.001);
+}
+
+std::string countText(std::int64_t count, std::int64_t total, double bits, double tried)
+{
+    return probabilityText(count, total, "pairs") + (chance(count, total, bits, tried) ? ", within noise" : "");
+}
+
 GroupTestRun testDifferential(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types,
                               const GroupTestNode& node)
 {
@@ -516,6 +540,7 @@ GroupTestRun testDifferential(const Graph& graph, const std::vector<ProjectNode>
             return GroupTestResult{"Type an expected difference of " + byteCount(outputSize) + " for \"" + m.outputName + "\", now it has "
                                    + byteCount(expected.size())};
 
+        const double outBits = static_cast<double>(outputSize) * 8;
         const auto found = std::make_shared<OutputDifferences>(OutputDifferences{pairs});
         found->rounds.resize(rounds);
         std::string report = "Difference " + hexText(difference) + " in \"" + m.inputName + "\", watching \"" + m.outputName + "\", "
@@ -532,15 +557,15 @@ GroupTestRun testDifferential(const Graph& graph, const std::vector<ProjectNode>
                               [](const auto& x, const auto& y) { return x.second != y.second ? x.second > y.second : x.first < y.first; });
             all.resize(shown);
             round.common = std::move(all);
-            report += "\nRound " + std::to_string(r + 1) + (expected.empty() ? "" : ", expected " + hexText(expected) + ": " + probabilityText(round.expected, pairs, "pairs")) + "\n";
+            report += "\nRound " + std::to_string(r + 1) + (expected.empty() ? "" : ", expected " + hexText(expected) + ": " + countText(round.expected, pairs, outBits, 0)) + "\n";
             for (const auto& [value, count] : round.common)
-                report += "  " + hexText(value) + "  " + probabilityText(count, pairs, "pairs") + "\n";
+                report += "  " + hexText(value) + "  " + countText(count, pairs, outBits, outBits) + "\n";
         }
         const OutputDifferences::Round& last = found->rounds.back();
         const std::string after = rounds > 1 ? " after round " + std::to_string(rounds) : "";
         const std::int64_t shown = expected.empty() ? last.common[0].second : last.expected;
-        const std::string status = expected.empty() ? "Most common" + after + ": " + hexText(last.common[0].first) + ", " + probabilityText(shown, pairs, "pairs")
-                                                    : "Expected difference" + after + ": " + probabilityText(shown, pairs, "pairs");
+        const std::string status = expected.empty() ? "Most common" + after + ": " + hexText(last.common[0].first) + ", " + countText(shown, pairs, outBits, outBits)
+                                                    : "Expected difference" + after + ": " + countText(shown, pairs, outBits, 0);
         char p[32];
         std::snprintf(p, sizeof p, "%.6g", static_cast<double>(shown) / static_cast<double>(pairs));
         return GroupTestResult{"", status, {toBytes(p), last.common[0].first, toBytes(report)}, nullptr, found};
@@ -567,6 +592,25 @@ std::string biasText(double bias, std::int64_t samples)
         result += text;
     }
     return result + ")" + (std::abs(bias) * std::sqrt(static_cast<double>(samples)) < 1 ? ", within noise" : "");
+}
+
+// Nhiều khóa: căn của trung bình bình phương độ lệch, tức nửa căn của thế tuyến tính kỳ vọng ELP (Nyberg 1994).
+// Với hàm ngẫu nhiên, 4 * samples * bias^2 của mỗi khóa theo phân phối chi bình phương 1 bậc, nên tổng trên K khóa theo chi bình phương
+// K bậc. Ngưỡng nhiễu cùng mức với một khóa (|bias| * sqrt(samples) < 1, khoảng 2 sigma), tính bằng xấp xỉ Wilson-Hilferty.
+std::string elpText(double meanSquare, std::int64_t samples, std::int64_t keys)
+{
+    const double elp = 4 * meanSquare;
+    char text[96];
+    std::snprintf(text, sizeof text, "%.4f (ELP %.4g", std::sqrt(meanSquare), elp);
+    std::string result = text;
+    if (elp > 0) {
+        std::snprintf(text, sizeof text, " = 2^%.2f", std::log2(elp));
+        result += text;
+    }
+    const auto k = static_cast<double>(keys);
+    const double spread = 2 / (9 * k);
+    const double limit = k * std::pow(1 - spread + 1.69 * std::sqrt(spread), 3);
+    return result + ")" + (4 * static_cast<double>(samples) * meanSquare * k < limit ? ", within noise" : "");
 }
 
 GroupTestRun testLinear(const Graph& graph, const std::vector<ProjectNode>& placed, const std::vector<NodeType>& types, const GroupTestNode& node)
@@ -665,20 +709,20 @@ GroupTestRun testLinear(const Graph& graph, const std::vector<ProjectNode>& plac
         std::string report = "Input mask " + hexText(inMask) + " on \"" + m.inputName + "\", output mask " + hexText(outMask) + " on \"" + m.outputName
                              + "\", " + std::to_string(samples) + (every ? " inputs (every input)" : " random inputs")
                              + (keys == 1 ? ", the key now connected\n" : " for each of " + std::to_string(keys) + " random keys\n");
-        double average = 0;
+        double meanSquare = 0;
         for (std::size_t r = 0; r < rounds; ++r) {
             report += "\nRound " + std::to_string(r + 1) + "\n";
-            average = 0;
+            meanSquare = 0;
             for (std::size_t k = 0; k < static_cast<std::size_t>(keys); ++k) {
                 report += (keys == 1 ? "  bias " : "  key " + std::to_string(k + 1) + ": bias ") + biasText(counts->bias(r, k), samples) + "\n";
-                average += std::abs(counts->bias(r, k)) / static_cast<double>(keys);
+                meanSquare += counts->bias(r, k) * counts->bias(r, k) / static_cast<double>(keys);
             }
             if (keys > 1)
-                report += "  average |bias| " + biasText(average, samples * keys) + "\n";
+                report += "  RMS bias " + elpText(meanSquare, samples, keys) + "\n";
         }
-        const double shown = keys == 1 ? counts->bias(rounds - 1, 0) : average;
+        const double shown = keys == 1 ? counts->bias(rounds - 1, 0) : std::sqrt(meanSquare);
         const std::string after = rounds > 1 ? " after round " + std::to_string(rounds) : "";
-        const std::string status = (keys == 1 ? "Bias" : "Average |bias|") + after + ": " + biasText(shown, samples * keys);
+        const std::string status = keys == 1 ? "Bias" + after + ": " + biasText(shown, samples) : "RMS bias" + after + ": " + elpText(meanSquare, samples, keys);
         char text[32];
         std::snprintf(text, sizeof text, "%.6g", shown);
         return GroupTestResult{"", status, {toBytes(text), toBytes(report)}, nullptr, nullptr, counts};
@@ -818,6 +862,10 @@ GroupTestRun testLastRound(const Graph& graph, const std::vector<ProjectNode>& p
     const ValueType resultType = out2.outputs()[undoOutput].type;
     const std::int64_t texts2 = linear ? pairs : pairs * 2;  // số bản rõ cần mã hóa
     const std::int64_t candidates = std::int64_t{1} << bits.size();
+    std::vector<std::size_t> hidden;  // các bit khóa không đoán
+    for (std::size_t i = 0; i < mask.size() * 8; ++i)
+        if ((mask[i / 8] & (0x80 >> i % 8)) == 0)
+            hidden.push_back(i);
 
     const auto run = [=](GroupTestProgress& progress) {
         std::mutex guard;
@@ -853,6 +901,54 @@ GroupTestRun testLastRound(const Graph& graph, const std::vector<ProjectNode>& p
         });
         if (!error.empty() || progress.repeat.cancel)
             return GroupTestResult{error};
+
+        // Giả thiết của phương pháp: phần được kiểm chỉ phụ thuộc vào các bit khóa được đoán. Đổi các bit không đoán
+        // trên vài bản mã (hoặc cặp) thì kết quả kiểm của từng bản mã phải giữ nguyên.
+        if (!hidden.empty()) {
+            const std::int64_t probes = std::min<std::int64_t>(texts2, 128);
+            std::mt19937_64 random = testRandom(seed, -1);
+            std::vector<int> first;
+            for (int fill = 0; fill < 3; ++fill) {
+                Bytes guess(mask.size(), 0);
+                if (fill > 0)
+                    for (const std::size_t at : hidden)
+                        if ((random() & 1) != 0)
+                            guess[at / 8] = static_cast<std::uint8_t>(guess[at / 8] | (0x80 >> at % 8));
+                std::vector<SharedBytes> given = fixed2;
+                if (std::string reason = keyFit->make(guess, given[static_cast<std::size_t>(undoKey)]); !reason.empty())
+                    return GroupTestResult{reason};
+                std::vector<int> outcome;
+                Bytes before;
+                for (std::int64_t i = 0; i < probes; ++i) {
+                    if (std::string reason = inputFit->make(plain(cipherType, ciphers[static_cast<std::size_t>(i)]), given[static_cast<std::size_t>(undoInput)]);
+                        !reason.empty())
+                        return GroupTestResult{reason};
+                    const RepeatResult result = back->run(given, progress.repeat);
+                    if (progress.repeat.cancel)
+                        return GroupTestResult{};
+                    if (!result.error.empty() || result.states[static_cast<std::size_t>(undoOutput)] != OutputState::Ready)
+                        return GroupTestResult{"\"" + undoName + "\" failed: " + (result.error.empty() ? "no result" : result.error)};
+                    const Bytes value = plain(resultType, share(result.values[static_cast<std::size_t>(undoOutput)]));
+                    if (value.size() != outBits.size())
+                        return GroupTestResult{"Type \"" + std::string(outName) + "\" of " + byteCount(value.size()) + ", as long as \"" + undoOutputName + "\""};
+                    if (linear) {
+                        outcome.push_back(parity(value, 0, outBits));
+                    } else if (i % 2 == 0) {
+                        before = value;
+                    } else {
+                        bool same = true;
+                        for (std::size_t b = 0; b < value.size(); ++b)
+                            same = same && ((before[b] ^ value[b]) & check[b]) == (outBits[b] & check[b]);
+                        outcome.push_back(same ? 1 : 0);
+                    }
+                }
+                if (fill == 0)
+                    first = std::move(outcome);
+                else if (outcome != first)
+                    return GroupTestResult{"The checked bits of \"" + undoOutputName + "\" also depend on key bits that \"key bits\" does not guess, "
+                                           "so the ranking would be wrong. Guess those bits too, or check fewer bits"};
+            }
+        }
 
         // Mỗi khóa đoán: lùi một vòng mọi bản mã rồi chấm điểm.
         std::vector<double> scores(static_cast<std::size_t>(candidates));
@@ -924,9 +1020,24 @@ GroupTestRun testLastRound(const Graph& graph, const std::vector<ProjectNode>& p
             report += line;
         }
         const Bytes best = picked(ranking->keys[0].first);
+        // Các khóa cùng điểm thì thứ tự giữa chúng không có nghĩa.
+        const auto tied = [&](std::size_t r) {
+            std::size_t from = r;
+            std::size_t to = r;
+            while (from > 0 && ranking->keys[from - 1].second == ranking->keys[r].second)
+                --from;
+            while (to + 1 < ranking->keys.size() && ranking->keys[to + 1].second == ranking->keys[r].second)
+                ++to;
+            return std::pair(from + 1, to + 1);
+        };
         std::string status = "Best guess " + hexText(best);
-        if (ranking->realRank > 0)
-            status += ranking->realRank == 1 ? ", the key now connected" : ", the key now connected is ranked " + std::to_string(ranking->realRank);
+        if (const auto [from, to] = tied(0); to > 1)
+            status += ", tied with " + std::to_string(to - 1) + (to == 2 ? " other key" : " other keys");
+        if (ranking->realRank > 0) {
+            const auto [from, to] = tied(static_cast<std::size_t>(ranking->realRank) - 1);
+            status += from == to ? (from == 1 ? ", the key now connected" : ", the key now connected is ranked " + std::to_string(from))
+                                 : ", the key now connected shares ranks " + std::to_string(from) + " to " + std::to_string(to);
+        }
         return GroupTestResult{"", status, {best, toBytes(report)}, nullptr, nullptr, nullptr, ranking};
     };
     return {"", key, texts2 * (candidates + 1), run};
@@ -991,6 +1102,9 @@ GroupTestRun testIntegral(const Graph& graph, const std::vector<ProjectNode>& pl
     if (active.size() * static_cast<std::size_t>(bits) > 16)
         return {"At most 16 active bits, so at most " + std::to_string(16 / bits) + " active elements of " + std::to_string(bits) + " bits"};
     const std::int64_t inputs = std::int64_t{1} << (active.size() * static_cast<std::size_t>(bits));
+    // Một phần tử ra balanced do tình cờ với xác suất 2^-bits, nên chạy nhiều lần với phần cố định và khóa khác nhau,
+    // đủ để cơ hội tình cờ dưới 2^-16. Lần đầu giữ giá trị đang nối của các input khác, các lần sau lấy ngẫu nhiên.
+    const int trials = (16 + bits - 1) / bits;
     // Các input khác giữ giá trị đang nối.
     std::vector<SharedBytes> fixed(maxGroupPorts);
     std::string key = std::to_string(bits) + " " + std::to_string(number(I::Seed).value.value_or(1)) + " " + text + "\n" + m.key;
@@ -1009,13 +1123,24 @@ GroupTestRun testIntegral(const Graph& graph, const std::vector<ProjectNode>& pl
         std::mutex guard;
         std::string error;
         std::size_t rounds = 0;
-        std::vector<std::vector<Bytes>> outputs(static_cast<std::size_t>(inputs));
-        // Phần không active là một giá trị ngẫu nhiên cố định.
-        std::mt19937_64 random = testRandom(seed, 0);
-        const SharedBytes base = m.made.at(m.input).make(TestData::Fill::Random, random);
-        inParallel(inputs, progress.repeat, [&](std::int64_t i) {
-            std::vector<SharedBytes> given = fixed;
-            Bytes data = *base;
+        std::vector<std::vector<Bytes>> outputs(static_cast<std::size_t>(inputs * trials));  // [lần * inputs + input]
+        // Mỗi lần: phần không active là một giá trị ngẫu nhiên cố định, và các input khác.
+        std::vector<SharedBytes> bases;
+        std::vector<std::vector<SharedBytes>> others;
+        for (int t = 0; t < trials; ++t) {
+            std::mt19937_64 random = testRandom(seed, t);
+            bases.push_back(m.made.at(m.input).make(TestData::Fill::Random, random));
+            others.push_back(fixed);
+            if (t > 0)
+                for (const auto& [port, data] : m.made)
+                    if (port != m.input)
+                        others.back()[static_cast<std::size_t>(port)] = data.make(TestData::Fill::Random, random);
+        }
+        inParallel(inputs * trials, progress.repeat, [&](std::int64_t job) {
+            const std::int64_t i = job % inputs;
+            const auto t = static_cast<std::size_t>(job / inputs);
+            std::vector<SharedBytes> given = others[t];
+            Bytes data = *bases[t];
             const std::size_t at = data.size() - m.size;
             for (std::size_t a = 0; a < active.size(); ++a)
                 setElement(data, at, bits, active[a], static_cast<unsigned>(i >> (bits * static_cast<int>(active.size() - 1 - a))) & ((1U << bits) - 1));
@@ -1031,7 +1156,7 @@ GroupTestRun testIntegral(const Graph& graph, const std::vector<ProjectNode>& pl
                     error = reason;
                 return false;
             }
-            outputs[static_cast<std::size_t>(i)] = std::move(values);
+            outputs[static_cast<std::size_t>(job)] = std::move(values);
             return true;
         });
         if (!error.empty() || progress.repeat.cancel)
@@ -1049,27 +1174,36 @@ GroupTestRun testIntegral(const Graph& graph, const std::vector<ProjectNode>& pl
         int lastBalanced = 0;
         std::string report = std::to_string(inputs) + " inputs: element" + (active.size() == 1 ? " " : "s ") + text + " of \"" + m.inputName
                              + "\" take every value, the rest stays the same. Each letter is one element of \"" + m.outputName + "\" ("
-                             + std::to_string(bits) + " bits):\nC constant, A all values, B balanced (XOR of all is 0), ? unknown\n\n";
+                             + std::to_string(bits) + " bits):\nC constant, A all values, B balanced (XOR of all is 0), ? unknown\n"
+                             + "Each letter holds in " + std::to_string(trials) + " runs with other constants and keys, so a B by chance has probability 2^-"
+                             + std::to_string(bits * trials) + "\n\n";
         for (std::size_t r = 0; r < rounds; ++r) {
             std::vector<Integral::Kind> kinds;
             int balanced = 0;
             for (std::size_t e = 0; e < count; ++e) {
-                std::vector<std::int64_t> seen(std::size_t{1} << bits);
-                unsigned sum = 0;
-                for (const std::vector<Bytes>& values : outputs) {
-                    const unsigned value = elementAt(values[r], 0, bits, e);
-                    ++seen[value];
-                    sum ^= value;
+                // Tính chất của phần tử trong một lần chạy.
+                const auto kindIn = [&](std::size_t t) {
+                    std::vector<std::int64_t> seen(std::size_t{1} << bits);
+                    unsigned sum = 0;
+                    for (std::size_t i = 0; i < static_cast<std::size_t>(inputs); ++i) {
+                        const unsigned value = elementAt(outputs[t * static_cast<std::size_t>(inputs) + i][r], 0, bits, e);
+                        ++seen[value];
+                        sum ^= value;
+                    }
+                    const std::int64_t all = inputs;
+                    if (std::find(seen.begin(), seen.end(), all) != seen.end())
+                        return Integral::Kind::Constant;
+                    if (all % static_cast<std::int64_t>(seen.size()) == 0
+                        && std::all_of(seen.begin(), seen.end(), [&](std::int64_t n) { return n == all / static_cast<std::int64_t>(seen.size()); }))
+                        return Integral::Kind::All;
+                    return sum == 0 ? Integral::Kind::Balanced : Integral::Kind::Unknown;
+                };
+                // Mọi lần cùng một tính chất thì giữ, khác nhau thì chỉ còn balanced, một lần không có thì không có.
+                Integral::Kind kind = kindIn(0);
+                for (std::size_t t = 1; t < static_cast<std::size_t>(trials) && kind != Integral::Kind::Unknown; ++t) {
+                    const Integral::Kind next = kindIn(t);
+                    kind = next == Integral::Kind::Unknown ? next : next == kind ? kind : Integral::Kind::Balanced;
                 }
-                const auto all = static_cast<std::int64_t>(outputs.size());
-                Integral::Kind kind = Integral::Kind::Unknown;
-                if (std::find(seen.begin(), seen.end(), all) != seen.end())
-                    kind = Integral::Kind::Constant;
-                else if (all % static_cast<std::int64_t>(seen.size()) == 0
-                         && std::all_of(seen.begin(), seen.end(), [&](std::int64_t n) { return n == all / static_cast<std::int64_t>(seen.size()); }))
-                    kind = Integral::Kind::All;
-                else if (sum == 0)
-                    kind = Integral::Kind::Balanced;
                 balanced += kind != Integral::Kind::Unknown ? 1 : 0;
                 kinds.push_back(kind);
             }
@@ -1094,7 +1228,7 @@ GroupTestRun testIntegral(const Graph& graph, const std::vector<ProjectNode>& pl
                      + std::to_string(lastBalanced) + (lastBalanced == static_cast<int>(rounds) ? ", the last one measured" : "");
         return GroupTestResult{"", status, {toBytes(report), toBytes(std::to_string(lastBalanced))}, nullptr, nullptr, nullptr, nullptr, found};
     };
-    return {"", key, inputs, run};
+    return {"", key, inputs * trials, run};
 }
 
 
@@ -1296,6 +1430,9 @@ GroupTestRun testActive(const Graph& graph, const std::vector<ProjectNode>& plac
             if (boxBits != shape->bits)
                 return {"\"" + name + "\" is a " + size + " S-box, but the state has elements of " + std::to_string(shape->bits)
                         + " bits. Use elements as wide as the S-box"};
+            // Wide trail coi S-box hoạt động luôn ra hiệu khác 0; S-box không khả nghịch có thể ra 0, khi đó số đếm không còn là chặn dưới.
+            if (factValue(n, "Invertible") != "yes")
+                return {"\"" + name + "\" is not invertible, so a nonzero difference can become zero and this count is no lower bound"};
             const int uniformity = std::stoi(factValue(n, "Differential uniformity"));
             const int bias = std::stoi(factValue(n, "Largest linear bias"));
             const double entries = std::ldexp(1.0, boxBits);

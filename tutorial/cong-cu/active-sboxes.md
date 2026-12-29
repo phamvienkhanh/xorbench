@@ -37,7 +37,7 @@ round  differential  max probability  linear  max correlation
 - Khi thiết kế, tìm vòng đầu tiên mà xác suất xuống dưới 2^-(cỡ khối), rồi cộng thêm số vòng dự phòng.
 
 ## Giới hạn
-- S-box phải khả nghịch (`Invertible` là `yes`). Node không tự kiểm tra điều này; S-box không khả nghịch có thể biến hiệu khác 0 thành 0, khi đó số đếm không còn là chặn dưới đúng.
+- S-box phải khả nghịch (`Invertible` là `yes`), vì S-box không khả nghịch có thể biến hiệu khác 0 thành 0, khi đó số đếm không còn là chặn dưới. Node báo lỗi nếu gặp S-box như vậy.
 - State tối đa 20 phần tử.
 - Chưa đọc được hoán vị bit (như PRESENT và SPN của Heys), Feistel, ARX và node Function. Node sẽ báo rõ node nào không đọc được.
 - Đây là chặn cho **từng đường đi**. Nhiều đường đi cùng tới một hiệu ra thì xác suất cộng lại, nên hiệu đó có thể mạnh hơn mức này.

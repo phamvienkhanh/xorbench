@@ -12,3 +12,6 @@
 | `Choose different inputs of ...` | Bản mã và khóa đoán đang vào cùng một port của nhóm lùi. |
 | `... moves bits. This count follows whole elements...` | Active S-boxes chưa đọc được hoán vị bit. Dùng Differential Test và Linear Test. |
 | `Two inputs of ... depend on the state` | Active S-boxes chưa đọc được Feistel và ARX. |
+| `... is not invertible, so a nonzero difference can become zero...` | Active S-boxes cần S-box khả nghịch. Xem `Invertible` trong `PROPERTIES` của S-box. |
+| `The checked bits of ... also depend on key bits that "key bits" does not guess...` | Last Round Attack: thêm các bit khóa đó vào `key bits`, hoặc kiểm ít bit hơn. |
+| `..., within noise` | Kết quả có thể chỉ là tình cờ. Tăng số cặp hoặc số mẫu. |

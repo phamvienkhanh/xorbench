@@ -28,7 +28,8 @@ Round 3, expected 0606: 286 of 10000 pairs, p = 0.0286 = 2^-5.13
 - `best difference` là hiệu hay gặp nhất của vòng cuối. `probability` là xác suất của `expected`, hoặc của `best difference` nếu `expected` để trống.
 - Hiệu `0606` trội hơn hẳn hiệu đứng thứ hai, nên dùng được cho Last Round Attack.
 - Một tấn công vi sai cần số cặp cỡ vài lần 1/p.
+- `within noise` sau một số đếm nghĩa là dữ liệu ngẫu nhiên cũng dễ cho số đó. Với output n bit, mỗi hiệu ra có xác suất 2^-n, nên số lần gặp theo phân phối Poisson. Node coi là nhiễu khi xác suất tình cờ trên 1/1000. Với hiệu hay gặp nhất, xác suất đó nhân thêm 2^n vì node đã xem mọi hiệu để chọn ra nó (hiệu chỉnh Bonferroni); với `expected` thì không, vì đó là một giả thuyết cho trước. Ví dụ output 16 bit, 10.000 cặp: hiệu hay gặp nhất cần ít nhất 7 lần mới không bị coi là nhiễu.
 
 ## Giới hạn
 - Xác suất là trung bình trên nhiều khóa ngẫu nhiên. Với một khóa cụ thể, số thật có thể khác.
-- Khi mọi hiệu trong danh sách chỉ xuất hiện một hai lần, đó là nhiễu. Không thấy hiệu trội với một `difference` không có nghĩa là không có hiệu xấu nào khác.
+- Không thấy hiệu trội với một `difference` không có nghĩa là không có hiệu xấu nào khác.

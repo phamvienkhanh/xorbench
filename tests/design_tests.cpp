@@ -662,7 +662,12 @@ void testDifferential()
     const OutputDifferences& spnFound = *spnResult->differences;
     const double p = static_cast<double>(spnFound.rounds.back().expected) / 10000;
     std::printf("Heys 3 rounds: %s\n", tester.status().c_str());
-    CHECK(spnFound.rounds.size() == 3 && p > 0.021 && p < 0.032);
+    CHECK(spnFound.rounds.size() == 3 && p > 0.021 && p < 0.032 && tester.status().find("within noise") == std::string::npos);
+    // 20 cặp: hiệu hay gặp nhất sau 3 vòng chỉ là tình cờ.
+    tester.setLocal(D::Expected, {});
+    tester.setNumber(D::Pairs, 20);
+    finishRepeats(heys.graph, heys.bench.placed);
+    CHECK(tester.error().empty() && tester.status().ends_with(", within noise"));
 }
 
 void testLinear()
@@ -714,7 +719,15 @@ void testLinear()
     bool near = spn->linear->holds.size() == 3;
     for (std::size_t k = 0; k < 3; ++k)
         near = near && std::abs(std::abs(spn->linear->bias(2, k)) - 1.0 / 32) < 0.015;
-    CHECK(near);
+    CHECK(near && tester.status().starts_with("RMS bias after round 3: 0.0") && tester.status().find("within noise") == std::string::npos);
+    // Mặt nạ không có liên hệ: nhiều khóa vẫn báo là nhiễu.
+    tester.setLocal(L::InputMask, unhex("0001"));
+    tester.setLocal(L::OutputMask, unhex("8000"));
+    finishRepeats(heys.graph, heys.bench.placed);
+    std::printf("unrelated masks: %s\n", tester.status().c_str());
+    CHECK(tester.error().empty() && tester.status().ends_with(", within noise"));
+    tester.setLocal(L::InputMask, unhex("0b00"));
+    tester.setLocal(L::OutputMask, unhex("0505"));
     // Một khóa: dùng khóa đang nối.
     tester.setNumber(L::Keys, 1);
     finishRepeats(heys.graph, heys.bench.placed);
@@ -807,6 +820,17 @@ void testLastRoundAttack()
     CHECK(ranking->ranking->keys.size() == 256 && ranking->ranking->realRank == 1 && node.outputValue(A::Key) == unhex("0a0c"));
     // Không lọc theo bản mã như bài hướng dẫn, nên cặp đúng nhiều hơn 27/1024 một chút.
     CHECK(ranking->ranking->keys[0].second > 0.02 && ranking->ranking->keys[0].second < 0.06 && node.status() == "Best guess 0a0c, the key now connected");
+    // Đoán thiếu: nibble cuối được kiểm nhưng không đoán.
+    node.setLocal(A::KeyBits, unhex("0f00"));
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().find("also depend on key bits") != std::string::npos);
+    node.setLocal(A::KeyBits, unhex("0f0f"));
+    // Quá ít cặp: nhiều khóa cùng điểm.
+    node.setNumber(A::Pairs, 10);
+    finishRepeats(graph, bench.placed);
+    std::printf("10 pairs: %s\n", node.status().c_str());
+    CHECK(node.error().empty() && node.status().find("shares ranks") != std::string::npos);
+    node.setNumber(A::Pairs, 500);
 
     node.setChoice(0, A::Linear);
     CHECK(!node.inputs()[A::Difference].visible && node.inputs()[A::InputMask].visible);
@@ -920,6 +944,7 @@ void testIntegral()
     CHECK(row(0) == "AAAACCCCCCCCCCCC" && row(1) == std::string(16, 'A') && row(2).find_first_not_of("AB") == std::string::npos);
     CHECK(row(3).find('?') != std::string::npos && toString(node.outputValue(I::LastBalanced)) == "3");
     CHECK(node.status() == "Every element balanced after round 3");
+    CHECK(toString(node.outputValue(I::Report)).find("Each letter holds in 2 runs with other constants and keys, so a B by chance has probability 2^-16") != std::string::npos);
 
     // Vị trí sai, quá nhiều bit active.
     const auto error = [&](const char* active) {
@@ -972,6 +997,14 @@ void testActiveSboxes()
     finishRepeats(graph, bench.placed);
     CHECK(node.error().empty() && toString(node.outputValue(A::Active)) == "4");
     graph.find(mix)->setBypassed(false);
+
+    // S-box không khả nghịch thì số đếm không còn là chặn dưới.
+    Bytes flat = aesSbox();
+    flat[1] = flat[0];
+    graph.find(box)->setLocal(1, flat);
+    finishRepeats(graph, bench.placed);
+    CHECK(node.error().find("is not invertible") != std::string::npos);
+    graph.find(box)->setLocal(1, aesSbox());
 
     // Hoán vị bit như PRESENT thì chưa đọc được.
     graph.find(rows)->setChoice(0, 1);
