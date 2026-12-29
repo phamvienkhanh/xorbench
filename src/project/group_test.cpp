@@ -1318,28 +1318,41 @@ std::string probeMoves(const Graph& graph, const std::vector<ProjectNode>& place
                        const StateShape& shape, std::vector<int>& from)
 {
     const int words = shape.size();
-    if (shape.bits < 64 && (std::uint64_t{1} << shape.bits) <= static_cast<std::uint64_t>(words))
-        return "Elements of " + std::to_string(shape.bits) + " bits are too small to follow " + std::to_string(words) + " elements";
     const std::uint64_t full = shape.bits == 64 ? ~std::uint64_t{0} : (std::uint64_t{1} << shape.bits) - 1;
-    std::vector<Bytes> states(5, Bytes(shape.bytes()));
-    for (int i = 0; i < words; ++i)
-        setStateElement(shape, states[1], i, static_cast<std::uint64_t>(i) + 1);  // phần tử i mang giá trị i + 1
+    // Với mỗi bit j của chỉ số, hai state: phần tử i mang bit j của i, và phần tử i mang phần bù của nó. Phần tử 1 bit cũng đọc được.
+    int indexBits = 0;
+    while ((1 << indexBits) < words)
+        ++indexBits;
+    std::vector<Bytes> states(static_cast<std::size_t>(1 + 2 * indexBits + 3), Bytes(shape.bytes()));
+    for (int j = 0; j < indexBits; ++j)
+        for (int i = 0; i < words; ++i) {
+            const std::uint64_t bit = static_cast<std::uint64_t>(i >> j & 1);
+            setStateElement(shape, states[static_cast<std::size_t>(1 + 2 * j)], i, bit);
+            setStateElement(shape, states[static_cast<std::size_t>(2 + 2 * j)], i, bit ^ 1);
+        }
     std::mt19937_64 random(0x5eed);
-    for (std::size_t k = 2; k < states.size(); ++k)
+    const std::size_t firstRandom = static_cast<std::size_t>(1 + 2 * indexBits);
+    for (std::size_t k = firstRandom; k < states.size(); ++k)
         for (int i = 0; i < words; ++i)
             setStateElement(shape, states[k], i, random() & full);
     std::vector<Bytes> results;
     if (std::string error = probeNode(graph, placed, types, id, port, output, shape, states, results); !error.empty())
         return error;
     const auto moved = [&](std::size_t k, int i) { return stateElement(shape, results[k], i) ^ stateElement(shape, results[0], i); };
-    from.assign(static_cast<std::size_t>(words), -1);
-    for (int i = 0; i < words; ++i) {
-        const std::uint64_t value = moved(1, i);
-        if (value >= 1 && value <= static_cast<std::uint64_t>(words))
-            from[static_cast<std::size_t>(i)] = static_cast<int>(value) - 1;
-    }
+    from.assign(static_cast<std::size_t>(words), 0);
+    for (int i = 0; i < words; ++i)
+        for (int j = 0; j < indexBits; ++j) {
+            const std::uint64_t bit = moved(static_cast<std::size_t>(1 + 2 * j), i), other = moved(static_cast<std::size_t>(2 + 2 * j), i);
+            if (bit > 1 || (bit ^ other) != 1 || from[static_cast<std::size_t>(i)] < 0)
+                from[static_cast<std::size_t>(i)] = -1;
+            else
+                from[static_cast<std::size_t>(i)] |= static_cast<int>(bit) << j;
+        }
+    for (int& f : from)
+        if (f >= words)
+            f = -1;
     bool moves = std::find(from.begin(), from.end(), -1) == from.end();
-    for (std::size_t k = 2; k < states.size() && moves; ++k)
+    for (std::size_t k = firstRandom; k < states.size() && moves; ++k)
         for (int i = 0; i < words && moves; ++i)
             moves = moved(k, i) == stateElement(shape, states[k], from[static_cast<std::size_t>(i)]);
     if (!moves)

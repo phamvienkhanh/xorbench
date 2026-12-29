@@ -1695,3 +1695,23 @@ Tiêu chí hoàn thành:
 Khi làm:
 - chưa làm mặc định cỡ phần tử theo hình dạng State như đề xuất ở Bước 154, vì chọn cỡ đã đủ dùng.
 - lớp trộn dựng bằng node khác Matrix vẫn chưa đọc được: cần branch number, mà tính bằng cách thử thì quá lâu với cột 32 bit. Phần đó thuộc Bước 152.
+
+## Bước 160: thuật toán kiểm thứ hai cho mỗi công cụ
+Việc cần làm:
+- mỗi công cụ có unit test trên ít nhất hai thuật toán khác nhau, khớp số đã công bố (nguyên tắc 3 của Bước 154).
+- thuật toán thứ hai dựng hoàn toàn bằng node có sẵn: PRESENT (S-box và lớp bit có sẵn, một khóa cho mọi vòng, không có lịch khóa), LED (S-box PRESENT, ShiftRows, MixColumnsSerial trên GF(2^4)), và ma trận của Midori.
+- site ghi cột "Đã kiểm trên" và các số đã kiểm.
+
+Tiêu chí hoàn thành:
+- Matrix: MixColumnsSerial của LED là MDS; ma trận circ(0, 1, 1, 1) của Midori có số nhánh 4, không MDS.
+- Diffusion Test: PRESENT khuếch tán hết sau 3 vòng, sau vòng 1 và 2 thì 4/64 và 16/64 cặp bit có liên hệ.
+- Differential Test: PRESENT 2 vòng, đường đi hai S-box, p gần 2^-4. Linear Test: PRESENT 2 vòng, |bias| gần 1/8 với 3 khóa.
+- Last Round Attack: PRESENT 3 vòng, đoán 8 bit khóa cuối; khóa thật nằm trong nhóm điểm cao nhất và node báo nhóm đó.
+- Integral Test: PRESENT, một nibble active, phần tử 1 bit: mọi bit balanced sau vòng 4 (3,5 vòng của Z'aba và cộng sự 2008), sau vòng 5 thì không.
+- Active S-boxes: LED 4 vòng có ít nhất 25 S-box hoạt động.
+
+Khi làm:
+- LED làm lộ một giới hạn của Bước 159: Active S-boxes đánh dấu phần tử i bằng giá trị i + 1, nên không đọc được 16 phần tử 4 bit. Nay đánh dấu theo từng bit của chỉ số, mỗi bit hai state bù nhau, nên phần tử 1 bit cũng đọc được.
+- Last Round Attack trên PRESENT: hiệu (mặt nạ) vào S-box cuối chỉ có một bit, nên khóa thật cùng điểm với 3 khóa khác (vi sai) hay 15 khóa khác (tuyến tính). Đây là tính chất của S-box, không phải lỗi; node báo đúng nhóm cùng điểm.
+- Diffusion Test với 20 mẫu mặc định báo PRESENT chưa khuếch tán hết sau 4 vòng: vài cặp bit phụ thuộc yếu sau vòng 3 chưa đổi lần nào. Với 200 mẫu thì đúng là 3 vòng. Kết quả "chưa khuếch tán hết" khi ít mẫu nên được ghi là có thể do thiếu mẫu; để một bước sau.
+- PRESENT với phần tử 1 bit: vài bit còn balanced sau vòng 5, vì bit 63 là điểm bất động của lớp bit.

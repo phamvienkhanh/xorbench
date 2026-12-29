@@ -567,8 +567,8 @@ void testDiffusion()
     CHECK(node.error().find("has 128 bytes, this test needs at most 64") != std::string::npos);
 }
 
-// SPN 16 bit trong bài hướng dẫn của Heys: cộng khóa, S-box, hoán vị bit, lặp `rounds` vòng.
-struct HeysGroup {
+// SPN lặp N vòng: cộng khóa, S-box trên từng phần tử 4 bit, hoán vị bit. Hai input của nhóm: bản rõ và khóa.
+struct SpnGroup {
     Bench bench;
     Graph& graph = bench.graph;
     NodeId start = bench.add("State"), key = bench.add("Hex"), add = bench.add("XOR"), box = bench.add("S-box"), bits = bench.add("Permutation"),
@@ -576,16 +576,21 @@ struct HeysGroup {
     NodeId group = 0;
     int plaintext = 0;  // port của nhóm
 
-    explicit HeysGroup(int rounds)
+    // sbox: bảng có sẵn của S-box; layer: bảng hoán vị bit, rỗng = lớp bit của PRESENT.
+    SpnGroup(int rounds, int elements, int sbox, const char* layer, const Bytes& roundKey)
     {
         Node& state = *graph.find(start);
-        state.setChoice(0, 0);  // mảng 4 phần tử 4 bit
+        state.setChoice(0, 0);  // mảng các phần tử 4 bit
         state.setChoice(1, 1);
-        state.setNumber(0, 4);
-        graph.find(key)->setLocal(0, unhex("1234"));
-        static_cast<TableNode&>(*graph.find(box)).usePreset(3);
-        graph.find(bits)->setChoice(0, 1);
-        graph.find(bits)->setLocal(1, toBytes("0 4 8 12 1 5 9 13 2 6 10 14 3 7 11 15"));
+        state.setNumber(0, elements);
+        graph.find(key)->setLocal(0, roundKey);
+        static_cast<TableNode&>(*graph.find(box)).usePreset(sbox);
+        if (*layer == 0) {
+            static_cast<TableNode&>(*graph.find(bits)).usePreset(1);
+        } else {
+            graph.find(bits)->setChoice(0, 1);
+            graph.find(bits)->setLocal(1, toBytes(layer));
+        }
         CHECK(graph.connect(start, 0, add, 0) && graph.connect(key, 0, add, 1) && graph.connect(add, 0, box, 0) && graph.connect(box, 0, bits, 0)
               && graph.connect(bits, 0, view, 0));
         evaluate(graph);
@@ -602,6 +607,48 @@ struct HeysGroup {
         out.setNumber(Rounds, rounds);
     }
 };
+
+// SPN 16 bit của Heys.
+struct HeysGroup : SpnGroup {
+    explicit HeysGroup(int rounds) : SpnGroup(rounds, 4, 3, "0 4 8 12 1 5 9 13 2 6 10 14 3 7 11 15", unhex("1234")) {}
+};
+
+// PRESENT dùng một khóa cho mọi vòng (không có lịch khóa), 64 bit, bit 0 là bit thấp nhất như trong bài báo.
+struct PresentGroup : SpnGroup {
+    explicit PresentGroup(int rounds) : SpnGroup(rounds, 16, 1, "", unhex("0123456789abcdef")) {}
+};
+
+// State 64 bit của PRESENT viết thành 8 byte, byte đầu chứa các bit cao nhất; bit 0 là bit thấp nhất như trong bài báo.
+Bytes presentWord(std::uint64_t word)
+{
+    Bytes data(8);
+    for (int i = 0; i < 8; ++i)
+        data[static_cast<std::size_t>(i)] = static_cast<std::uint8_t>(word >> (56 - 8 * i));
+    return data;
+}
+
+// Đường đi 2 vòng PRESENT, mỗi vòng một S-box hoạt động; lớp bit đưa bit i tới 16i mod 63.
+// Vi sai: DDT(7, 1) = 4 ở nibble 0, bit 0 đứng yên, DDT(1, 3) = 4, ra bit 0 và 16: p = 2^-4.
+constexpr std::uint64_t presentDiffIn = 0x7, presentDiffOut = 0x10001;
+// Tuyến tính: LAT(7, 4) = +4 ở nibble 0, bit 2 tới bit 32, LAT(1, 5) = -4, ra bit 32 -> 8 và 34 -> 40: |bias| = 2 (1/4)^2 = 1/8.
+constexpr std::uint64_t presentMaskIn = 0x7, presentMaskOut = 0x10000000100;
+
+// PRESENT: một bit vào tới 1, 4 rồi 16 S-box, nên khuếch tán hết sau 3 vòng (lớp bit đưa 4 bit ra của mỗi S-box tới 4 S-box khác nhau, bài báo PRESENT).
+void testPresentDiffusion()
+{
+    using D = DiffusionTestNode;
+    PresentGroup present(4);
+    Node& onPresent = *present.graph.find(present.bench.add("Diffusion Test"));
+    onPresent.setNumber(D::Group, present.group);
+    onPresent.setNumber(D::Input, present.plaintext);
+    onPresent.setNumber(D::Samples, 200);  // với 20 mẫu, vài cặp bit phụ thuộc yếu sau vòng 3 chưa đổi lần nào
+    finishRepeats(present.graph, present.bench.placed);
+    std::printf("PRESENT 4 rounds: %s %s\n", onPresent.error().c_str(), onPresent.status().c_str());
+    const auto spread = dynamic_cast<GroupTestNode&>(onPresent).result();
+    CHECK(onPresent.error().empty() && onPresent.status() == "Full diffusion after 3 rounds" && spread != nullptr && spread->diffusion != nullptr);
+    if (spread != nullptr && spread->diffusion != nullptr)
+        CHECK(spread->diffusion->rounds[0].linked == 4.0 / 64 && spread->diffusion->rounds[1].linked == 16.0 / 64);
+}
 
 void testDifferential()
 {
@@ -668,6 +715,22 @@ void testDifferential()
     tester.setNumber(D::Pairs, 20);
     finishRepeats(heys.graph, heys.bench.placed);
     CHECK(tester.error().empty() && tester.status().ends_with(", within noise"));
+
+    // PRESENT 2 vòng: S-box có xác suất vi sai lớn nhất 2^-2 (Bogdanov và cộng sự, CHES 2007), đường đi hai S-box nên p = 2^-4.
+    PresentGroup present(2);
+    Node& onPresent = *present.graph.find(present.bench.add("Differential Test"));
+    onPresent.setNumber(D::Group, present.group);
+    onPresent.setNumber(D::Input, present.plaintext);
+    onPresent.setLocal(D::Difference, presentWord(presentDiffIn));
+    onPresent.setLocal(D::Expected, presentWord(presentDiffOut));
+    finishRepeats(present.graph, present.bench.placed);
+    const auto presentResult = dynamic_cast<GroupTestNode&>(onPresent).result();
+    std::printf("PRESENT 2 rounds: %s %s\n", onPresent.error().c_str(), onPresent.status().c_str());
+    CHECK(onPresent.error().empty() && presentResult != nullptr && presentResult->differences != nullptr);
+    if (presentResult == nullptr || presentResult->differences == nullptr)
+        return;
+    const double q = static_cast<double>(presentResult->differences->rounds.back().expected) / 10000;
+    CHECK(std::abs(q - 1.0 / 16) < 0.01 && onPresent.status().find("within noise") == std::string::npos);
 }
 
 void testLinear()
@@ -735,28 +798,49 @@ void testLinear()
     heys.graph.find(heys.key)->setLocal(0, {});
     finishRepeats(heys.graph, heys.bench.placed);
     CHECK(tester.error().find("Connect a value to") == 0);
+
+    // PRESENT 2 vòng: |bias| lớn nhất của S-box là 2^-2 (Bogdanov và cộng sự, CHES 2007), hai S-box nên |bias| = 2 (2^-2)^2 = 1/8.
+    PresentGroup present(2);
+    Node& onPresent = *present.graph.find(present.bench.add("Linear Test"));
+    onPresent.setNumber(L::Group, present.group);
+    onPresent.setNumber(L::Input, present.plaintext);
+    onPresent.setLocal(L::InputMask, presentWord(presentMaskIn));
+    onPresent.setLocal(L::OutputMask, presentWord(presentMaskOut));
+    onPresent.setNumber(L::Keys, 3);
+    finishRepeats(present.graph, present.bench.placed);
+    const auto presentResult = dynamic_cast<GroupTestNode&>(onPresent).result();
+    std::printf("PRESENT 2 rounds: %s %s\n", onPresent.error().c_str(), onPresent.status().c_str());
+    CHECK(onPresent.error().empty() && presentResult != nullptr && presentResult->linear != nullptr);
+    if (presentResult == nullptr || presentResult->linear == nullptr)
+        return;
+    bool eighth = true;
+    for (std::size_t k = 0; k < 3; ++k)
+        eighth = eighth && std::abs(std::abs(presentResult->linear->bias(1, k)) - 1.0 / 8) < 0.02;
+    CHECK(eighth && onPresent.status().find("within noise") == std::string::npos);
 }
 
-// SPN đủ 4 vòng của Heys, nhóm lùi một vòng và node Last Round Attack đã chọn hai nhóm.
-struct HeysAttack {
+// SPN thêm một vòng cuối không hoán vị (cộng khóa, S-box, cộng khóa), nhóm lùi một vòng và node Last Round Attack đã chọn hai nhóm.
+template <class Spn>
+struct SpnAttack {
     using A = LastRoundAttackNode;
-    HeysGroup heys{3};
-    Graph& graph = heys.graph;
-    Bench& bench = heys.bench;
+    Spn spn;
+    Graph& graph = spn.graph;
+    Bench& bench = spn.bench;
     NodeId cipher = 0;
     NodeId undo = 0;
     NodeId attack = 0;
 
-    HeysAttack()
+    // count: số vòng của nhóm SPN; sbox: bảng có sẵn của S-box; elements: số phần tử 4 bit; last, final: hai khóa của vòng cuối.
+    SpnAttack(int count, int sbox, int elements, const Bytes& last, const Bytes& final) : spn(count)
     {
-        // Vòng 4: cộng K4, S-box, cộng K5 (không hoán vị).
+        // Vòng cuối: cộng khóa, S-box, cộng khóa (không hoán vị).
         const NodeId k4 = bench.add("Hex"), x4 = bench.add("XOR"), box4 = bench.add("S-box"), k5 = bench.add("Hex"), x5 = bench.add("XOR"), result = bench.add("Hex");
-        graph.find(k4)->setLocal(0, unhex("9e07"));
-        graph.find(k5)->setLocal(0, unhex("7a3c"));
-        static_cast<TableNode&>(*graph.find(box4)).usePreset(3);
+        graph.find(k4)->setLocal(0, last);
+        graph.find(k5)->setLocal(0, final);
+        static_cast<TableNode&>(*graph.find(box4)).usePreset(sbox);
         finishRepeats(graph, bench.placed);
-        const Link rounds = *graph.linkTo(heys.view, 0);  // dây ra khỏi nhóm đi từ node Outputs bên trong
-        graph.disconnect(heys.view, 0);
+        const Link rounds = *graph.linkTo(spn.view, 0);  // dây ra khỏi nhóm đi từ node Outputs bên trong
+        graph.disconnect(spn.view, 0);
         CHECK(graph.connect(rounds.from, rounds.fromPort, x4, 0));
         CHECK(graph.connect(k4, 0, x4, 1));
         evaluate(graph);  // XOR theo kiểu của dây vào, nên phải tính xong mới nối được ra port state
@@ -764,14 +848,14 @@ struct HeysAttack {
         evaluate(graph);
         CHECK(graph.connect(x5, 0, result, 0));
         finishRepeats(graph, bench.placed);
-        cipher = makeGroup(graph, bench.placed, {heys.group, x4, box4, x5}, builtinNodes()).id;
+        cipher = makeGroup(graph, bench.placed, {spn.group, x4, box4, x5}, builtinNodes()).id;
         // Lùi một vòng: cộng khóa đoán rồi S-box ngược.
         const NodeId seen = bench.add("State"), guess = bench.add("Hex"), xu = bench.add("XOR"), boxu = bench.add("S-box"), u4 = bench.add("Hex");
         graph.find(seen)->setChoice(0, 0);
         graph.find(seen)->setChoice(1, 1);
-        graph.find(seen)->setNumber(0, 4);
-        graph.find(guess)->setLocal(0, unhex("7a3c"));
-        static_cast<TableNode&>(*graph.find(boxu)).usePreset(3);
+        graph.find(seen)->setNumber(0, elements);
+        graph.find(guess)->setLocal(0, final);
+        static_cast<TableNode&>(*graph.find(boxu)).usePreset(sbox);
         graph.find(boxu)->setToggle(0, true);
         CHECK(graph.connect(seen, 0, xu, 0) && graph.connect(guess, 0, xu, 1));
         evaluate(graph);
@@ -792,6 +876,16 @@ struct HeysAttack {
         node.setNumber(A::UndoInput, cipherPort);
         node.setNumber(A::UndoKey, keyPort);
     }
+};
+
+// SPN đủ 4 vòng của Heys.
+struct HeysAttack : SpnAttack<HeysGroup> {
+    HeysAttack() : SpnAttack(3, 3, 4, unhex("9e07"), unhex("7a3c")) {}
+};
+
+// PRESENT 3 vòng: 2 vòng đủ rồi vòng cuối.
+struct PresentAttack : SpnAttack<PresentGroup> {
+    PresentAttack() : SpnAttack(2, 1, 16, unhex("f0e1d2c3b4a59687"), unhex("0123456789abcdef")) {}
 };
 
 // Tấn công vòng cuối trên SPN đủ 4 vòng của Heys: tìm 8 bit khóa cuối ở S-box 2 và 4.
@@ -845,6 +939,36 @@ void testLastRoundAttack()
     CHECK(node.error().empty() && ranking != nullptr && ranking->ranking != nullptr && ranking->ranking->realRank == 1);
     if (ranking != nullptr && ranking->ranking != nullptr)
         CHECK(std::abs(ranking->ranking->keys[0].second - 1.0 / 32) < 0.02);
+
+    // PRESENT 3 vòng, dùng hai đường đi 2 vòng ở trên: đoán 8 bit khóa cuối ở nibble 0 và 4 (vi sai), 2 và 10 (tuyến tính).
+    // Hiệu (mặt nạ) vào S-box cuối chỉ có một bit, nên vài khóa cho đúng cùng điểm: khóa thật nằm trong nhóm đứng đầu,
+    // và node phải báo nhóm đó chứ không chọn bừa một khóa.
+    PresentAttack present;
+    Node& onPresent = *present.graph.find(present.attack);
+    const auto topTie = [&](std::uint64_t real, const char* tie) {
+        finishRepeats(present.graph, present.bench.placed);
+        std::printf("PRESENT attack: %s | %s\n", onPresent.error().c_str(), onPresent.status().c_str());
+        const auto found = dynamic_cast<GroupTestNode&>(onPresent).result();
+        if (!onPresent.error().empty() || found == nullptr || found->ranking == nullptr || found->ranking->realRank == 0)
+            return -1.0;
+        const auto& keys = found->ranking->keys;
+        const double best = keys[0].second;
+        CHECK(keys[static_cast<std::size_t>(found->ranking->realRank) - 1] == std::make_pair(presentWord(real), best));
+        CHECK(onPresent.status().find(tie) != std::string::npos);
+        return best;
+    };
+    onPresent.setLocal(A::KeyBits, presentWord(0xf000f));
+    onPresent.setLocal(A::Difference, presentWord(presentDiffIn));
+    onPresent.setLocal(A::Expected, presentWord(presentDiffOut));
+    onPresent.setLocal(A::CheckMask, presentWord(0xf000f));
+    onPresent.setNumber(A::Pairs, 300);
+    CHECK(topTie(0xb000f, "tied with 3 other keys") > 1.0 / 16);  // chỉ kiểm hai nibble, nên nhiều cặp hơn p = 2^-4
+    onPresent.setChoice(0, A::Linear);
+    onPresent.setLocal(A::KeyBits, presentWord(0xf0000000f00));
+    onPresent.setLocal(A::InputMask, presentWord(presentMaskIn));
+    onPresent.setLocal(A::OutputMask, presentWord(presentMaskOut));
+    onPresent.setNumber(A::Pairs, 2000);
+    CHECK(std::abs(topTie(0x50000000d00, "tied with") - 1.0 / 8) < 0.04);
 }
 
 // Các vòng của AES: S-box, ShiftRows, MixColumns, cộng khóa. Khuếch tán hết sau 2 vòng.
@@ -965,7 +1089,30 @@ void testIntegral()
     CHECK(error("16") == "Position 16 is outside 0 to 15: \"s\" has 16 elements of 8 bits" && error("1 x") == "\"x\" is not a position");
     CHECK(error("0, 0") == "Position 0 is used more than once" && error("0 1 2") == "At most 16 active bits, so at most 2 active elements of 8 bits");
     CHECK(error(" ") == "Type the active elements, such as 0 or 0 5 10 15");
+
+    // PRESENT: 16 bản rõ khác nhau ở một nibble thì mọi bit balanced sau 3.5 vòng (Z'aba, Raddum, Henricksen, Dawson, FSE 2008).
+    // Ở đây là sau vòng 4, vì nửa vòng còn lại chỉ có lớp bit, giữ nguyên tính balanced.
+    PresentGroup present(5);
+    Node& onPresent = *present.graph.find(present.bench.add("Integral Test"));
+    onPresent.setNumber(I::Group, present.group);
+    onPresent.setNumber(I::Input, present.plaintext);
+    onPresent.setChoice(0, 0);
+    onPresent.setLocal(I::Active, toBytes("0 1 2 3"));
+    finishRepeats(present.graph, present.bench.placed);
+    const auto bits = dynamic_cast<GroupTestNode&>(onPresent).result();
+    CHECK(onPresent.error().empty() && bits != nullptr && bits->integral != nullptr);
+    if (bits == nullptr || bits->integral == nullptr)
+        return;
+    const auto balanced = [&](std::size_t r) {
+        const std::string kinds(reinterpret_cast<const char*>(bits->integral->rounds[r].data()), 64);
+        return 64 - static_cast<int>(std::count(kinds.begin(), kinds.end(), '?'));
+    };
+    // Bit 63 là điểm bất động của lớp bit nên vài bit còn balanced sau vòng 5, nhưng không phải tất cả.
+    CHECK(balanced(3) == 64 && balanced(4) < 64);
 }
+
+// MixColumnsSerial của LED, trên GF(2^4) với x^4 + x + 1.
+const char* const ledMatrix = "4 1 2 2\n8 6 5 6\nB E A 9\n2 2 F B";
 
 void testActiveSboxes()
 {
@@ -1050,6 +1197,18 @@ void testActiveSboxes()
     graph.find(rows)->setChoice(0, 1);
     finishRepeats(graph, bench.placed);
     CHECK(node.error().find("moves bits") != std::string::npos);
+
+    // LED: S-box 4 bit, ShiftRows và MixColumnsSerial trên GF(2^4). Cũng 25 S-box hoạt động sau 4 vòng (bài báo LED).
+    graph.find(rows)->setChoice(0, 0);
+    for (const NodeId id : {start, key})
+        graph.find(id)->setChoice(1, 1);
+    graph.find(key)->setLocal(0, unhex("0123456789abcdef"));
+    static_cast<TableNode&>(*graph.find(box)).usePreset(1);
+    graph.find(mix)->setLocal(1, toBytes(ledMatrix));
+    finishRepeats(graph, bench.placed);
+    std::printf("LED: %s %s\n", node.error().c_str(), node.status().c_str());
+    CHECK(node.error().empty() && toString(node.outputValue(A::Active)) == "25");
+    CHECK(node.status().starts_with("At least 25 active S-boxes in 4 rounds, so a differential trail has p at most 2^-50"));
 }
 
 void testMatrix()
@@ -1069,6 +1228,14 @@ void testMatrix()
     CHECK(readMatrix("02 03\n01", 8, 0x11B, bad) == "Row 2 has 1 elements, row 1 has 2" && readMatrix("1 2\n3 4\n5 6", 8, 0x11B, bad).find("square") != std::string::npos);
     CHECK(readMatrix("1g", 8, 0x11B, bad) == "\"1g\" is not a hex number" && readMatrix("10", 4, 0x13, bad) == "Row 1: 10 does not fit in 4 bits");
     CHECK(readMatrix("1", 8, 0x13, bad).find("degree 8") != std::string::npos);
+    // LED: MixColumnsSerial trên GF(2^4) là MDS (Guo, Peyrin, Poschmann, Robshaw, CHES 2011).
+    GfMatrix led;
+    CHECK(readMatrix(ledMatrix, 4, 0x13, led).empty() && studyMatrix(led).invertible && studyMatrix(led).mds && studyMatrix(led).differentialBranch == 5);
+    // Midori: ma trận nhị phân circ(0, 1, 1, 1) có số nhánh 4, không MDS (Banik và cộng sự, ASIACRYPT 2015).
+    GfMatrix midori;
+    CHECK(readMatrix("0 1 1 1\n1 0 1 1\n1 1 0 1\n1 1 1 0", 4, 0x13, midori).empty());
+    const MatrixFacts almost = studyMatrix(midori);
+    CHECK(almost.invertible && almost.differentialBranch == 4 && almost.linearBranch == 4 && !almost.mds);
 
     // Node: MixColumns trên state 4x4 xếp theo cột, FIPS 197 vòng 1.
     OnState s("Matrix");
@@ -1109,6 +1276,7 @@ void designTests()
     testPermutation();
     testDiffusion();
     testAesDiffusion();
+    testPresentDiffusion();
     testDifferential();
     testLinear();
     testLastRoundAttack();

@@ -22,6 +22,9 @@ Các phương pháp mà công cụ của XorBench dựa vào.
 ## Thuật toán dùng để kiểm
 - NIST. *FIPS 197: Advanced Encryption Standard (AES)*. 2001.
 - A. Bogdanov và cộng sự. *PRESENT: An Ultra-Lightweight Block Cipher*. CHES 2007.
+- J. Guo, T. Peyrin, A. Poschmann, M. Robshaw. *The LED Block Cipher*. CHES 2011.
+- S. Banik và cộng sự. *Midori: A Block Cipher for Low Energy*. ASIACRYPT 2015.
+- M. R. Z'aba, H. Raddum, M. Henricksen, E. Dawson. *Bit-Pattern Based Integral Attack*. FSE 2008. Dùng cho: số vòng balanced của PRESENT.
 
 ## Công cụ cho dữ liệu
 - NIST. *SP 800-22 Rev. 1a: A Statistical Test Suite for Random and Pseudorandom Number Generators*. 2010. Dùng cho: Randomness Test.
