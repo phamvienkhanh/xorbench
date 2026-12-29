@@ -93,7 +93,7 @@ int main()
         Node& node = *aes.graph.find(aes.bench.add("Diffusion Test"));
         node.setNumber(DiffusionTestNode::Group, aes.group);
         node.setNumber(DiffusionTestNode::Input, aes.plaintext);
-        measure("Diffusion Test, AES layers 3 rounds, 20 samples", aes.bench, node, 1);
+        measure("Diffusion Test, AES layers 3 rounds, 100 samples", aes.bench, node, 1);
     }
     {
         AesLayers aes(4);

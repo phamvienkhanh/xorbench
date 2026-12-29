@@ -50,8 +50,8 @@ Thường dùng cả hai: chặn dưới cho biết cần bao nhiêu vòng, phé
 - **Dựa trên:** SAC của Webster và Tavares (1985), tính đầy đủ của Kam và Davida (1979).
 - **Giới hạn:** input và output tối đa 64 byte, 64 vòng đầu, tối đa 1.000 mẫu cho mỗi bit.
 - **Đáng tin:** "khuếch tán hết" không bao giờ báo sớm, vì mỗi ảnh hưởng thấy được là có thật. Nhưng với ít mẫu, một cặp bit ít khi ảnh hưởng nhau có thể bị bỏ sót, nên vòng khuếch tán hết có thể bị báo muộn.
-- **Thời gian:** các lớp AES 3 vòng, 20 mẫu: khoảng 0,1 giây.
-- **Đã kiểm:** AES khuếch tán hết sau 2 vòng; PRESENT sau 3 vòng, bit vào tới 4, 16 rồi cả 64 bit. Với PRESENT, 20 mẫu là chưa đủ: vài cặp bit phụ thuộc yếu sau vòng 3 chưa đổi lần nào, nên node báo muộn một vòng. Cần khoảng 200 mẫu.
+- **Thời gian:** các lớp AES 3 vòng, 100 mẫu: khoảng 0,3 giây.
+- **Đã kiểm:** AES khuếch tán hết sau 2 vòng; PRESENT sau 3 vòng, bit vào tới 4, 16 rồi cả 64 bit. Với PRESENT, 20 mẫu là chưa đủ: vài cặp bit phụ thuộc yếu sau vòng 3 chưa đổi lần nào, nên node báo muộn một vòng. Vì vậy mặc định là 100 mẫu, và report ghi cặp đổi hiếm tới mức nào thì có thể bị bỏ sót.
 
 ### Differential Test
 - **Dựa trên:** Biham và Shamir (1991); Lai, Massey và Murphy (1991).

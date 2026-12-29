@@ -138,7 +138,7 @@ int Diffusion::full() const
 
 DiffusionTestNode::DiffusionTestNode()
     : GroupTestNode("Diffusion Test", BodyKind::None, {}, {{"report", ValueType::Text}}, {}, {},
-                    {{"group", -2, ""}, {"input", -2, ""}, {"output", -2, ""}, {"samples", -1, "20", 20}, {"seed", -2, "", 1}})
+                    {{"group", -2, ""}, {"input", -2, ""}, {"output", -2, ""}, {"samples", -1, "100", 100}, {"seed", -2, "", 1}})
 {
 }
 

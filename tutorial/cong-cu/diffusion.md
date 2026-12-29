@@ -11,7 +11,7 @@ Với mỗi mẫu dữ liệu ngẫu nhiên, node đổi lần lượt từng bi
 1. Chọn nhóm ở `Group to test`.
 2. `flip the bits of`: input cần đổi bit. Chọn bản rõ để đo khuếch tán của dữ liệu, chọn khóa để đo ảnh hưởng của khóa.
 3. `watch`: output cần theo dõi.
-4. `samples`: số mẫu cho mỗi bit, mặc định 20, tối đa 1.000.
+4. `samples`: số mẫu cho mỗi bit, mặc định 100, tối đa 1.000.
 5. Bấm `Open bit map...` để xem bảng bit vào, bit ra của từng vòng.
 
 ## Đọc kết quả
@@ -32,4 +32,4 @@ round  changed  weakest input bit  linked pairs
 
 ## Giới hạn
 - Khuếch tán hết là điều kiện cần, chưa đủ để an toàn. AES khuếch tán hết sau 2 vòng nhưng 3 vòng vẫn bị [Integral Test](../cong-cu/integral.md) phân biệt được.
-- `linked pairs` chưa đạt 100% có thể do ít mẫu. Tăng `samples` trước khi kết luận.
+- `linked pairs` chưa đạt 100% có thể do ít mẫu. Một cặp bit chỉ đổi với xác suất q thì không đổi lần nào trong N mẫu với xác suất (1 − q)^N, dưới 5% khi q ≥ 3/N (quy tắc số 3). Report ghi mức 3/N đó, và trạng thái ghi `No full diffusion seen in N samples`. Ví dụ PRESENT: với 20 mẫu node báo chưa khuếch tán hết sau 4 vòng, với 100 mẫu thì đúng là sau 3 vòng. Tăng `samples` trước khi kết luận.

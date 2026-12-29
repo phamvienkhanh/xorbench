@@ -541,13 +541,13 @@ void testDiffusion()
     CHECK(node.error().empty() && node.status() == "Choose a group in the panel");
     node.setNumber(D::Group, x.group);
     x.finish();
-    CHECK(node.error().empty() && tester.result() != nullptr && node.status() == "No full diffusion, 0.8% of bit pairs linked");
+    CHECK(node.error().empty() && tester.result() != nullptr && node.status() == "No full diffusion seen in 100 samples, 0.8% of bit pairs linked");
     const Diffusion& one = *tester.result()->diffusion;
-    CHECK(one.inputs == 128 && one.outputs == 128 && one.samples == 20 && one.rounds.size() == 1 && one.full() == 0);
+    CHECK(one.inputs == 128 && one.outputs == 128 && one.samples == 100 && one.rounds.size() == 1 && one.full() == 0);
     bool diagonal = true;
     for (std::size_t in = 0; in < 128; ++in)
         for (std::size_t out = 0; out < 128; ++out)
-            diagonal = diagonal && one.rounds[0].changed[in * 128 + out] == (in == out ? 20 : 0);
+            diagonal = diagonal && one.rounds[0].changed[in * 128 + out] == (in == out ? 100 : 0);
     CHECK(diagonal && one.rounds[0].average == 1.0 / 128 && one.rounds[0].linked == 1.0 / 128);
     CHECK(toString(node.outputValue(0)).find("    1     0.8%         0 (0.8%)  0.8%") != std::string::npos);
 
@@ -641,7 +641,6 @@ void testPresentDiffusion()
     Node& onPresent = *present.graph.find(present.bench.add("Diffusion Test"));
     onPresent.setNumber(D::Group, present.group);
     onPresent.setNumber(D::Input, present.plaintext);
-    onPresent.setNumber(D::Samples, 200);  // với 20 mẫu, vài cặp bit phụ thuộc yếu sau vòng 3 chưa đổi lần nào
     finishRepeats(present.graph, present.bench.placed);
     std::printf("PRESENT 4 rounds: %s %s\n", onPresent.error().c_str(), onPresent.status().c_str());
     const auto spread = dynamic_cast<GroupTestNode&>(onPresent).result();

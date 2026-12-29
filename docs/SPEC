@@ -1715,3 +1715,14 @@ Khi làm:
 - Last Round Attack trên PRESENT: hiệu (mặt nạ) vào S-box cuối chỉ có một bit, nên khóa thật cùng điểm với 3 khóa khác (vi sai) hay 15 khóa khác (tuyến tính). Đây là tính chất của S-box, không phải lỗi; node báo đúng nhóm cùng điểm.
 - Diffusion Test với 20 mẫu mặc định báo PRESENT chưa khuếch tán hết sau 4 vòng: vài cặp bit phụ thuộc yếu sau vòng 3 chưa đổi lần nào. Với 200 mẫu thì đúng là 3 vòng. Kết quả "chưa khuếch tán hết" khi ít mẫu nên được ghi là có thể do thiếu mẫu; để một bước sau.
 - PRESENT với phần tử 1 bit: vài bit còn balanced sau vòng 5, vì bit 63 là điểm bất động của lớp bit.
+
+## Bước 162: Diffusion Test không báo muộn chỉ vì thiếu mẫu
+Việc cần làm:
+- `samples` mặc định từ 20 lên 100.
+- report ghi: một cặp bit có liên hệ nhưng đổi ít hơn 3/N số lần có thể không đổi lần nào trong N mẫu (quy tắc số 3, mức 95%), nên với nhiều mẫu hơn có thể khuếch tán hết sớm hơn. Không ghi khi đã khuếch tán hết sau vòng 1.
+- trạng thái chưa khuếch tán hết ghi `No full diffusion seen in N samples`.
+- site ghi các điều trên, có ví dụ PRESENT.
+
+Tiêu chí hoàn thành:
+- unit test: PRESENT với số mẫu mặc định khuếch tán hết sau 3 vòng; nhóm chỉ XOR khóa ghi `No full diffusion seen in 100 samples`.
+- bài đo Diffusion Test (AES 3 vòng, 100 mẫu) vẫn dưới 1 giây.

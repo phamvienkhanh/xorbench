@@ -324,7 +324,7 @@ GroupTestRun testDiffusion(const Graph& graph, const std::vector<ProjectNode>& p
     using D = DiffusionTestNode;
     const auto number = [&](int i) -> const Number& { return node.numbers()[i]; };
     const auto group = static_cast<NodeId>(*number(D::Group).value);
-    const std::int64_t samples = number(D::Samples).value.value_or(20);
+    const std::int64_t samples = number(D::Samples).value.value_or(100);
     if (samples < 1 || samples > maxSamples)
         return {"Samples must be 1 to " + std::to_string(maxSamples)};
     const Measure m = measure(graph, placed, types, group, number(D::Input), number(D::Output));
@@ -419,9 +419,14 @@ GroupTestRun testDiffusion(const Graph& graph, const std::vector<ProjectNode>& p
             report += line;
         }
         const int full = diffusion->full();
+        // Một cặp bit đổi với xác suất q thì không đổi lần nào trong N mẫu với xác suất (1 - q)^N, dưới 5% khi q >= 3/N (quy tắc số 3).
+        if (full != 1)
+            report += "A linked pair that changes less than " + shareText(3.0 / static_cast<double>(samples)) + " of the time (3 in "
+                      + std::to_string(samples) + ") can go unseen, so with more samples full diffusion may show up a round or more earlier.\n";
         const std::string status = full > 0 && rounds > 1 ? "Full diffusion after " + std::to_string(full) + (full == 1 ? " round" : " rounds")
                                    : full > 0             ? "Full diffusion"
-                                                          : "No full diffusion, " + shareText(diffusion->rounds.back().linked) + " of bit pairs linked";
+                                                          : "No full diffusion seen in " + std::to_string(samples) + " samples, "
+                                                                + shareText(diffusion->rounds.back().linked) + " of bit pairs linked";
         return GroupTestResult{"", status, {toBytes(report)}, diffusion};
     };
     return {"", std::move(key), samples * (bits + 1), run};
