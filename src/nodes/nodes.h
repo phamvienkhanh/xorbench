@@ -640,32 +640,6 @@ private:
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
 };
 
-// Đoán khóa XOR lặp của dữ liệu vốn là text. Dò ở nền.
-class CribDragNode : public Node {
-public:
-    CribDragNode();
-    bool keepsGuesses() const override { return true; }
-
-private:
-    std::unique_ptr<Node> makeTwin() const override { return std::make_unique<CribDragNode>(); }
-    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
-};
-class XorCrackNode : public Node {
-public:
-    XorCrackNode();
-    ~XorCrackNode() override;
-
-private:
-    struct Job;
-    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
-    void choiceChanged() override;
-    void jobDone(JobResult result) override;
-
-    std::unique_ptr<Job> running_;
-    std::unique_ptr<Job> done_;  // việc đã cho ra found_
-    Bytes found_;
-};
-
 // Đảo một bit hoặc cả một byte, để thử xem thuật toán phản ứng ra sao với dữ liệu bị sửa.
 class PatchNode : public Node {
 public:

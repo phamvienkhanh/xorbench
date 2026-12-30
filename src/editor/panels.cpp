@@ -2,7 +2,6 @@
 #include <cfloat>
 #include <cstdio>
 
-#include "core/group_test.h"
 #include "core/table_node.h"
 #include "editor/editor.h"
 #include "editor/node_view.h"
@@ -253,20 +252,11 @@ void Editor::drawProperties()
         drawGroupActions(id);
         drawTests(id);
     }
-    if (auto* const test = dynamic_cast<GroupTestNode*>(&node))
-        drawGroupTest(id, *test);
     if (node.comparesInputs()) {
         ImGui::Spacing();
         ImGui::BeginDisabled(node.inputValue(0).empty() && node.inputValue(1).empty());
         if (ImGui::Button("Side by side", ImVec2(-FLT_MIN, 0)))
             openViewer({ViewerKind::Diff, id});
-        ImGui::EndDisabled();
-    }
-    if (node.keepsGuesses()) {
-        ImGui::Spacing();
-        ImGui::BeginDisabled(node.inputValue(0).empty());
-        if (ImGui::Button("Read both texts...", ImVec2(-FLT_MIN, 0)))
-            openViewer({ViewerKind::Crib, id});
         ImGui::EndDisabled();
     }
     if (node.body() == BodyKind::Note) {

@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "core/der.h"
-#include "core/crib.h"
 #include "core/find_data.h"
 #include "core/function.h"
 #include "core/align.h"
@@ -63,8 +62,6 @@ struct NodeView {
 };
 
 // Toàn bộ giao diện: panel thư viện (trái), canvas (giữa), panel thuộc tính (phải), footbar (dưới).
-class GroupTestNode;
-struct Diffusion;
 class TableNode;
 
 class Editor {
@@ -161,10 +158,8 @@ private:
         Bytes,   // dữ liệu của một port
         Diff,    // hai input đầu của node, cạnh nhau
         Compare,  // từng cặp trong các output đang chọn
-        Crib,    // hai text đang đoán của node Crib Drag
         Changes,  // giá trị đã nhớ của một output và giá trị bây giờ, cạnh nhau
         Tests,    // bảng test vector của nhóm
-        Diffusion,  // bit nào đổi theo bit nào, của node Diffusion Test
         Sbox,       // DDT và LAT của node S-box
     };
     struct Viewer {
@@ -234,16 +229,6 @@ private:
         std::vector<PortRef> ports;
         std::vector<SharedBytes> data;  // dữ liệu của bits
         std::vector<double> bits;  // bảng vuông, tỉ lệ bit khác nhau; -1 = độ dài khác nhau
-    };
-
-    // Trạng thái khi đoán hai text. Vị trí con trỏ nằm trong BytesShown::caret.
-    struct CribShown {
-        Bytes data;           // dữ liệu và từ đoán của hits
-        std::string guess;
-        CribHits hits;
-        std::optional<std::size_t> at{};  // chỗ khớp đang thử
-        bool second = false;  // con trỏ ở text 2
-        std::size_t columns = 1;
     };
 
     // Bảng kết quả từng vòng: rows là các hàng còn lại sau khi lọc và sắp xếp.
@@ -330,14 +315,9 @@ private:
     void drawTests(NodeId group);
     void drawPresets(TableNode& node, bool linked);
     void drawFacts(NodeId id, const TableNode& node);
-    void drawGroupTest(NodeId id, GroupTestNode& node);
-    void drawGroupCombo(NodeId id, GroupTestNode& node, int i, const char* label);
-    void drawTestedPort(GroupTestNode& node, int i, int groupNumber, bool input, const char* label);
     void importTests(NodeId group, const std::string& path);
     bool drawTestCell(int row, const TestPort& port, bool input, std::map<int, Bytes>& values);
     void drawTestTable();
-    void drawDiffusion();
-    void drawDiffusionMap(const Diffusion& diffusion, const std::vector<std::uint16_t>& changed);
     void drawSboxTables();
     void drawSboxTable(const std::vector<int>& table, bool linear);
     void drawTestDetails(const TestVector& test, const std::vector<TestPort>& outputs, const TestOutcome* outcome);
@@ -398,10 +378,6 @@ private:
     std::vector<PortRef> comparable() const;
     void openCompare();
     void drawCompare();
-    void drawCribViewer();
-    void drawCribGuess(Node& node, const Bytes& data);
-    void drawCribTexts(const Bytes& data, const CribNotes& notes, float height);
-    void typeCrib(Node& node, const Bytes& data, CribNotes& notes);
     void moveByteCaret(std::size_t length);
     // other: dữ liệu bên cạnh, xếp theo bytes_.lines; second: data là bên thứ hai. nullptr = không so.
     // Output mà port đang xem lấy dữ liệu từ đó; không có nếu là input chưa nối.
@@ -691,7 +667,6 @@ private:
     unsigned historyVersion_ = 0;
     RoundsShown rounds_;
     TestsShown tests_;
-    int diffusionRound_ = -1;  // vòng đang xem, -1 = vòng cuối
     struct SboxShown {
         std::uint64_t computed = 0;  // lần tính của node lúc lập bảng, 0 = chưa có
         std::size_t size = 0;
@@ -701,7 +676,6 @@ private:
     TestRunner tester_;
     std::pair<std::pair<NodeId, std::uint64_t>, std::vector<std::array<std::string, 3>>> facts_;  // của node nào, ở lần tính nào
     BytesShown bytes_;
-    CribShown crib_;
     ComparedShown compared_;
     bool wantPicture_ = false;
     bool wantReport_ = false;  // ảnh sắp vẽ là của báo cáo

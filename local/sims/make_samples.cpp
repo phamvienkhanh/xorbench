@@ -119,15 +119,6 @@ int main()
           noteAt(left - 40, top - 130, int(right - left + 80), int(bottom - top + 170), "Why ECB is not safe.\nThe same message is encrypted twice. ECB turns equal blocks into equal blocks, so the pattern stays; CBC hides it.\nSelect \"ECB ciphertext\", click Inspect in its panel and open Blocks: equal blocks have the same color."); frame(3); CHECK(toString(g.find(a)->outputValue(1)) == "23" && toString(g.find(b)->outputValue(1)) == "0"); }
         emit("See patterns in ECB", "The same message with AES-ECB and AES-CBC");
 
-        fresh();
-        { const NodeId msg = make("Text", 0, 100), k = make("Text", 0, 340), x = make("XOR", 340, 100), crack = make("XOR Crack", 680, 100), out = make("Text", 1020, 60), key = make("Text", 1020, 340);
-          g.find(msg)->setLocal(0, toBytes("The old lighthouse stood at the end of the narrow road. Every evening the keeper climbed the stairs, lit the lamp and wrote a few lines in a thick notebook. He noted the wind, the ships that passed and the birds that rested on the rail. When the storm came in October the light never went out, and in the morning three small boats were safe in the harbour.")); rename(msg, "Secret message");
-          { std::string many; while (many.size() < 400) many += "tiger"; g.find(k)->setLocal(0, toBytes(many)); } rename(k, "Key, repeated"); g.find(x)->setToggle(0, true);
-          CHECK(g.connect(msg, 0, x, 0) && g.connect(k, 0, x, 1)); frame(3); CHECK(g.connect(x, 0, crack, 0) && g.connect(crack, 0, out, 0) && g.connect(crack, 1, key, 0)); rename(out, "Recovered message"); rename(key, "Recovered key"); frame(5); for (int i = 0; i < 100 && g.find(crack)->busy(); ++i) { usleep(20000); frame(2); } frame(3);
-          std::printf("key %s\n", toString(g.find(key)->outputValue(0)).c_str()); CHECK(toString(g.find(key)->outputValue(0)) == "tiger" && g.find(out)->outputValue(0) == g.find(msg)->outputValue(0));
-          editor.arrangeNodes(); frame(3); float right = 0, bottom = 0, left = 1e9f, top = 1e9f; for (auto& p : editor.placed_) { const auto l = layoutNode(editor.viewOf(p), editor.theme_, p.pos, 1.0f).frame; left = std::min(left, l.min.x); top = std::min(top, l.min.y); right = std::max(right, l.max.x); bottom = std::max(bottom, l.max.y); }
-          noteAt(left - 40, top - 130, int(right - left + 80), int(bottom - top + 170), "Break a repeating XOR key.\nThe message is hidden with a short key that repeats. XOR Crack finds the key from the ciphertext alone, by looking for text that reads like English.\nTry another key, repeated to be as long as the message, or a shorter message, and see when it stops working."); frame(3); }
-        emit("Crack repeating XOR", "Recover the key and message from the ciphertext");
         // Sắp xếp rồi đặt một khung ghi chú quanh mọi node.
         const auto framed = [&](const char* text) { editor.selection_.clear(); editor.arrangeNodes(); frame(3); float right = 0, bottom = 0, left = 1e9f, top = 1e9f; for (auto& p : editor.placed_) { const auto l = layoutNode(editor.viewOf(p), editor.theme_, p.pos, 1.0f).frame; left = std::min(left, l.min.x); top = std::min(top, l.min.y); right = std::max(right, l.max.x); bottom = std::max(bottom, l.max.y); } noteAt(left - 40, top - 130, int(right - left + 80), int(bottom - top + 170), text); frame(3); };
         const auto option = [&](NodeId id, const char* want) { const auto& c = g.find(id)->choices()[0]; for (int i = 0; i < (int)c.options.size(); ++i) if (c.options[i] == want) { g.find(id)->setChoice(0, i); return; } std::printf("no option %s\n", want); ++failures; };
@@ -159,15 +150,6 @@ int main()
         emit("Change a CBC message", "Flip one bit of the IV to change the plaintext");
         { NodeId enc = 0, dec = 0; for (auto& [id, n] : g.nodes()) { if (n->title() == "AES Encrypt") enc = id; if (n->title() == "AES Decrypt") dec = id; } option(enc, "GCM"); option(dec, "GCM"); frame(3); CHECK(g.connect(enc, 1, dec, 4)); frame(3); std::printf("gcm: %s\n", g.find(dec)->error().c_str()); CHECK(g.find(enc)->error().empty() && !g.find(dec)->error().empty()); }
         fresh();
-        { const NodeId m1 = make("Text", 0, 0), m2 = make("Text", 0, 700), k = make("Hex", 0, 240), iv = make("Hex", 0, 460), c1 = make("ChaCha20 Encrypt", 340, 60), c2 = make("ChaCha20 Encrypt", 340, 500), x = make("XOR", 680, 300), crib = make("Crib Drag", 1020, 220), t = make("Text", 1360, 220);
-          put(m1, "Bring the documents to the north gate before midnight."); put(m2, "Nobody knows that the password is still swordfish2024."); { Bytes b; for (int i = 0; i < 32; ++i) b.push_back(std::uint8_t(0x31 + i * 5)); g.find(k)->setLocal(0, b); } { Bytes b; for (int i = 0; i < 12; ++i) b.push_back(std::uint8_t(0x70 + i)); g.find(iv)->setLocal(0, b); }
-          rename(m1, "First secret message"); rename(m2, "Second secret message"); rename(k, "Key"); rename(iv, "Nonce, used twice"); rename(x, "XOR of both ciphertexts"); rename(crib, "Try a word everywhere"); rename(t, "Part of the other message");
-          for (const NodeId c : {c1, c2}) CHECK(g.connect(c == c1 ? m1 : m2, 0, c, 0) && g.connect(k, 0, c, 1) && g.connect(iv, 0, c, 2));
-          g.find(crib)->setLocal(1, toBytes(" password is "));
-          frame(3); CHECK(g.connect(c1, 0, x, 0) && g.connect(c2, 0, x, 1) && g.connect(x, 0, crib, 0)); frame(3); CHECK(g.connect(crib, 1, t, 0)); frame(20); std::printf("crib: '%s' %s\n", out(t).c_str(), g.find(crib)->status().c_str());
-          framed("Read two secrets by guessing words.\nBoth messages use the same nonce, so XOR of the ciphertexts is XOR of the messages. Crib Drag tries the guess at every position and lists the places where the other message becomes readable.\nMake the guess longer with what you read, such as north gate, and more of both messages appears."); }
-        emit("Guess words in two messages", "Crib dragging on two texts with one nonce");
-        fresh();
         // AES-128 dựng từ State, Function và nhóm lặp, so với node AES Encrypt.
         setPythonPath("/usr/bin/python3");
         { Project p; const auto& types = builtinNodes();
@@ -196,31 +178,6 @@ int main()
           for (auto& [id, n] : g.nodes()) if (!n->error().empty()) std::printf("%s: %s\n", n->name().c_str(), n->error().c_str());
           std::printf("compare: %s\n", g.find(same)->status().c_str()); CHECK(g.find(same)->outputValue(0) == boolBytes(true) && g.find(result)->outputValue(0) == *parseHex("3925841d02dc09fbdc118597196a0b32")); }
         emit("Build AES from its layers", "State, Function and Repeat nodes against the built-in AES");
-        // SPN 16 bit của Heys, với Differential Test và Linear Test đặt sẵn theo bài hướng dẫn.
-        fresh();
-        { const NodeId text = make("Hex", 0, 0), keyBytes = make("Hex", 0, 240), key = make("State", 340, 240), st = make("State", 340, 0), x = make("XOR", 680, 0), box = make("S-box", 1020, 0), perm = make("Permutation", 1360, 0), res = make("Hex", 1700, 0);
-          g.find(text)->setLocal(0, Bytes{0x12, 0x34}); g.find(keyBytes)->setLocal(0, Bytes{0x5a, 0xc3}); for (const NodeId id : {st, key}) { g.find(id)->setChoice(0, 0); g.find(id)->setChoice(1, 1); g.find(id)->setNumber(0, 4); }
-          static_cast<TableNode&>(*g.find(box)).usePreset(3); g.find(perm)->setChoice(0, 1); g.find(perm)->setLocal(1, toBytes("0 4 8 12 1 5 9 13 2 6 10 14 3 7 11 15"));
-          rename(text, "Plaintext, 16 bits"); rename(keyBytes, "Round key"); rename(key, "Key as a state"); rename(st, "Four 4-bit elements"); rename(x, "Add the round key"); rename(box, "Heys S-box"); rename(perm, "Swap bits between S-boxes"); rename(res, "Ciphertext after 3 rounds");
-          CHECK(g.connect(text, 0, st, 0) && g.connect(keyBytes, 0, key, 0) && g.connect(st, 0, x, 0) && g.connect(key, 0, x, 1) && g.connect(x, 0, box, 0) && g.connect(box, 0, perm, 0) && g.connect(perm, 0, res, 0)); frame(3);
-          editor.selection_ = {x, box, perm}; frame(2); editor.groupSelected(); frame(3); const NodeId group = *editor.selection_.begin(); rename(group, "Three rounds");
-          const NodeId in = endOf(g, editor.projectNodes(), group, GroupRole::Inputs), outEnd = endOf(g, editor.projectNodes(), group, GroupRole::Outputs);
-          editor.showGroup(group); frame(3); const NodeId prev = make("Previous Round", 0, 200); g.find(prev)->setChoice(0, 3); rename(prev, "State from the round before");
-          const int port = g.linkTo(x, 0)->fromPort; g.disconnect(x, 0); CHECK(g.connect(in, port, prev, 0) && g.connect(prev, 0, x, 0) && g.connect(perm, 0, prev, 1));
-          g.find(in)->setInputLabel(port, "plaintext"); g.find(in)->setInputLabel(g.linkTo(x, 1)->fromPort, "key"); g.find(outEnd)->setChoice(0, 1); g.find(outEnd)->setNumber(0, 3);
-          framed("One round: add the key, four S-boxes, then bit i of S-box j goes to bit j of S-box i.\nThe group runs it three times. Heys uses a new key in each round; here one key is enough, since a difference does not depend on the key.");
-          editor.showGroup(0); frame(3);
-          const NodeId dt = make("Differential Test", 1020, 400), lt = make("Linear Test", 1020, 800);
-          for (const NodeId t : {dt, lt}) { g.find(t)->setNumber(0, group); g.find(t)->setNumber(1, port); }
-          g.find(dt)->setLocal(0, Bytes{0x0b, 0x00}); g.find(dt)->setLocal(1, Bytes{0x06, 0x06}); g.find(lt)->setLocal(0, Bytes{0x0b, 0x00}); g.find(lt)->setLocal(1, Bytes{0x05, 0x05});
-          rename(dt, "Differential: 0B00 to 0606"); rename(lt, "Linear: 0B00 and 0505");
-          frame(30); for (int i = 0; i < 1000 && std::any_of(g.nodes().begin(), g.nodes().end(), [](auto& n) { return n.second->busy(); }); ++i) { usleep(20000); frame(2); }
-          std::printf("heys: %s | %s\n", g.find(dt)->status().c_str(), g.find(lt)->status().c_str()); CHECK(g.find(dt)->error().empty() && g.find(lt)->error().empty());
-          const double p = std::stod(toString(g.find(dt)->outputValue(0))), b = std::stod(toString(g.find(lt)->outputValue(0))); CHECK(p > 0.021 && p < 0.032 && std::abs(std::abs(b) - 1.0 / 32) < 0.015);
-          framed("Attack a toy cipher: the 16-bit SPN from Howard Heys' tutorial on linear and differential cryptanalysis.\nSelect the S-box and click Open tables: in Differences, input difference B gives 2 in 8 of 16 inputs. Chaining such cells through three rounds turns 0B00 into 0606 with p = 27/1024, about 0.026; Differential Test measures it.\nIn Linear, masks B and 4 hold for 12 of 16 inputs. The tutorial chains them into masks 0B00 and 0505 with a bias of 1/32; Linear Test measures it with the key now connected. Change the key and the sign may flip, not the size."); }
-        emit("Attack a toy cipher", "Differential and linear tests on the SPN of Heys' tutorial");
-        { Project project; project.graph = std::move(editor.graph_); project.nodes = editor.projectNodes(); const std::string text = exportProject(project, builtinNodes()); editor.graph_ = std::move(project.graph);
-          try { importProject(text, builtinNodes()); } catch (const std::exception& e) { std::printf("heys sample does not open: %s\n", e.what()); ++failures; } }
         // Mẫu nonce: đổi nonce của một bên thì không còn đọc được.
 
         code += "    };\n    return all;\n}\n"; if (failures == 0) std::ofstream("samples.cpp") << code; std::printf("%zu bytes\n", code.size());

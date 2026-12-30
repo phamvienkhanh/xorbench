@@ -81,8 +81,6 @@ Theme darkTheme()
                     IM_COL32(235, 205, 110, 255),
                     // Byte Statistics
                     IM_COL32(90, 200, 220, 255),
-                    // XOR Crack, Crib Drag
-                    IM_COL32(245, 120, 150, 255), IM_COL32(200, 185, 95, 255),
                     // Flip Bits, Patch
                     IM_COL32(150, 170, 250, 255), IM_COL32(120, 205, 175, 255),
                     // State, Function
@@ -99,14 +97,8 @@ Theme darkTheme()
                     IM_COL32(105, 200, 125, 255), IM_COL32(240, 140, 85, 255),
                     // Previous Round, Round Number
                     IM_COL32(240, 160, 90, 255), IM_COL32(225, 190, 110, 255),
-                    // Check Decryption, Diffusion Test
-                    IM_COL32(125, 215, 165, 255), IM_COL32(130, 185, 250, 255),
-                    // Differential Test, Linear Test
-                    IM_COL32(250, 150, 120, 255), IM_COL32(170, 200, 120, 255),
-                    // Last Round Attack, Integral Test
-                    IM_COL32(235, 110, 110, 255), IM_COL32(120, 190, 235, 255),
-                    // Matrix, Active S-boxes
-                    IM_COL32(200, 160, 240, 255), IM_COL32(240, 200, 100, 255)},
+                    // Matrix
+                    IM_COL32(200, 160, 240, 255)},
 
         .nodeWidth = 200.0f,
         .rounding = 8.0f,

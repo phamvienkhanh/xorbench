@@ -45,16 +45,12 @@ void Editor::drawViewer()
             drawRounds();
         else if (alive && (viewer_->kind == ViewerKind::Diff || viewer_->kind == ViewerKind::Changes))
             drawDiffViewer();
-        else if (alive && viewer_->kind == ViewerKind::Diffusion)
-            drawDiffusion();
         else if (alive && viewer_->kind == ViewerKind::Sbox)
             drawSboxTables();
         else if (alive && viewer_->kind == ViewerKind::Tests)
             drawTestTable();
         else if (alive && viewer_->kind == ViewerKind::Compare)
             drawCompare();
-        else if (alive && viewer_->kind == ViewerKind::Crib)
-            drawCribViewer();
         else if (alive)
             drawByteViewer();
         if (!alive || outside || escaped || !viewer_)
@@ -64,10 +60,8 @@ void Editor::drawViewer()
         viewer_.reset();
         rounds_ = {};
         tests_ = {};
-        diffusionRound_ = -1;
         sboxShown_ = {};
         bytes_ = {};
-        crib_ = {};
         compared_ = {};
     }
     ImGui::PopStyleVar(2);
@@ -83,7 +77,7 @@ std::string Editor::viewerTitle() const
         return "Tests of " + name;
     if (viewer_->kind == ViewerKind::Rounds)
         return "Rounds of " + name;
-    if (viewer_->kind == ViewerKind::Diff || viewer_->kind == ViewerKind::Crib || viewer_->kind == ViewerKind::Diffusion)
+    if (viewer_->kind == ViewerKind::Diff)
         return name;
     if (viewer_->kind == ViewerKind::Sbox)
         return "Tables of " + name;

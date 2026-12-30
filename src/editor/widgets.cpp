@@ -592,50 +592,6 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
             draw->AddCircleFilled(at(0.86f, y), size * 0.07f, ink);
         }
         break;
-    case NodeIcon::CheckDecryption: {
-        // Đi rồi quay về, ở giữa là dấu kiểm.
-        stroke(at(0.12f, 0.22f), at(0.86f, 0.22f));
-        stroke(at(0.86f, 0.22f), at(0.72f, 0.10f));
-        stroke(at(0.88f, 0.80f), at(0.14f, 0.80f));
-        stroke(at(0.14f, 0.80f), at(0.28f, 0.92f));
-        const ImVec2 tick[] = {at(0.34f, 0.50f), at(0.46f, 0.62f), at(0.68f, 0.38f)};
-        draw->AddPolyline(tick, 3, ink, line * 1.2f);
-        break;
-    }
-    case NodeIcon::Diffusion:
-        // Một bit lan ra nhiều bit.
-        draw->AddCircleFilled(at(0.18f, 0.50f), size * 0.10f, ink);
-        for (const float y : {0.16f, 0.39f, 0.61f, 0.84f}) {
-            stroke(at(0.18f, 0.50f), at(0.80f, y));
-            draw->AddCircleFilled(at(0.82f, y), size * 0.07f, ink);
-        }
-        break;
-    case NodeIcon::Differential:
-        // Chữ Δ: một hiệu đi vào.
-        stroke(at(0.50f, 0.18f), at(0.16f, 0.82f));
-        stroke(at(0.16f, 0.82f), at(0.84f, 0.82f));
-        stroke(at(0.84f, 0.82f), at(0.50f, 0.18f));
-        break;
-    case NodeIcon::Linear:
-        // Đường thẳng giữa các điểm lệch về một phía.
-        stroke(at(0.14f, 0.80f), at(0.86f, 0.20f));
-        for (const auto& [x, y] : {std::pair(0.28f, 0.58f), std::pair(0.50f, 0.42f), std::pair(0.70f, 0.30f), std::pair(0.40f, 0.74f)})
-            draw->AddCircleFilled(at(x, y), size * 0.07f, ink);
-        break;
-    case NodeIcon::LastRound:
-        // Chìa khóa: vòng tròn và thân có răng.
-        draw->AddCircle(at(0.30f, 0.50f), size * 0.17f, ink, 0, line);
-        stroke(at(0.47f, 0.50f), at(0.88f, 0.50f));
-        stroke(at(0.74f, 0.50f), at(0.74f, 0.66f));
-        stroke(at(0.86f, 0.50f), at(0.86f, 0.66f));
-        break;
-    case NodeIcon::Integral:
-        // Dấu tổng: mọi giá trị cộng lại.
-        stroke(at(0.78f, 0.18f), at(0.22f, 0.18f));
-        stroke(at(0.22f, 0.18f), at(0.55f, 0.50f));
-        stroke(at(0.55f, 0.50f), at(0.22f, 0.82f));
-        stroke(at(0.22f, 0.82f), at(0.78f, 0.82f));
-        break;
     case NodeIcon::Matrix:
         // Hai ngoặc vuông quanh lưới 2x2.
         stroke(at(0.24f, 0.18f), at(0.16f, 0.18f));
@@ -648,39 +604,12 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
             for (const float y : {0.35f, 0.65f})
                 draw->AddCircleFilled(at(x, y), size * 0.07f, ink);
         break;
-    case NodeIcon::ActiveSboxes:
-        // Lưới 3x3, vài ô tô đặc là S-box hoạt động.
-        for (int r = 0; r < 3; ++r)
-            for (int c = 0; c < 3; ++c) {
-                const ImVec2 min = at(0.16f + 0.25f * static_cast<float>(c), 0.16f + 0.25f * static_cast<float>(r));
-                const ImVec2 max(min.x + size * 0.18f, min.y + size * 0.18f);
-                if ((r + c) % 3 == 0)
-                    draw->AddRectFilled(min, max, ink, size * 0.03f);
-                else
-                    draw->AddRect(min, max, ink, size * 0.03f, 0, line * 0.6f);
-            }
-        break;
     case NodeIcon::Patch:
         // Miếng băng dán chéo: hai đầu đặc, giữa rỗng.
         draw->AddLine(at(0.18f, 0.82f), at(0.38f, 0.62f), ink, size * 0.34f);
         draw->AddLine(at(0.62f, 0.38f), at(0.82f, 0.18f), ink, size * 0.34f);
         stroke(at(0.28f, 0.50f), at(0.50f, 0.28f));
         stroke(at(0.50f, 0.72f), at(0.72f, 0.50f));
-        break;
-    case NodeIcon::XorCrack:
-        // Kính lúp soi dấu XOR.
-        draw->AddCircle(at(0.42f, 0.42f), size * 0.28f, ink, 0, line);
-        stroke(at(0.63f, 0.63f), at(0.86f, 0.86f));
-        stroke(at(0.42f, 0.28f), at(0.42f, 0.56f));
-        stroke(at(0.28f, 0.42f), at(0.56f, 0.42f));
-        break;
-    case NodeIcon::CribDrag:
-        // Một từ trượt dọc theo dòng dữ liệu.
-        stroke(at(0.12f, 0.72f), at(0.88f, 0.72f));
-        draw->AddRectFilled(at(0.14f, 0.32f), at(0.50f, 0.56f), ink, size * 0.05f);
-        stroke(at(0.60f, 0.44f), at(0.86f, 0.44f));
-        stroke(at(0.74f, 0.32f), at(0.86f, 0.44f));
-        stroke(at(0.74f, 0.56f), at(0.86f, 0.44f));
         break;
     case NodeIcon::Analyze:
         // Biểu đồ cột trên một trục.

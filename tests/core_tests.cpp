@@ -121,7 +121,7 @@ void testPortHelp()
     }
     for (const auto& [name, input] : names)
         found += portHelp(name, input) != nullptr ? 1 : 0;
-    CHECK(found == 60);  // số dòng trong bảng: tên gõ sai thì không khớp port nào
+    CHECK(found == 51);  // số dòng trong bảng: tên gõ sai thì không khớp port nào
     CHECK(portHelp("iv", true) != nullptr && portHelp("iv", false) == nullptr && portHelp("data", true) == nullptr);
     CHECK(std::string(portHelp("tag", true)) != portHelp("tag", false));
 }

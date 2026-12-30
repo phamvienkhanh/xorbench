@@ -1,4 +1,3 @@
-#include "core/group_test.h"
 #include "core/round.h"
 #include "nodes/cipher_tables.h"
 #include "nodes/nodes.h"
@@ -75,9 +74,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Pad", "PKCS#7, ISO 7816-4, zero", "Bytes", NodeIcon::Pad, make<PadNode>},
         {"Unpad", "Remove padding", "Bytes", NodeIcon::Unpad, make<UnpadNode>},
         {"Note", "Text and a colored frame", "Misc", NodeIcon::Note, make<NoteNode>},
-        {"Byte Statistics", "Entropy, byte counts, repeats", "Analysis", NodeIcon::Analyze, make<AnalyzeNode>},
-        {"XOR Crack", "Guess the key of XORed text", "Analysis", NodeIcon::XorCrack, make<XorCrackNode>},
-        {"Crib Drag", "Try a word on two XORed texts", "Analysis", NodeIcon::CribDrag, make<CribDragNode>},
+        {"Byte Statistics", "Entropy, byte counts, repeats", "Misc", NodeIcon::Analyze, make<AnalyzeNode>},
         {"Flip Bits", "Change one bit or byte", "Bytes", NodeIcon::FlipBits, make<FlipBitsNode>},
         {"Patch", "Overwrite, insert, remove", "Bytes", NodeIcon::Patch, make<PatchNode>},
         {"State", "Array or matrix of words", "Cipher Design", NodeIcon::State, make<StateNode>},
@@ -87,20 +84,13 @@ const std::vector<NodeType>& builtinNodes()
         {"Math", "Add, multiply, mod, ...", "Bits & Math", NodeIcon::Math, make<MathNode>},
         {"Shift / Rotate", "Shift or rotate bits", "Bits & Math", NodeIcon::Shift, make<ShiftNode>},
         {"Number to Text", "Decimal or hex digits", "Convert", NodeIcon::NumberToText, make<NumberToTextNode>},
-        {"Find Pattern", "Bytes, text, hex with ??", "Analysis", NodeIcon::Find, make<FindNode>},
+        {"Find Pattern", "Bytes, text, hex with ??", "Misc", NodeIcon::Find, make<FindNode>},
         {"Strings", "Readable text inside data", "Misc", NodeIcon::Strings, make<StringsNode>},
         {"Detect Format", "Guess the format of data", "Misc", NodeIcon::Detect, make<DetectNode>},
-        {"Randomness Test", "Does data look random", "Analysis", NodeIcon::Randomness, make<RandomnessNode>},
+        {"Randomness Test", "Does data look random", "Misc", NodeIcon::Randomness, make<RandomnessNode>},
         {"Previous Round", "Keep a value for the next round", "Cipher Design", NodeIcon::PreviousRound, make<PreviousRoundNode>},
         {"Round Number", "Count rounds: 0, 1, 2, ...", "Cipher Design", NodeIcon::RoundNumber, make<RoundNumberNode>},
-        {"Check Decryption", "Does a group undo another", "Cipher Design", NodeIcon::CheckDecryption, make<DecryptionTestNode>},
-        {"Diffusion Test", "How far one bit spreads", "Cipher Design", NodeIcon::Diffusion, make<DiffusionTestNode>},
-        {"Differential Test", "Where an input difference goes", "Analysis", NodeIcon::Differential, make<DifferentialTestNode>},
-        {"Linear Test", "How biased a linear approximation is", "Analysis", NodeIcon::Linear, make<LinearTestNode>},
-        {"Last Round Attack", "Guess part of the last round key", "Analysis", NodeIcon::LastRound, make<LastRoundAttackNode>},
-        {"Integral Test", "Square attack: sums over all values", "Analysis", NodeIcon::Integral, make<IntegralTestNode>},
         {"Matrix", "Multiply by a matrix over GF(2^n)", "Cipher Design", NodeIcon::Matrix, make<MatrixNode>},
-        {"Active S-boxes", "Fewest active S-boxes of any trail", "Analysis", NodeIcon::ActiveSboxes, make<ActiveSboxesNode>},
     };
     return types;
 }

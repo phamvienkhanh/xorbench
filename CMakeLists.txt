@@ -40,9 +40,7 @@ add_library(xorbench_core STATIC
     src/core/group_end.cpp
     src/core/round.cpp
     src/core/matrix.cpp
-    src/core/bit_trails.cpp
     src/core/sbox.cpp
-    src/core/group_test.cpp
     src/core/state.cpp
     src/core/function.cpp
     src/core/function_examples.cpp
@@ -53,7 +51,6 @@ add_library(xorbench_core STATIC
     src/core/node_search.cpp
     src/core/registry.cpp
     src/core/round_table.cpp
-    src/core/crib.cpp
     src/core/der.cpp
     src/core/find_data.cpp
     src/core/inspect.cpp
@@ -90,7 +87,6 @@ add_library(xorbench_nodes STATIC
     src/nodes/patch.cpp
     src/nodes/note.cpp
     src/nodes/analyze.cpp
-    src/nodes/xor_crack.cpp
     src/nodes/flip.cpp
     src/nodes/group.cpp
     src/nodes/hash.cpp
@@ -118,7 +114,6 @@ add_library(xorbench_project STATIC
     src/project/change_type.cpp
     src/project/group.cpp
     src/project/repeat.cpp
-    src/project/group_test.cpp
     src/project/report.cpp
     src/project/library.cpp
     src/project/drafts.cpp
@@ -148,18 +143,15 @@ add_library(xorbench_editor STATIC
     src/editor/footer.cpp
     src/editor/library_panel.cpp
     src/editor/panel_fields.cpp
-    src/editor/panel_group_test.cpp
     src/editor/panels.cpp
     src/editor/plot.cpp
     src/editor/theme.cpp
     src/editor/viewer.cpp
     src/editor/viewer_bytes.cpp
     src/editor/viewer_compare.cpp
-    src/editor/viewer_crib.cpp
     src/editor/viewer_pages.cpp
     src/editor/viewer_rounds.cpp
     src/editor/viewer_tests.cpp
-    src/editor/viewer_diffusion.cpp
     src/editor/viewer_sbox.cpp
     src/editor/widgets.cpp
 )

@@ -36,17 +36,14 @@ public:
 
     const std::string& error() const { return error_; }  // khác rỗng = cách lặp của nhóm chưa đúng
     const std::string& key() const { return key_; }      // cùng key thì cùng input cho cùng kết quả
-    bool splits() const { return splits_; }              // mỗi vòng một phần của dữ liệu
 
-    // Mỗi port của nhóm một giá trị, theo kiểu của port; nullptr = không có. keep > 0: chỉ chạy tối đa
-    // bấy nhiêu vòng, và giữ kết quả của từng vòng.
-    RepeatResult run(const std::vector<SharedBytes>& inputs, RepeatProgress& progress, std::int64_t keep = 0) const;
+    // Mỗi port của nhóm một giá trị, theo kiểu của port; nullptr = không có.
+    RepeatResult run(const std::vector<SharedBytes>& inputs, RepeatProgress& progress) const;
 
 private:
     std::string error_;
     std::string key_;
-    bool splits_ = false;
-    std::function<RepeatResult(const std::vector<SharedBytes>&, RepeatProgress&, std::int64_t)> run_;
+    std::function<RepeatResult(const std::vector<SharedBytes>&, RepeatProgress&)> run_;
 };
 
 // Chạy work(0), work(1)... trên các luồng còn rảnh. work(i) trả về false thì những việc sau i không cần nữa,

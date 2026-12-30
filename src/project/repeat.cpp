@@ -11,12 +11,10 @@
 #include <utility>
 
 #include "core/evaluator.h"
-#include "core/group_test.h"
 #include "core/parse.h"
 #include "core/round.h"
 #include "core/state.h"
 #include "project/group.h"
-#include "project/group_test.h"
 
 namespace {
 
@@ -574,7 +572,6 @@ GroupCall::GroupCall(const Graph& graph, const std::vector<ProjectNode>& placed,
 {
     RepeatPlan plan = repeatPlan(graph, placed, group);
     error_ = plan.error;
-    splits_ = plan.on && plan.splitPort >= 0;
     const bool once = !plan.on;
     if (once)
         plan.rounds = 1;
@@ -593,7 +590,7 @@ GroupCall::GroupCall(const Graph& graph, const std::vector<ProjectNode>& placed,
         std::mutex guard;
         std::vector<std::unique_ptr<Copy>> copies;
     };
-    run_ = [copy, kinds, once, spare = std::make_shared<Spare>()](const std::vector<SharedBytes>& inputs, RepeatProgress& progress, std::int64_t keep) {
+    run_ = [copy, kinds, once, spare = std::make_shared<Spare>()](const std::vector<SharedBytes>& inputs, RepeatProgress& progress) {
         std::vector<Given> given;
         for (std::size_t i = 0; i < kinds.size(); ++i) {
             const bool present = i < inputs.size() && inputs[i] != nullptr;
@@ -615,10 +612,6 @@ GroupCall::GroupCall(const Graph& graph, const std::vector<ProjectNode>& placed,
             work->given = std::move(given);
         }
         countRounds(work->plan, work->given);
-        if (keep > 0) {
-            work->plan.table = true;
-            work->plan.rounds = std::min(work->plan.rounds, keep);
-        }
         RepeatResult result = work->run(progress, 0);
         if (const std::string start = "Round 1: "; once && result.error.starts_with(start))
             result.error.erase(0, start.size());
@@ -630,10 +623,10 @@ GroupCall::GroupCall(const Graph& graph, const std::vector<ProjectNode>& placed,
     };
 }
 
-RepeatResult GroupCall::run(const std::vector<SharedBytes>& inputs, RepeatProgress& progress, std::int64_t keep) const
+RepeatResult GroupCall::run(const std::vector<SharedBytes>& inputs, RepeatProgress& progress) const
 {
     if (error_.empty())
-        return run_(inputs, progress, keep);
+        return run_(inputs, progress);
     return {.error = error_, .values = std::vector<Bytes>(maxGroupPorts), .states = std::vector<OutputState>(maxGroupPorts, OutputState::Waiting)};
 }
 
@@ -762,14 +755,9 @@ void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const 
 {
     std::vector<std::pair<NodeId, GroupEndNode*>> groups;
     std::set<NodeId> running;  // nhóm lặp chạy được
-    std::vector<GroupTestNode*> tests;
     for (const ProjectNode& p : placed) {
         if (auto* const round = dynamic_cast<RoundNode*>(graph.find(p.id)))
             round->setOwner(repeatedAround(graph, placed, p.id));
-        if (auto* const test = dynamic_cast<GroupTestNode*>(graph.find(p.id))) {
-            test->setSource([&graph, &placed, &types, test, id = p.id] { return prepareTest(graph, placed, types, id, *test); });
-            tests.push_back(test);
-        }
         if (graph.find(p.id)->groupRole() != GroupRole::Shell)
             continue;
         const RepeatPlan plan = repeatPlan(graph, placed, p.id);
@@ -798,17 +786,7 @@ void evaluateGroups(Graph& graph, const std::vector<ProjectNode>& placed, const 
                     computed = std::max(computed, graph.find(id)->computed());
             again = out->contentsChanged(computed) || again;
         }
-        for (GroupTestNode* const test : tests) {
-            std::uint64_t computed = 0;
-            for (const int i : test->groupNumbers())
-                if (const auto& group = test->numbers()[i].value; group && graph.find(static_cast<NodeId>(*group)) != nullptr)
-                    for (const NodeId id : withContents(placed, {static_cast<NodeId>(*group)}))
-                        computed = std::max(computed, graph.find(id)->computed());
-            again = test->groupsChanged(computed) || again;
-        }
     }
-    for (GroupTestNode* const test : tests)
-        test->setSource(nullptr);
     for (const auto& [group, out] : groups)
         out->setSource(nullptr);
 }

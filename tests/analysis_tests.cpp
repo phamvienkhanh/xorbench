@@ -4,7 +4,6 @@
 #include <numeric>
 #include <random>
 
-#include "core/crib.h"
 #include "core/der.h"
 #include "core/find_data.h"
 #include "core/align.h"
@@ -295,131 +294,6 @@ void testAnalyze()
     CHECK(toString(node.outputValue(1)) == "0");  // AB AA
 }
 
-void testCribDrag()
-{
-    Bench bench;
-    Node& node = *bench.graph.find(bench.add("Crib Drag"));
-    const auto drag = [&](const Bytes& data, const std::string& guess) {
-        node.setLocal(0, data);
-        node.setLocal(1, toBytes(guess));
-        finishJobs(bench.graph);
-        return toString(node.outputValue(1));
-    };
-    const std::string first = "Meet me at the old bridge before noon, and bring the map.";
-    const std::string second = "The password for tonight is swordfish, tell nobody else!!";
-    CHECK(first.size() == second.size());
-    Bytes both = toBytes(first);
-    for (std::size_t i = 0; i < both.size(); ++i)
-        both[i] ^= static_cast<std::uint8_t>(second[i]);
-
-    CHECK(drag({}, "x").empty() && node.error().empty());
-    CHECK(drag(both, "").empty() && node.status() == "Enter a guess");
-    // Đoán đúng một đoạn của bản này thì ra đoạn cùng chỗ của bản kia, từ cả hai phía.
-    CHECK(drag(both, " password ") == first.substr(3, 10));
-    CHECK(toString(node.outputValue(2)) == "3");
-    CHECK(drag(both, first.substr(14, 12)) == second.substr(14, 12) && toString(node.outputValue(2)) == "14");
-    drag(both, " the ");
-    CHECK(toString(node.outputValue(0)).find("10: " + second.substr(10, 5) + "\n") != std::string::npos);
-    CHECK(toString(node.outputValue(0)).find("48: " + second.substr(48, 5) + "\n") != std::string::npos);
-    CHECK(drag(both, first + "!").empty() && node.error() == "The guess is longer than the data");
-    CHECK(drag(Bytes(20, 0xFF), "abc").empty() && node.error().empty());
-    CHECK(node.outputState(2) == OutputState::Inactive);
-    // Dữ liệu dài: chỉ liệt kê 200 chỗ tốt nhất, đếm đủ.
-    drag(Bytes(1000, 0), "abc");
-    const Bytes list = node.outputValue(0);
-    CHECK(std::count(list.begin(), list.end(), '\n') == 200 && toString(list).starts_with("0: abc\n1: abc\n"));
-    CHECK(node.status() == "998 of 998 positions give text\nOnly the best 200 are listed");
-
-    // Những byte đã đoán: ghi vào text nào thì text kia cũng ra, lưu và đọc lại được.
-    drag(both, " the ");
-    CHECK(node.outputState(3) == OutputState::Waiting && node.outputState(4) == OutputState::Waiting);
-    CribNotes notes;
-    for (std::size_t i = 0; i < 8; ++i)
-        setCribByte(both, notes, 4 + i, true, static_cast<std::uint8_t>(second[4 + i]));
-    setCribByte(both, notes, 0, false, static_cast<std::uint8_t>(first[0]));
-    CHECK(cribByte(both, notes, 5, false) == static_cast<std::uint8_t>(first[5]) && !cribByte(both, notes, 1, true) && !cribByte(both, notes, 99, true));
-    CHECK(readCribNotes(writeCribNotes(notes)) == notes);
-    node.setStored(writeCribNotes(notes));
-    finishJobs(bench.graph);
-    CHECK(toString(node.outputValue(3)).starts_with("M___" + first.substr(4, 8) + "__") && node.outputValue(3).size() == both.size());
-    CHECK(toString(node.outputValue(4)).starts_with("T___" + second.substr(4, 8) + "__"));
-    setCribByte(both, notes, 11, false, std::nullopt);
-    CHECK(readCribNotes(writeCribNotes(notes)).size() == 11 && writeCribNotes(CribNotes(5)).empty());
-    // Dữ liệu ngắn lại, hoặc không còn từ đoán: phần đã đoán vẫn hiện.
-    drag(Bytes(both.begin(), both.begin() + 6), "");
-    CHECK(node.error().empty() && toString(node.outputValue(3)) == "M___" + first.substr(4, 2));
-}
-
-void testXorCrack()
-{
-    Bench bench;
-    const NodeId id = bench.add("XOR Crack");
-    const NodeId view = bench.add("Text");
-    CHECK(bench.graph.connect(id, 0, view, 0));
-    Node& node = *bench.graph.find(id);
-    const auto crack = [&](const Bytes& data) {
-        node.setLocal(0, data);
-        finishJobs(bench.graph);
-        return toString(node.outputValue(1));
-    };
-    const auto encrypt = [](const std::string& text, const std::string& key) {
-        Bytes data = toBytes(text);
-        for (std::size_t i = 0; i < data.size(); ++i)
-            data[i] ^= static_cast<std::uint8_t>(key[i % key.size()]);
-        return data;
-    };
-    const std::string poem = "Burning 'em, if you ain't quick and nimble\nI go crazy when I hear a cymbal";
-    CHECK(crack({}).empty() && node.error().empty());
-    CHECK(crack(encrypt(poem, "ICE")) == "ICE" && toString(node.outputValue(0)) == poem);
-    CHECK(node.status() == "Key of 3 bytes, 100% readable");
-    CHECK(bench.graph.find(view)->outputValue(0) == toBytes(poem));
-    CHECK(toString(node.outputValue(2)).starts_with("1. 494345  \"ICE\"\n   100% readable: Burning"));
-    CHECK(crack(unhex("1b37373331363f78151b7f2b783431333d78397828372d363c78373e783a393b3736")) == "X");
-
-    const std::string text = "Mật mã học là ngành nghiên cứu các phương pháp giữ kín thông tin. Người gửi dùng khóa để biến "
-                             "bản rõ thành bản mã, và người nhận dùng khóa để làm ngược lại. Ai không có khóa thì không đọc được.";
-    CHECK(crack(encrypt(text, "secret!")) == "secret!" && toString(node.outputValue(0)) == text);
-    // Khóa lặp lại chính nó thì rút gọn.
-    CHECK(crack(encrypt(text, "abab")) == "ab");
-
-    // Chọn ứng viên khác: đổi khóa mà không dò lại.
-    const std::string first = toString(node.outputValue(2));
-    node.setChoice(1, 1);
-    evaluate(bench.graph);
-    CHECK(!node.busy() && node.outputValue(1) != toBytes("ab") && toString(node.outputValue(2)) == first);
-    node.setChoice(1, 0);
-
-    // Khóa một byte: luôn có đủ 5 ứng viên.
-    node.setChoice(0, 1);
-    CHECK(crack(encrypt("attack at dawn", "\x5A")) == "\x5A" && toString(node.outputValue(2)).find("\n5. ") != std::string::npos);
-    CHECK(crack({0xFF}).size() == 1 && node.error().empty());
-
-    node.setChoice(0, 0);
-    CHECK(crack({1}).size() == 1 && node.error().empty());
-    node.setChoice(1, 4);
-    evaluate(bench.graph);
-    CHECK(node.error() == "Only 1 candidate found");
-    node.setChoice(1, 0);
-    for (const char* bad : {"0", "257", "", "x"}) {
-        node.setLocal(1, toBytes(bad));
-        evaluate(bench.graph);
-        CHECK(node.error() == "max key length must be 1 to 256");
-    }
-    node.setLocal(1, toBytes("256"));
-
-    // Đổi dữ liệu khi đang dò: kết quả cuối là của dữ liệu mới. Dữ liệu ngẫu nhiên thì nhắc là không giống text.
-    std::mt19937 random(7);
-    Bytes noise(20000);
-    for (std::uint8_t& byte : noise)
-        byte = static_cast<std::uint8_t>(random());
-    node.setLocal(0, noise);
-    evaluate(bench.graph);
-    CHECK(node.busy() && node.outputValue(0).empty() && bench.graph.find(view)->waiting());
-    CHECK(crack(encrypt(poem, "ICE")) == "ICE");
-    crack(noise);
-    CHECK(node.error().empty() && node.status().find("does not look like text") != std::string::npos);
-}
-
 void testDer()
 {
     // openssl genpkey -algorithm ed25519
@@ -626,8 +500,6 @@ void analysisTests()
     testInspect();
     testFindAndStrings();
     testAnalyze();
-    testCribDrag();
-    testXorCrack();
     testLineUp();
     testDer();
     testFindNext();

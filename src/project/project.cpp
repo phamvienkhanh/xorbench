@@ -7,7 +7,6 @@
 #include <map>
 #include <stdexcept>
 
-#include "core/group_test.h"
 #include "core/parse.h"
 #include "nlohmann/json.hpp"
 #include "project/group.h"
@@ -292,12 +291,6 @@ Project importProject(const std::string& text, const std::vector<NodeType>& type
         node.setName(item.value("name", ""));
         node.setBypassed(item.value("bypassed", false));
     }
-    for (const ProjectNode& p : project.nodes)
-        if (auto* const test = dynamic_cast<GroupTestNode*>(project.graph.find(p.id)))
-            test->mapGroups([&](std::int64_t id) {
-                const auto found = std::find_if(ids.begin(), ids.end(), [&](const auto& entry) { return entry.first == id; });
-                return found == ids.end() ? 0 : found->second;
-            });
     for (std::size_t i = 0; i < project.nodes.size(); ++i)
         if (const int group = root.at("nodes")[i].value("group", 0); group != 0)
             project.nodes[i].group = ids.at(group);
