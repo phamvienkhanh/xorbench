@@ -1746,3 +1746,31 @@ Khi làm (Bước 152):
 - bài đo: PRESENT 9 vòng 0,4 giây, GIFT-64 9 vòng 3,3 giây, cả vi sai và tuyến tính (release, 4 luồng không dùng tới vì tìm kiếm chạy một luồng).
 - PRESENT tuyến tính ra 1 S-box mỗi vòng: đúng, vì có đường đi bit đơn sang bit đơn với |tương quan| 2^-2 mỗi S-box. Chặn tính từ ô LAT lớn nhất nên rất lỏng; tìm đường đi theo trọng số (xác suất tốt nhất, Matsui 1994) để một bước sau nếu cần.
 - report và trạng thái dùng chung một hàm với đếm theo phần tử.
+
+## Hướng mới (30/12/2026)
+- XorBench chỉ tập trung vào dùng các thuật toán mã hóa có sẵn: mã hóa dữ liệu, thiết kế giao thức.
+- thiết kế thuật toán mới và thám mã sẽ là project khác: một ứng dụng riêng, hoặc một workspace khác trong XorBench. Code của phần này lấy lại từ commit `e5edf53`, bản cuối còn đủ các node.
+- thay cho định hướng ở mục "Rà soát node theo định hướng", "Nhánh thiết kế" và "Nhánh phân tích". Các bước cũ giữ lại làm lịch sử; các bước chưa làm của hai nhánh (137, 143) dừng.
+- bỏ 13 node, giữ `Function`. Đã duyệt 30/12/2026, làm ở Bước 163 và 164.
+
+## Bước 163: bỏ các node phân tích
+Việc cần làm:
+- bỏ 9 node: `Check Decryption`, `Diffusion Test`, `Differential Test`, `Linear Test`, `Integral Test`, `Last Round Attack`, `Active S-boxes`, `XOR Crack`, `Crib Drag`, cùng cửa sổ và code chỉ chúng dùng.
+- bỏ nhóm `Analysis`: `Byte Statistics`, `Randomness Test`, `Find Pattern` chuyển sang `Misc`, vì vẫn có ích khi soi dữ liệu và gói tin.
+- bỏ ba project mẫu `Crack repeating XOR`, `Guess words in two messages`, `Attack a toy cipher`, và unit test, bài giả lập, bài đo của các node trên.
+- site hướng dẫn chỉ còn trang đầu và trang về ba node xem dữ liệu.
+
+Tiêu chí hoàn thành:
+- build không cảnh báo, mọi unit test và bài giả lập còn lại đạt, `mkdocs build` không lỗi.
+
+## Bước 164: bỏ State và các node thiết kế thuật toán
+Việc cần làm:
+- bỏ 4 node: `State`, `S-box`, `Permutation`, `Matrix`, cùng cửa sổ DDT và LAT.
+- bỏ kiểu dữ liệu State trên dây. `Previous Round`, các cổng logic, port của nhóm, bảng Tests và `Function` không còn kiểu này.
+- `Function` giữ nguyên cách dùng với các kiểu còn lại. `rotl`, `rotr`, `gf_mul` vẫn có; class `State` và các ví dụ dùng State thì bỏ, thay bằng ví dụ xử lý bytes.
+- bỏ nhóm `Cipher Design`: `Previous Round`, `Round Number` chuyển sang `Conditions`, `Function` sang `Misc`.
+- bỏ project mẫu `Build AES from its layers`. README theo đúng những gì còn lại.
+
+Tiêu chí hoàn thành:
+- build không cảnh báo, mọi unit test và bài giả lập còn lại đạt.
+- unit test: Function chạy được với mọi kiểu port còn lại, có ví dụ chạy đúng.
