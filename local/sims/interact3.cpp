@@ -76,7 +76,7 @@ int main()
         // menu thêm node trên nền
         rclick(ox + 300, 200); CHECK(popup());
         { ImGuiWindow* w = ImGui::GetCurrentContext()->OpenPopupStack[0].Window;
-          click(w->Pos.x + 30, w->Pos.y + 12 + ImGui::GetFrameHeightWithSpacing() + 2 * ImGui::GetTextLineHeightWithSpacing());  // nhóm Bits & Math
+          click(w->Pos.x + 30, w->Pos.y + 12 + ImGui::GetFrameHeightWithSpacing() + ImGui::GetTextLineHeightWithSpacing());  // nhóm Bits & Math
           CHECK(ImGui::GetCurrentContext()->OpenPopupStack.Size == 2);
           w = ImGui::GetCurrentContext()->OpenPopupStack[1].Window; click(w->Pos.x + 60, w->Pos.y + 14 + 2 * ImGui::GetTextLineHeightWithSpacing()); }
         std::printf("added %s\n", g.nodes().empty() ? "nothing" : g.find(1)->title().c_str()); CHECK(g.nodes().size() == 1 && g.find(1)->title() == "XOR" && pos(1).x == 300 && pos(1).y == 200);

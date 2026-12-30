@@ -13,7 +13,6 @@
 #include "core/evaluator.h"
 #include "core/parse.h"
 #include "core/round.h"
-#include "core/state.h"
 #include "project/group.h"
 
 namespace {
@@ -220,7 +219,7 @@ struct Copy {
     bool joins(int port) const
     {
         const OutputPort& output = project.graph.nodes().at(endOf(project.graph, project.nodes, group, GroupRole::Outputs))->outputs()[port];
-        return plan.join && !isStrict(output.type);
+        return plan.join && !isShort(output.type);
     }
 
     // Ghép thêm giá trị của các vòng ngay sau những vòng đã có trong part.
@@ -269,7 +268,7 @@ struct Copy {
         }
         for (const OutputPort& output : project.graph.nodes().at(endOf(project.graph, project.nodes, group, GroupRole::Outputs))->outputs())
             if (output.visible)
-                columns.push_back({output.shownName(), output.type == ValueType::State ? ValueType::Bytes : output.type});
+                columns.push_back({output.shownName(), output.type});
         return columns;
     }
 
@@ -283,9 +282,7 @@ struct Copy {
         }
         for (int i = 0; i < maxGroupPorts; ++i)
             if (out.outputs()[i].visible)
-                row.cells.push_back(out.outputState(i) != OutputState::Ready ? RoundTable::Cell{}
-                                    : out.outputs()[i].type == ValueType::State ? RoundTable::cell(stateData(out.outputValue(i)))
-                                                                                : RoundTable::cell(out.outputValue(i)));
+                row.cells.push_back(out.outputState(i) == OutputState::Ready ? RoundTable::cell(out.outputValue(i)) : RoundTable::Cell{});
         return row;
     }
 

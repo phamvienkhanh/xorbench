@@ -38,7 +38,6 @@ const char* portHelp(const std::string& name, bool input)
         {"start", "Value in the first round"},
         {"tag", "Proof from encryption that the data was not changed"},
         {"offset", "Position of the first byte to change, from 0. Negative counts from the end"},
-        {"table", "Hex for an S-box, one byte per entry. Positions for a permutation"},
     };
     static const std::map<std::string, const char*> outputs = {
         {"all guesses", "Every format that fits, best first"},

@@ -2,15 +2,14 @@
 
 #include <algorithm>
 
-#include "core/state.h"
 #include "nodes/wide.h"
 
 // Cổng logic: tính trên từng bit của bytes, text và number, hoặc trên một giá trị bool.
 
 namespace {
 
-constexpr ValueType types[] = {ValueType::Bytes, ValueType::Text, ValueType::Bool, ValueType::Number, ValueType::State};
-constexpr InputKind kinds[] = {InputKind::Hex, InputKind::Text, InputKind::Data, InputKind::Line, InputKind::Hex};
+constexpr ValueType types[] = {ValueType::Bytes, ValueType::Text, ValueType::Bool, ValueType::Number};
+constexpr InputKind kinds[] = {InputKind::Hex, InputKind::Text, InputKind::Data, InputKind::Line};
 constexpr const char* names[] = {"AND", "OR", "XOR", "NOT"};
 
 template <class T>
@@ -37,7 +36,7 @@ std::vector<Toggle> gateToggles(Gate gate)
 
 std::vector<Choice> gateChoices(Gate gate)
 {
-    std::vector<Choice> choices{{"Type", {"Bytes", "Text", "Bool", "Number", "State"}}};
+    std::vector<Choice> choices{{"Type", {"Bytes", "Text", "Bool", "Number"}}};
     if (gate == Gate::Not)
         choices.push_back(bitsChoice(false));
     return choices;
@@ -81,8 +80,7 @@ void GateNode::choiceChanged()
     const ValueType type = types[selected];
     const bool keep = sameFamily(type, outputs()[0].type);
     for (int i = 0; i < static_cast<int>(inputs().size()); ++i) {
-        // Với state, input nào nhận state là do dây quyết định, xem Graph::updateAdaptedTypes().
-        setInputType(i, type == ValueType::State ? ValueType::Bytes : type, kinds[selected]);
+        setInputType(i, type, kinds[selected]);
         if (!keep)
             setLocal(i, {});  // byte đã nhập không đọc được như một số, và ngược lại
     }
@@ -90,7 +88,7 @@ void GateNode::choiceChanged()
     if (gate_ == Gate::Not)
         showChoice(1, type == ValueType::Number);
     else
-        showToggle(0, !isStrict(type));
+        showToggle(0, !isShort(type));
 }
 
 std::string GateNode::compute(const std::vector<bool>& connected, std::vector<Bytes>& out)
@@ -100,8 +98,6 @@ std::string GateNode::compute(const std::vector<bool>& connected, std::vector<By
         return computeBool(connected, out[0]);
     if (outputs()[0].type == ValueType::Number)
         return computeNumber(out[0]);
-    if (outputs()[0].type == ValueType::State)
-        return computeState(out[0]);
 
     const Bytes& a = inputValue(0);
     if (!two) {
@@ -133,41 +129,6 @@ std::string GateNode::computeBool(const std::vector<bool>& connected, Bytes& res
     }
     const bool a = inputValue(0) == yes;
     result = boolBytes(two ? combine(gate_, a, inputValue(1) == yes) : !a);
-    return {};
-}
-
-// Input không phải state thì là bytes dài bằng state.
-std::string GateNode::computeState(Bytes& result)
-{
-    const int count = static_cast<int>(inputs().size());
-    std::optional<StateShape> shape;
-    std::vector<Bytes> data;
-    for (int i = 0; i < count; ++i) {
-        const bool state = inputs()[i].type == ValueType::State;
-        data.push_back(state ? stateData(inputValue(i)) : inputValue(i));
-        if (!state)
-            continue;
-        const std::optional<StateShape> own = shapeOf(inputValue(i));
-        if (!own) {
-            setStatus("Input has no result yet");
-            setOutputState(0, OutputState::Waiting);
-            return {};
-        }
-        if (shape && *shape != *own)
-            return "Shapes differ: a = " + shape->text() + ", b = " + own->text()
-                   + (shape->text() == own->text() ? " in another order" : "");
-        shape = own;
-    }
-    if (!shape) {
-        setStatus(count > 1 ? "Connect a state to a or b" : "Connect a state");
-        setOutputState(0, OutputState::Waiting);
-        return {};
-    }
-    if (count > 1 && data[0].size() != data[1].size())
-        return "Lengths differ: a = " + byteCount(data[0].size()) + ", b = " + byteCount(data[1].size());
-    for (std::size_t i = 0; i < data[0].size(); ++i)
-        data[0][i] = count > 1 ? combine(gate_, data[0][i], data[1][i]) : static_cast<std::uint8_t>(~data[0][i]);
-    result = makeState(*shape, data[0]);
     return {};
 }
 

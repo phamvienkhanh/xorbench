@@ -8,8 +8,7 @@
 namespace {
 
 constexpr std::pair<ValueType, const char*> typeNames[] = {{ValueType::Bytes, "bytes"}, {ValueType::Text, "text"},
-                                                           {ValueType::Number, "number"}, {ValueType::Bool, "bool"},
-                                                           {ValueType::State, "state"}};
+                                                           {ValueType::Number, "number"}, {ValueType::Bool, "bool"}};
 
 bool isKeyword(const std::string& name)
 {
@@ -22,7 +21,7 @@ bool isKeyword(const std::string& name)
 
 }  // namespace
 
-// Mỗi port một dòng "in 0 s state", rồi một dòng trống, rồi tới code.
+// Mỗi port một dòng "in 0 data bytes", rồi một dòng trống, rồi tới code.
 Bytes writeFunction(const FunctionSetup& setup)
 {
     std::string text;

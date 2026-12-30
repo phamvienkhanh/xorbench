@@ -85,24 +85,24 @@ int main()
         auto make = [&](const char* name, float x, float y) { const auto& t = builtinNodes(); for (int i = 0; i < (int)t.size(); ++i) if (t[i].name == name) { editor.addNode(i, ImVec2(x, y)); return editor.placed_.back().id; } std::printf("no type %s\n", name); ++failures; return NodeId(0); };
         auto ctrl = [&](ImGuiKey k, bool shift = false) { auto& io = ImGui::GetIO(); io.AddKeyEvent(ImGuiMod_Ctrl, true); if (shift) io.AddKeyEvent(ImGuiMod_Shift, true); io.AddKeyEvent(k, true); frame(2); io.AddKeyEvent(k, false); io.AddKeyEvent(ImGuiMod_Shift, false); io.AddKeyEvent(ImGuiMod_Ctrl, false); frame(2); };
         auto at = [&](NodeId id) { const auto& p = editor.placedOf(id); ImGuiWindow* c = ImGui::FindWindowByName("Canvas"); const float z = editor.worldScale(); return ImVec2(c->Pos.x + (editor.pan_.x + p.pos.x) * z, c->Pos.y + (editor.pan_.y + p.pos.y) * z); };
-        // Sửa code bằng editor ngoài, trang Python trong settings, đoạn mẫu, và project mẫu AES.
+        // Sửa code bằng editor ngoài, trang Python trong settings, và đoạn mẫu.
         setPythonPath("/usr/bin/python3"); namespace fs = std::filesystem; setenv("PATH", "/usr/bin:/bin", 1);
         const auto settle = [&] { for (int i = 0; i < 400; ++i) { frame(2); bool busy = false; for (auto& [id, n] : g.nodes()) busy |= n->busy(); if (!busy) break; std::this_thread::sleep_for(std::chrono::milliseconds(5)); } frame(4); };
-        const NodeId a = make("State", 40, 40), f = make("Function", 400, 40); CHECK(g.connect(a, 0, f, 0)); editor.selection_ = {f}; settle();
+        const NodeId a = make("Hex", 40, 40), f = make("Function", 400, 40); g.find(a)->setLocal(0, Bytes(16)); CHECK(g.connect(a, 0, f, 0)); editor.selection_ = {f}; settle();
         const auto code = [&] { return readFunction(g.find(f)->stored())->code; };
         const auto poll = [&] { std::this_thread::sleep_for(std::chrono::milliseconds(350)); editor.checkOutside(); settle(); };
         g.find(f)->setName("My layer/1"); editor.settings_.editorCommand = "true --any"; editor.editOutside(f); CHECK(editor.outside_.contains(f) && !editor.noticeFailed_);
         const fs::path file = editor.outside_[f].file; CHECK(fs::exists(file) && file.extension() == ".py" && file.filename().string().rfind("My_layer_1-", 0) == 0); frame(5);
         const auto write = [&](const std::string& text) { std::ofstream(file) << text; };
         const std::string first = code(); poll(); CHECK(code() == first);
-        write("def transform(s):\n    s[0][0] = 9\n    return {'out': s}\n"); editor.checkOutside(); CHECK(code() == first);  // vừa ghi xong, có thể còn dở
-        poll(); CHECK(g.find(f)->error().empty() && g.find(f)->codeAllowed() && stateData(g.find(f)->outputValue(0))[0] == 9);
+        write("def transform(data):\n    data = bytes([9]) + data[1:]  # = 9\n    return {'out': data}\n"); editor.checkOutside(); CHECK(code() == first);  // vừa ghi xong, có thể còn dở
+        poll(); CHECK(g.find(f)->error().empty() && g.find(f)->codeAllowed() && g.find(f)->outputValue(0)[0] == 9);
         // Editor thay file bằng cách đổi tên.
-        { const fs::path next = file.string() + "~"; std::ofstream(next) << "def transform(s):\n    s[0][0] = 8\n    return {'out': s}\n"; fs::rename(next, file); } poll(); CHECK(stateData(g.find(f)->outputValue(0))[0] == 8);
+        { const fs::path next = file.string() + "~"; std::ofstream(next) << "def transform(data):\n    data = bytes([8]) + data[1:]  # = 8\n    return {'out': data}\n"; fs::rename(next, file); } poll(); CHECK(g.find(f)->outputValue(0)[0] == 8);
         // Undo trong app thì file đổi theo.
         frame(40); ctrl(ImGuiKey_Z); settle(); CHECK(code().find("= 9") != std::string::npos); poll(); { std::ifstream in(file); const std::string now((std::istreambuf_iterator<char>(in)), {}); CHECK(now == code()); }
         fs::remove(file); poll(); CHECK(code().find("= 9") != std::string::npos);  // file bị xóa thì node giữ code
-        write("def transform(s):\n    return {'out': s}\n"); poll(); CHECK(code().find("= 9") == std::string::npos);
+        write("def transform(data):\n    return {'out': data}\n"); poll(); CHECK(code().find("= 9") == std::string::npos);
         editor.stopOutside(f); CHECK(editor.outside_.empty() && !fs::exists(file)); frame(3);
         // Lệnh không có thật: báo lỗi, không để lại file.
         editor.settings_.editorCommand = "no-such-editor -n"; editor.editOutside(f); CHECK(editor.outside_.empty() && editor.noticeFailed_ && editor.notice_.find("no-such-editor") != std::string::npos);
@@ -116,19 +116,14 @@ int main()
         // Đổi tên port bằng ô nhập: tên sai thì không đổi, tên đúng thì đổi khi rời ô.
         { const NodeId q = make("Function", 40, 500); editor.selection_ = {q}; settle(); ImGuiWindow* pw = ImGui::FindWindowByName("Properties"); const int slot = 0; ImGuiID box = ImHashData(&q, sizeof q, pw->ID); box = ImHashStr("in", 0, box); box = ImHashData(&slot, sizeof slot, box); box = ImHashStr("##name", 0, box);
           const auto rename = [&](const char* text) { ImGui::ActivateItemByID(box); frame(4); CHECK(ImGui::GetActiveID() == box); ctrl(ImGuiKey_A); type(text); frame(2); key(ImGuiKey_Enter); frame(3); };
-          rename("2bad"); CHECK(g.find(q)->inputs()[0].shownName() == "s"); rename("for"); CHECK(g.find(q)->inputs()[0].shownName() == "s"); rename("block"); CHECK(g.find(q)->inputs()[0].shownName() == "block" && !editor.draftName_);
+          rename("2bad"); CHECK(g.find(q)->inputs()[0].shownName() == "data"); rename("for"); CHECK(g.find(q)->inputs()[0].shownName() == "data"); rename("block"); CHECK(g.find(q)->inputs()[0].shownName() == "block" && !editor.draftName_);
           CHECK(g.connect(a, 0, q, 0)); settle(); CHECK(g.find(q)->error().find("block") != std::string::npos); }
         editor.selection_.clear(); editor.settingsPage_ = 3; editor.openSettings_ = true; frame(5); CHECK(ImGui::IsPopupOpen("Settings", ImGuiPopupFlags_AnyPopupId));
         { ImGuiWindow* page = nullptr; for (auto* w : ImGui::GetCurrentContext()->Windows) if (w->Active && std::string(w->Name).find("/page_") != std::string::npos) page = w; CHECK(page != nullptr);
           if (page) { float y = 0; for (y = page->Pos.y + 60; y < page->Pos.y + 200 && !editor.pythonTest_.valid() && editor.pythonTested_.empty(); y += 12) click(page->Pos.x + 50, y); } }
         for (int i = 0; i < 300 && editor.pythonTested_.empty(); ++i) { frame(1); std::this_thread::sleep_for(std::chrono::milliseconds(5)); } std::printf("%s\n", editor.pythonTested_.c_str()); CHECK(editor.pythonTested_.rfind("Works: Python 3.", 0) == 0);
         key(ImGuiKey_Escape); frame(3);
-        // Project mẫu AES: không hỏi, mọi node chạy được, nhóm và bên trong vẽ được.
         editor.settings_.pythonPath = "/usr/bin/python3"; editor.storeSettings(); { const Settings again = loadSettings("cfg/interact95/settings.json"); CHECK(again.pythonPath == "/usr/bin/python3" && again.editorCommand == "true"); }
-        editor.history_.markSaved(g, editor.projectNodes()); editor.modified_ = false;
-        for (int i = 0; i < (int)samples().size(); ++i) if (samples()[i].name == "Build AES from its layers") { editor.applyProject(openSample(samples()[i], builtinNodes())); }
-        settle(); CHECK(!editor.question_ && editor.failingNodes().empty()); bool same = false; for (auto& [id, n] : g.nodes()) same = same || (n->title() == "Compare" && n->outputValue(0) == boolBytes(true)); CHECK(same);
-        for (auto& q : std::vector(editor.placed_)) { if (g.find(q.id)->groupRole() == GroupRole::Shell) { editor.showGroup(q.id); frame(5); } } for (auto& q : std::vector(editor.placed_)) if (editor.shown(q)) { editor.selection_ = {q.id}; frame(3); }
     }
     ImGui_ImplNullRender_Shutdown();
     ImGui_ImplNullPlatform_Shutdown();

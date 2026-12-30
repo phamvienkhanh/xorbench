@@ -427,7 +427,6 @@ void Editor::applyProject(Project project)
     menuPort_.reset();
     compareWith_.reset();
     remembered_.clear();
-    plainStates_.clear();
     draftCode_.reset();
     draftName_.reset();
     openInputs_.clear();

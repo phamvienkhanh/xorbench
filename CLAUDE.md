@@ -85,7 +85,7 @@ XorBench is a node-based desktop toolkit for **encrypting data and designing pro
 - A new node type also needs a colour, at the same position in `accents` (`src/editor/theme.cpp`) as in `src/nodes/registry.cpp`.
 
 ## Checking
-- While working: `bash local/check.sh quick interact99` runs the debug build, the unit tests and only the named simulations.
+- While working: `bash local/check.sh quick interact95` runs the debug build, the unit tests and only the named simulations.
 - Once before a commit: `bash local/verify.sh "title" "body"` runs everything (debug, release, all simulations) and commits only if it passes. It does not push.
 - New simulation: `python3 -I local/sims/new.py interactNN`. See `local/README.md` for the other tools.
 - Never commit anything from `build/` or `site/`.

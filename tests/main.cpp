@@ -3,14 +3,14 @@
 #include <utility>
 #include <vector>
 
-// Không có tham số thì chạy mọi nhóm; `xorbench_tests core state` chỉ chạy hai nhóm đó.
+// Không có tham số thì chạy mọi nhóm; `xorbench_tests core crypto` chỉ chạy hai nhóm đó.
 int main(int argc, char** argv)
 {
     const std::vector<std::string> wanted(argv + 1, argv + argc);
     const std::pair<const char*, void (*)()> groups[] = {
         {"core", coreTests},       {"crypto", cryptoTests}, {"bytes", bytesTests},     {"logic", logicTests},
         {"analysis", analysisTests}, {"group", groupTests},   {"repeat", repeatTests},   {"project", projectTests},
-        {"history", historyTests}, {"canvas", canvasTests}, {"state", stateTests},     {"function", functionTests},
+        {"history", historyTests}, {"canvas", canvasTests},      {"function", functionTests},
         {"design", designTests},
     };
     std::size_t ran = 0;

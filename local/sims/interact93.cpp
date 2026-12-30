@@ -29,7 +29,6 @@
 #undef private
 #include "imgui_impl_null.h"
 #include "nodes/nodes.h"
-#include "core/state.h"
 #include "core/python.h"
 #include "core/code_trust.h"
 #include <thread>
@@ -86,7 +85,7 @@ int main()
         auto at = [&](NodeId id) { const auto& p = editor.placedOf(id); ImGuiWindow* c = ImGui::FindWindowByName("Canvas"); const float z = editor.worldScale(); return ImVec2(c->Pos.x + (editor.pan_.x + p.pos.x) * z, c->Pos.y + (editor.pan_.y + p.pos.y) * z); };
         // Panel của node Function: gõ code, chạy, lỗi, print, thêm bớt port, undo.
         setPythonPath("/usr/bin/python3");
-        const NodeId a = make("State", 40, 40), f = make("Function", 400, 40); CHECK(g.connect(a, 0, f, 0));
+        const NodeId a = make("Hex", 40, 40), f = make("Function", 400, 40); g.find(a)->setLocal(0, Bytes(16)); CHECK(g.connect(a, 0, f, 0));
         const auto settle = [&] { for (int i = 0; i < 500; ++i) { frame(2); if (!g.find(f)->busy()) break; std::this_thread::sleep_for(std::chrono::milliseconds(5)); } frame(4); };
         editor.selection_ = {f}; frame(3); settle(); CHECK(g.find(f)->error().empty() && !g.find(f)->outputValue(0).empty());
         ImGuiWindow* pw = ImGui::FindWindowByName("Properties"); CHECK(pw != nullptr);
@@ -100,28 +99,28 @@ int main()
         clear(); CHECK(ImGui::GetActiveID() == box && editor.draftCode_ && editor.draftCode_->second.empty() && !code().empty());
         // Tự thụt dòng, Tab thành 4 dấu cách; node chưa đổi khi đang gõ.
         const std::string before = code();
-        type("def transform(s):"); key(ImGuiKey_Enter); type("s[0][0] = 7"); key(ImGuiKey_Enter); type("print('hi')"); key(ImGuiKey_Enter); type("return {'out': s}");
-        CHECK(editor.draftCode_->second == "def transform(s):\n    s[0][0] = 7\n    print('hi')\n    return {'out': s}" && code() == before);
+        type("def transform(data):"); key(ImGuiKey_Enter); type("data = b'\\7' + data[1:]"); key(ImGuiKey_Enter); type("print('hi')"); key(ImGuiKey_Enter); type("return {'out': data}");
+        CHECK(editor.draftCode_->second == "def transform(data):\n    data = b'\\7' + data[1:]\n    print('hi')\n    return {'out': data}" && code() == before);
         ctrl(ImGuiKey_Enter); CHECK(!editor.draftCode_ && code() != before); settle();
-        CHECK(g.find(f)->error().empty() && stateData(g.find(f)->outputValue(0))[0] == 7 && g.find(f)->codeRun()->printed == "hi\n");
+        CHECK(g.find(f)->error().empty() && g.find(f)->outputValue(0)[0] == 7 && g.find(f)->codeRun()->printed == "hi\n");
         CHECK(ImGui::GetActiveID() == box);  // gõ tiếp được ngay
         // Lỗi: click vào thì tới dòng đó.
-        clear(); type("x = 1"); key(ImGuiKey_Enter); key(ImGuiKey_Enter); type("def transform(s):"); key(ImGuiKey_Enter); key(ImGuiKey_Tab); type("return 1 / 0"); ctrl(ImGuiKey_Enter); settle();
+        clear(); type("x = 1"); key(ImGuiKey_Enter); key(ImGuiKey_Enter); type("def transform(data):"); key(ImGuiKey_Enter); key(ImGuiKey_Tab); type("return 1 / 0"); ctrl(ImGuiKey_Enter); settle();
         if (g.find(f)->error() != "Line 4: ZeroDivisionError: division by zero") std::printf("%s\n[%s]\n", g.find(f)->error().c_str(), code().c_str());
         CHECK(g.find(f)->codeRun()->line == 4 && code().find('\t') == std::string::npos);
         ImGui::ClearActiveID(); frame(3); editor.codeLine_ = 4; frame(4);
-        { ImGuiInputTextState* st = ImGui::GetInputTextState(box); CHECK(st != nullptr && editor.codeLine_ == 0 && ImGui::GetActiveID() == box); if (st) CHECK(st->GetSelectionStart() == 25); }
+        { ImGuiInputTextState* st = ImGui::GetInputTextState(box); CHECK(st != nullptr && editor.codeLine_ == 0 && ImGui::GetActiveID() == box); if (st) CHECK(st->GetSelectionStart() == 28); }
         // Bỏ chọn node khi đang gõ dở: code vẫn được dùng.
-        clear(); type("def transform(s): return {'out': s.copy()}"); editor.selection_ = {a}; frame(3); CHECK(!editor.draftCode_ && code() == "def transform(s): return {'out': s.copy()}"); settle(); CHECK(g.find(f)->error().empty());
-        frame(40); ctrl(ImGuiKey_Z); settle(); CHECK(code().find("1 / 0") != std::string::npos); ctrl(ImGuiKey_Y); settle(); CHECK(code().find("copy") != std::string::npos);
+        clear(); type("def transform(data): return {'out': data[:]}"); editor.selection_ = {a}; frame(3); CHECK(!editor.draftCode_ && code() == "def transform(data): return {'out': data[:]}"); settle(); CHECK(g.find(f)->error().empty());
+        frame(40); ctrl(ImGuiKey_Z); settle(); CHECK(code().find("1 / 0") != std::string::npos); ctrl(ImGuiKey_Y); settle(); CHECK(code().find("data[:]") != std::string::npos);
         // Port: thêm, đổi kiểu, xóa.
         editor.selection_ = {f}; frame(5);
         FunctionSetup setup = *readFunction(g.find(f)->stored());
-        addPort(setup.inputs, "k"); setup.code = "def transform(s, k): return {'out': s, 'n': len(k)}"; addPort(setup.outputs, "n"); setup.outputs[1].type = ValueType::Number; editor.setFunction(*g.find(f), setup); trustCode(g.find(f)->codeKey()); settle();
+        addPort(setup.inputs, "k"); setup.code = "def transform(data, k): return {'out': data, 'n': len(k)}"; addPort(setup.outputs, "n"); setup.outputs[1].type = ValueType::Number; editor.setFunction(*g.find(f), setup); trustCode(g.find(f)->codeKey()); settle();
         CHECK(g.find(f)->error().empty() && g.find(f)->outputValue(1) == toBytes("0") && g.linkTo(f, 0) != nullptr);
         g.find(f)->setLocal(1, {1, 2, 3}); settle(); CHECK(g.find(f)->outputValue(1) == toBytes("3"));
         setup.inputs[1].type = ValueType::Text; editor.setFunction(*g.find(f), setup); trustCode(g.find(f)->codeKey()); settle(); CHECK(g.find(f)->inputs()[1].local.empty() && g.find(f)->outputValue(1) == toBytes("0"));
-        for (const auto type : {ValueType::Number, ValueType::Bool, ValueType::State, ValueType::Bytes}) { setup.inputs[1].type = type; for (auto& o : setup.outputs) o.type = type; editor.setFunction(*g.find(f), setup); trustCode(g.find(f)->codeKey()); settle(); }
+        for (const auto type : {ValueType::Number, ValueType::Bool, ValueType::Bytes}) { setup.inputs[1].type = type; for (auto& o : setup.outputs) o.type = type; editor.setFunction(*g.find(f), setup); trustCode(g.find(f)->codeKey()); settle(); }
         // Đủ 16 port mỗi bên vẫn vẽ được, cuộn được.
         for (int i = 0; i < 20; ++i) { addPort(setup.inputs, "x"); addPort(setup.outputs, "y"); } CHECK(setup.inputs.size() == 16 && setup.outputs.size() == 16);
         editor.setFunction(*g.find(f), setup); trustCode(g.find(f)->codeKey()); settle(); pw->ScrollTarget.y = 1e6f; frame(5); pw->ScrollTarget.y = 0; frame(5);

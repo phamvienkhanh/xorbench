@@ -39,9 +39,6 @@ add_library(xorbench_core STATIC
     src/core/evaluator.cpp
     src/core/group_end.cpp
     src/core/round.cpp
-    src/core/matrix.cpp
-    src/core/sbox.cpp
-    src/core/state.cpp
     src/core/function.cpp
     src/core/function_examples.cpp
     src/core/open_outside.cpp
@@ -94,10 +91,6 @@ add_library(xorbench_nodes STATIC
     src/nodes/chacha.cpp
     src/nodes/pkey.cpp
     src/nodes/rsa.cpp
-    src/nodes/sbox.cpp
-    src/nodes/matrix.cpp
-    src/nodes/permutation.cpp
-    src/nodes/state.cpp
     src/nodes/function.cpp
     src/nodes/ec.cpp
     src/nodes/curve25519.cpp
@@ -152,7 +145,6 @@ add_library(xorbench_editor STATIC
     src/editor/viewer_pages.cpp
     src/editor/viewer_rounds.cpp
     src/editor/viewer_tests.cpp
-    src/editor/viewer_sbox.cpp
     src/editor/widgets.cpp
 )
 target_include_directories(xorbench_editor SYSTEM PRIVATE ${PFD_DIR})
@@ -188,13 +180,12 @@ if(BUILD_TESTING)
         tests/logic_tests.cpp
         tests/project_tests.cpp
         tests/repeat_tests.cpp
-        tests/state_tests.cpp
     )
     target_include_directories(xorbench_tests SYSTEM PRIVATE ${JSON_DIR})
     target_link_libraries(xorbench_tests PRIVATE xorbench_nodes xorbench_project)
     target_compile_options(xorbench_tests PRIVATE ${WARNINGS})
-    # Mỗi nhóm là một test riêng: `ctest -j` chạy chúng song song, `ctest -R state` chạy một nhóm.
-    foreach(group core crypto bytes logic analysis group repeat project history canvas state function design)
+    # Mỗi nhóm là một test riêng: `ctest -j` chạy chúng song song, `ctest -R crypto` chạy một nhóm.
+    foreach(group core crypto bytes logic analysis group repeat project history canvas function design)
         add_test(NAME ${group} COMMAND xorbench_tests ${group})
     endforeach()
 endif()

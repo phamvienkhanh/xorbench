@@ -110,7 +110,7 @@ int main()
         editor.paste(); settle(); CHECK(!editor.question_ && !ran("c")); const NodeId last = *editor.selection_.begin(); editor.runAction(last); settle(); CHECK(ran("c"));
         for (auto& [id, n] : g.nodes()) CHECK(n->codeAllowed() && n->error().empty());
         // Gõ code trong app thì được phép, và app nhớ ba đoạn trên cùng đoạn này.
-        const NodeId f = make("Function", 40, 300); editor.selection_ = {f}; editor.draftCode_ = {f, "def transform(s): return {'out': s}  # " + run}; editor.applyCode(); CHECK(g.find(f)->codeAllowed());
+        const NodeId f = make("Function", 40, 300); editor.selection_ = {f}; editor.draftCode_ = {f, "def transform(data): return {'out': data}  # " + run}; editor.applyCode(); CHECK(g.find(f)->codeAllowed());
         { std::ifstream in("cfg/interact94/known_code"); int n = 0; for (std::string l; std::getline(in, l);) ++n; CHECK(n == 4); }
         fs::remove_all(dir);
     }

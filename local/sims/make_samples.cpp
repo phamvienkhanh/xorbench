@@ -31,12 +31,8 @@
 #undef private
 #include "imgui_impl_null.h"
 #include "nodes/nodes.h"
-#include "core/function_examples.h"
-#include "core/code_trust.h"
-#include "core/python.h"
 #include "project/repeat.h"
 #include "editor/node_view.h"
-#include "core/table_node.h"
 
 static int failures = 0;
 #define CHECK(c) do { if (!(c)) { std::printf("line %d FAILED: %s\n", __LINE__, #c); ++failures; } } while (false)
@@ -149,35 +145,6 @@ int main()
           framed("CBC does not protect against changes.\nSomeone flips one bit of the IV on the way. Decryption still works, and 100 coins become 900, without knowing the key.\nSwitch both AES nodes to GCM and connect the tag: the change is found and decryption fails."); }
         emit("Change a CBC message", "Flip one bit of the IV to change the plaintext");
         { NodeId enc = 0, dec = 0; for (auto& [id, n] : g.nodes()) { if (n->title() == "AES Encrypt") enc = id; if (n->title() == "AES Decrypt") dec = id; } option(enc, "GCM"); option(dec, "GCM"); frame(3); CHECK(g.connect(enc, 1, dec, 4)); frame(3); std::printf("gcm: %s\n", g.find(dec)->error().c_str()); CHECK(g.find(enc)->error().empty() && !g.find(dec)->error().empty()); }
-        fresh();
-        // AES-128 dựng từ State, Function và nhóm lặp, so với node AES Encrypt.
-        setPythonPath("/usr/bin/python3");
-        { Project p; const auto& types = builtinNodes();
-          const auto add = [&](const char* type, const char* name) { const int t = editor.typeNamed(type); const NodeId id = p.graph.add(types[t].make()); p.nodes.push_back({id, t, 0, 0}); p.graph.find(id)->setName(name); return id; };
-          const auto pick = [&](NodeId id, const char* want) { const auto& c = p.graph.find(id)->choices()[0]; for (int i = 0; i < (int)c.options.size(); ++i) if (c.options[i] == want) { p.graph.find(id)->setChoice(0, i); return; } ++failures; };
-          const auto layer = [&](const char* example, const char* name) { const NodeId id = add("Function", name); for (const auto& e : functionExamples()) if (std::string(e.name) == example) { p.graph.find(id)->setStored(writeFunction(e.setup)); trustCode(p.graph.find(id)->codeKey()); return id; } ++failures; return id; };
-          const NodeId text = add("Hex", "Plaintext, 16 bytes"), k = add("Hex", "Key, 16 bytes"), start = add("State", "Fill the state by columns"); p.graph.find(start)->setChoice(3, 1);
-          p.graph.find(text)->setLocal(0, *parseHex("3243f6a8885a308d313198a2e0370734")); p.graph.find(k)->setLocal(0, *parseHex("2b7e151628aed2a6abf7158809cf4f3c"));
-          const NodeId k0 = layer("AES-128 key schedule", "Round key 0"), k10 = layer("AES-128 key schedule", "Round key 10"), kn = layer("AES-128 key schedule", "Round key of this round"); p.graph.find(k0)->setLocal(1, toBytes("0")); p.graph.find(k10)->setLocal(1, toBytes("10"));
-          const NodeId x0 = add("XOR", "AddRoundKey"), sub = layer("S-box", "SubBytes"), shift = layer("ShiftRows", "ShiftRows"), mix = layer("MixColumns", "MixColumns"), xn = add("XOR", "AddRoundKey"), sub10 = layer("S-box", "SubBytes"), shift10 = layer("ShiftRows", "ShiftRows"), x10 = add("XOR", "AddRoundKey"), result = add("Hex", "Ciphertext");
-          const NodeId real = add("AES Encrypt", "The built-in AES"), same = add("Compare", "Are they the same?"); pick(real, "ECB"); p.graph.find(real)->setToggle(0, false);
-          const auto wire = [&](NodeId a, NodeId b, int port) { const bool ok = p.graph.connect(a, 0, b, port); if (!ok) std::printf("no wire %d -> %d port %d\n", a, b, port); CHECK(ok); };
-          wire(text, start, 0); wire(start, x0, 0); wire(k, k0, 0); wire(k, k10, 0); wire(k, kn, 0); wire(k0, x0, 1); wire(x0, sub, 0); wire(sub, shift, 0); wire(shift, mix, 0); wire(mix, xn, 0); wire(kn, xn, 1);
-          wire(xn, sub10, 0); wire(sub10, shift10, 0); wire(shift10, x10, 0); wire(k10, x10, 1); wire(x10, result, 0); wire(text, real, 0); wire(k, real, 1); wire(result, same, 0); wire(real, same, 1);
-          const NodeId group = makeGroup(p.graph, p.nodes, {sub, shift, mix, kn, xn}, types).id; p.graph.find(group)->setName("Rounds 1 to 9");
-          const auto inside = [&](NodeId id) { for (auto& n : p.nodes) if (n.id == id) n.group = group; return id; };
-          const NodeId prev = inside(add("Previous Round", "State from the round before")), count = inside(add("Round Number", "Counts from 0")), one = inside(add("Math", "Round keys count from 1")); pick(prev, "State"); p.graph.find(one)->setLocal(1, toBytes("1"));
-          const Link into = *p.graph.linkTo(sub, 0); p.graph.disconnect(sub, 0); CHECK(p.graph.connect(into.from, into.fromPort, prev, 0)); wire(prev, sub, 0); wire(xn, prev, 1); wire(count, one, 0); wire(one, kn, 1);
-          const NodeId inEnd = endOf(p.graph, p.nodes, group, GroupRole::Inputs), outEnd = endOf(p.graph, p.nodes, group, GroupRole::Outputs); p.graph.find(outEnd)->setChoice(0, 1); p.graph.find(outEnd)->setNumber(0, 9);
-          p.graph.find(inEnd)->setInputLabel(into.fromPort, "state"); p.graph.find(inEnd)->setInputLabel(p.graph.linkTo(kn, 0)->fromPort, "key"); p.graph.find(outEnd)->setInputLabel(p.graph.linkTo(outEnd, 0) ? 0 : 1, "state");
-          editor.applyProject(std::move(p)); frame(5);
-          const auto settle = [&] { for (int i = 0; i < 300; ++i) { frame(2); if (std::none_of(g.nodes().begin(), g.nodes().end(), [](auto& n) { return n.second->busy(); })) break; usleep(10000); } frame(3); };
-          const auto frameView = [&](const char* note) { editor.selection_.clear(); editor.arrangeNodes(); frame(3); float right = -1e9f, bottom = -1e9f, left = 1e9f, top = 1e9f; for (auto& q : editor.placed_) { if (!editor.shown(q)) continue; const auto l = layoutNode(editor.viewOf(q), editor.theme_, q.pos, 1.0f).frame; left = std::min(left, l.min.x); top = std::min(top, l.min.y); right = std::max(right, l.max.x); bottom = std::max(bottom, l.max.y); } noteAt(left - 40, top - 130, int(right - left + 80), int(bottom - top + 170), note); frame(3); };
-          settle(); editor.showGroup(group); frame(3); frameView("One round of AES. The group runs it nine times, and Previous Round carries the state over.\nSelect a Function node to read or change its code: edit the S-box or drop MixColumns to design your own cipher.");
-          editor.showGroup(0); frame(3); settle(); frameView("AES-128 built from its layers.\nThe state is a 4x4 matrix of bytes. The first key is added here, nine full rounds run in the group, and the last round has no MixColumns.\nThe last node compares the result with the built-in AES. Double-click the group to look inside."); settle();
-          for (auto& [id, n] : g.nodes()) if (!n->error().empty()) std::printf("%s: %s\n", n->name().c_str(), n->error().c_str());
-          std::printf("compare: %s\n", g.find(same)->status().c_str()); CHECK(g.find(same)->outputValue(0) == boolBytes(true) && g.find(result)->outputValue(0) == *parseHex("3925841d02dc09fbdc118597196a0b32")); }
-        emit("Build AES from its layers", "State, Function and Repeat nodes against the built-in AES");
         // Mẫu nonce: đổi nonce của một bên thì không còn đọc được.
 
         code += "    };\n    return all;\n}\n"; if (failures == 0) std::ofstream("samples.cpp") << code; std::printf("%zu bytes\n", code.size());

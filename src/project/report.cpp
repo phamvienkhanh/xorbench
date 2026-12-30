@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <map>
 
-#include "core/state.h"
 #include "core/inspect.h"
 #include "project/group.h"
 
@@ -32,8 +31,6 @@ std::string valueText(const Bytes& value, ValueType type)
         return code(boolText(value));
     if (value.empty())
         return "empty";
-    if (type == ValueType::State)
-        return valueText(stateData(value), ValueType::Bytes) + (shapeOf(value) ? ", " + shapeOf(value)->text() : "");
     if (type == ValueType::Number)
         return code(toString(value));
     std::size_t end = std::min(value.size(), type == ValueType::Text ? maxText : maxBytes);
@@ -118,12 +115,12 @@ std::string projectReport(const Graph& graph, const std::vector<ProjectNode>& pl
             if (toggle.visible)
                 text += "- " + toggle.label + ": " + (toggle.on ? "on" : "off") + "\n";
         for (const Number& number : last.numbers()) {
-// Số âm là số của nhóm lặp: -1 cho lặp N lần, -2 cho lặp theo khối; ở node State: -1 cho mảng, -2 cho ma trận.
+// Số âm là số của nhóm lặp: -1 cho lặp N lần, -2 cho lặp theo khối.
 // Còn lại là vị trí port.
             const bool hidden = number.output >= 0    ? !last.outputs()[static_cast<std::size_t>(number.output)].visible
                                 : number.output == -3 ? true
                                 : last.choices().empty() ? false
-                                                      : last.choices()[0].selected != -number.output - (last.body() == BodyKind::State ? 1 : 0);
+                                                      : last.choices()[0].selected != -number.output;
             if (number.value && !hidden)
                 text += "- " + number.label + ": " + std::to_string(*number.value) + "\n";
         }

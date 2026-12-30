@@ -377,7 +377,7 @@ void testSamples()
                 texts[sample.name].push_back(toString(node->outputValue(node->title() == "Text" ? 0 : 1)));
         }
     }
-    CHECK(samples().size() == 7);
+    CHECK(samples().size() == 6);
     const auto count = [&](const char* sample, const std::string& text) {
         return std::count(texts[sample].begin(), texts[sample].end(), text);
     };
@@ -573,8 +573,8 @@ void testSettings()
 
 }  // namespace
 
-// XOR giữa State và bytes nối ra port state: kiểu của XOR chỉ biết sau khi tính, nạp lại vẫn phải nối được.
-void testStateXorSaved()
+// XOR hai số nối ra port number: kiểu của XOR chỉ biết sau khi tính, nạp lại vẫn phải nối được.
+void testNumberXorSaved()
 {
     const auto& types = builtinNodes();
     Project project;
@@ -584,18 +584,16 @@ void testStateXorSaved()
         project.nodes.push_back({id, type, 0, 0});
         return id;
     };
-    const NodeId state = place("State");
-    const NodeId key = place("Hex");
+    const NodeId length = place("Length");
     const NodeId gate = place("XOR");
-    const NodeId box = place("S-box");
-    project.graph.find(key)->setLocal(0, Bytes(16, 0x11));
-    CHECK(project.graph.connect(key, 0, gate, 0));
-    CHECK(project.graph.connect(state, 0, gate, 1));
+    const NodeId math = place("Math");
+    CHECK(project.graph.connect(length, 0, gate, 0) && project.graph.connect(length, 0, gate, 1));
     evaluate(project.graph);
-    CHECK(project.graph.connect(gate, 0, box, 0));
-    // Nối lại dây State: dây ra port state giờ đứng trước dây State trong file.
+    CHECK(project.graph.connect(gate, 0, math, 0));
+    // Nối lại hai dây vào XOR: dây ra port number giờ đứng trước chúng trong file.
+    project.graph.disconnect(gate, 0);
     project.graph.disconnect(gate, 1);
-    CHECK(project.graph.connect(state, 0, gate, 1));
+    CHECK(project.graph.connect(length, 0, gate, 0) && project.graph.connect(length, 0, gate, 1));
 
     Project loaded = importProject(exportProject(project, types), types);
     CHECK(loaded.graph.links().size() == 3);
@@ -603,7 +601,7 @@ void testStateXorSaved()
 
 void projectTests()
 {
-    testStateXorSaved();
+    testNumberXorSaved();
     testSamples();
     testLooksLikeProject();
     testProject();

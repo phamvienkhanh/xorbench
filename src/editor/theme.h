@@ -35,12 +35,11 @@ struct Theme {
     ImU32 portText;
     ImU32 portBool;
     ImU32 portNumber;
-    ImU32 portState;
 
     ImU32 valueTrue;
     ImU32 valueFalse;
 
-    std::array<ImU32, 66> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
+    std::array<ImU32, 62> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
 
     // Kích thước tính bằng pixel ở scale 1.
     float nodeWidth;
@@ -73,8 +72,6 @@ struct Theme {
             return portBool;
         case ValueType::Number:
             return portNumber;
-        case ValueType::State:
-            return portState;
         case ValueType::None:
             return previewText;
         default:

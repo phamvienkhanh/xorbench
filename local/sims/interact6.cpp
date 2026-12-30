@@ -71,9 +71,9 @@ int main()
             click(w->Pos.x + 20, row < 2 ? w->Pos.y + 21 + (row + 2) * h : w->Pos.y + w->Size.y - 14); };
 
 
-        // đóng nhóm Data: mục đầu tiên bên dưới là Cipher Design
+        // đóng nhóm Data: mục đầu tiên bên dưới là Bits & Math
         click(60, 88); CHECK(editor.collapsedGroups_.size() == 1);
-        drag(60, 88 + 33 + 40, ox + 300, 500); CHECK(g.nodes().size() == 1 && g.find(1)->title() == "State");
+        drag(60, 88 + 33 + 40, ox + 300, 500); CHECK(g.nodes().size() == 1 && g.find(1)->title() == "AND");
         // đang tìm thì nhóm đã đóng vẫn hiện
         click(60, 47); type("read"); drag(60, 130, ox + 700, 500); CHECK(g.nodes().size() == 2 && g.find(2)->title() == "Read File");
         editor.search_.clear(); click(ox + 1000, 900); click(60, 88); CHECK(editor.collapsedGroups_.empty());

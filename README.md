@@ -59,7 +59,7 @@ Sau đó XorBench có trong menu ứng dụng, và chạy được bằng lệnh
 
 ```sh
 ctest --preset debug -j6          # mọi nhóm test
-ctest --preset debug -R state     # chỉ nhóm có tên chứa "state"
+ctest --preset debug -R crypto    # chỉ nhóm có tên chứa "crypto"
 ```
 
 ## Thao tác
@@ -68,7 +68,7 @@ ctest --preset debug -R state     # chỉ nhóm có tên chứa "state"
 - Ô tìm node tìm cả theo thuật toán và chế độ: gõ `sha512`, `gcm` hay `pbkdf2` thì node thêm vào được đặt sẵn lựa chọn đó.
 - Kéo node từ panel trái vào canvas; kéo node để di chuyển. Node tự hút cho thẳng dây hoặc thẳng mép với node khác; tắt được trong Settings, trang Wires.
 - `Ctrl+P` hoặc `Ctrl+F` mở bảng lệnh: gõ tên để tới một node (kể cả trong nhóm), chạy lệnh, đổi theme hoặc thêm node. Mũi tên để chọn, `Enter` để chạy.
-- Menu project có `Open sample` với bảy project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, hiệu ứng lan truyền của mã băm, dùng lại nonce, sửa tin nhắn CBC, ghép AES từ các lớp của nó.
+- Menu project có `Open sample` với sáu project mẫu: dò PIN, dò mật khẩu theo danh sách, nhìn ra khối lặp trong ECB, hiệu ứng lan truyền của mã băm, dùng lại nonce, sửa tin nhắn CBC.
 - Thả file từ ngoài vào cửa sổ để thêm node Read File; thả một file project thì mở nó.
 - Chọn nhiều node rồi `Compare outputs...` (menu click phải) để xem từng cặp khác nhau bao nhiêu phần trăm số bit.
 - Chọn nhiều node để đổi chung các lựa chọn và công tắc giống nhau trong panel phải.
@@ -105,21 +105,17 @@ ctest --preset debug -R state     # chỉ nhóm có tên chứa "state"
 - Node Byte Statistics (nhóm Misc): biểu đồ 256 giá trị byte, entropy và số khối lặp lại. Chỉ chuột vào biểu đồ trong panel để xem số đếm.
 - Node Flip Bits (nhóm Bytes) đảo một bit hoặc cả một byte. Nối dữ liệu gốc và dữ liệu đã sửa qua cùng thuật toán rồi vào Compare để xem khác bao nhiêu bit.
 - Node Math tính trên số 64 bit, Compare so sánh được số với `=`, `<`, `>`. Number to Text viết số thành chữ, có thể thêm số 0 ở đầu.
-- Node State (nhóm Cipher Design) là mảng hoặc ma trận các phần tử 1 đến 64 bit, dùng làm trạng thái của thuật toán. Gõ thẳng vào lưới hoặc nối dữ liệu vào `data`; chọn hình dạng, cỡ phần tử, thứ tự byte và cách xếp trong panel. Dây State nối được vào mọi port nhận bytes; muốn đổi hình dạng thì cho đi qua một node State khác.
-- Node Function (nhóm Cipher Design) chạy code Python của bạn, cần `python3` 3.9 trở lên trên máy. Viết hàm `transform`: tên input là tên tham số, output trả về bằng dict, ví dụ `return {"out": out}`. Thêm input và output trong panel, chọn kiểu cho từng port. Code được dùng khi bấm `Run`, `Ctrl+Enter` hoặc rời khỏi ô code.
-- Trong code, state một chiều đọc bằng `s[i]`, ma trận bằng `s[r][c]`; chỉ số tự quay vòng, ghi vào thì tự lấy modulo theo cỡ phần tử. Có sẵn `State`, `rotl(x, n, bits)`, `rotr(x, n, bits)`, `gf_mul(a, b, poly=0x11B)`. Phép tính ở giữa là số nguyên không giới hạn, nên `(a + b) >> 3` khác với C.
-- `Insert example` trong panel của Function có sẵn S-box, ShiftRows, MixColumns, hoán vị bit, vòng kép ChaCha20 và lịch khóa AES. Project mẫu `Build AES from its layers` ghép chúng thành AES-128 đầy đủ.
+- Node Function (nhóm Misc) chạy code Python của bạn, cần `python3` 3.9 trở lên trên máy. Viết hàm `transform`: tên input là tên tham số, output trả về bằng dict, ví dụ `return {"out": out}`. Thêm input và output trong panel, chọn kiểu cho từng port. Code được dùng khi bấm `Run`, `Ctrl+Enter` hoặc rời khỏi ô code.
+- Trong code, port `Bytes` là `bytes`, `Text` là `str`, `Number` là `int`, `Bool` là `bool`. Có sẵn `rotl(x, n, bits)`, `rotr(x, n, bits)`, `gf_mul(a, b, poly=0x11B)`. Phép tính ở giữa là số nguyên không giới hạn, nên `(a + b) >> 3` khác với C.
+- `Insert example` trong panel của Function có sẵn: thêm độ dài vào đầu dữ liệu, CRC-32, và tạo nonce từ số thứ tự tin nhắn như TLS 1.3.
 - `Open in editor` mở code bằng editor ngoài, lưu file thì node đổi theo sau khoảng 1 giây. Bấm `Stop editing outside` để sửa lại trong app. Chọn editor và chương trình Python (ví dụ của môi trường ảo có numpy) ở Settings, trang `Python`; nút `Test` cho biết phiên bản.
 - Mở project, kéo nhóm hoặc dán node có code chưa từng chạy trên máy này thì app hỏi trước, vì code Python đọc và xóa được file. Chọn `Not now` thì đọc code trước được, rồi bấm `Allow` ở từng node. Danh sách đã cho phép nằm trong `~/.config/xorbench/known_code`.
 - Code phải ra cùng kết quả với cùng input: app có thể chạy lại bất cứ lúc nào và chạy song song trong nhóm lặp. Muốn giữ giá trị sang vòng sau thì dùng `Previous Round`.
-- AND, OR, XOR, NOT nhận bytes, text, bool, number hoặc state: node tự theo kiểu của dây nối vào, các input phải cùng kiểu. State đi được với bytes dài bằng nó, ví dụ để cộng khóa. Shift / Rotate dịch và xoay bit của số 8, 16, 32 hoặc 64 bit.
+- AND, OR, XOR, NOT nhận bytes, text, bool hoặc number: node tự theo kiểu của dây nối vào, các input phải cùng kiểu. Shift / Rotate dịch và xoay bit của số 8, 16, 32 hoặc 64 bit.
 - Nhóm có node cần bấm nút bên trong (Random Bytes, Keygen, Write File) thì khung nhóm có nút chạy chúng, theo thứ tự dữ liệu đi. Có nhiều node thì panel của nhóm có thêm nút riêng cho từng node.
 - Nhóm có mục `Repeat` trong panel để chạy các node bên trong nhiều vòng. Bên trong nhóm, node `Previous Round` đưa ra kết quả của vòng trước (nối kết quả của vòng này vào `next`), node `Round Number` cho số thứ tự vòng (0, 1, 2...). `Join all rounds` ghép kết quả của mọi vòng. `Each block` cắt một input thành từng khối, mỗi vòng một khối, rồi ghép các kết quả lại; `Each line` cắt theo dòng. `stop when` dừng ở vòng đầu tiên mà một output ra `true`, dùng để dò tìm. Mở nhóm rồi chọn `Round` ở góc trên để xem dữ liệu bên trong ở một vòng.
 - Mục `Repeat` còn có `Skip failed rounds` (bỏ qua vòng bị lỗi, dùng để thử nhiều khóa) và `Keep a table of rounds` (giữ kết quả từng vòng; `Open table` mở bảng có lọc, sắp xếp, xuất CSV, click một hàng để xem vòng đó).
 - Nhóm có mục `Tests` trong panel: một bảng input cho trước và output mong đợi. `Add current` lấy giá trị hiện tại làm một hàng, `Open tests...` mở bảng để sửa, xóa hàng, hoặc nhập từ CSV (dòng đầu là tên port, bytes viết bằng hex). App tự chạy lại bảng mỗi khi nhóm đổi, ghi số hàng đạt ngay trên khung nhóm, và chỉ ra byte sai của hàng đang chọn.
-- Node `S-box` thay từng phần tử của State theo một bảng 3 đến 8 bit: gõ hoặc dán hex vào `table`, nối dây, hay chọn bảng AES, PRESENT, Ascon, Heys có sẵn. `Inverse` dùng bảng ngược. Mục `PROPERTIES` trong panel cho biết độ đồng đều vi sai, độ phi tuyến, bậc đại số, độ lệch tuyến tính lớn nhất, branch number và số điểm bất động của bảng. `Open tables...` mở bảng DDT (trang `Differences`) và LAT (trang `Linear`): rê chuột vào một ô để xem xác suất hoặc độ lệch, click để chép cặp `a b`.
-- Node `Permutation` đổi chỗ các phần tử hoặc các bit của State theo một danh sách vị trí. Bảng cho biết mỗi vị trí lấy từ đâu hoặc đi tới đâu, đếm từ 0 hoặc 1. Có sẵn ShiftRows của AES và lớp bit của PRESENT. Bảng sai thì node ghi rõ vị trí nào bị trùng, vị trí nào thiếu.
-- Node `Matrix` (nhóm Cipher Design) nhân từng cột của State (hoặc cả mảng một chiều) với một ma trận vuông trên GF(2^n), phần tử 1, 4 hoặc 8 bit. Gõ ma trận vào `matrix`, mỗi dòng một hàng, phần tử viết hex; `polynomial` để trống là x^4 + x + 1 với 4 bit và đa thức của AES với 8 bit. Có sẵn MixColumns và InvMixColumns của AES, `Inverse` dùng ma trận ngược. `PROPERTIES` cho biết có đảo được không, branch number vi sai và tuyến tính (ma trận tới 8 hàng), có phải MDS không.
 - `Inspect` ở góc mỗi lưới hex trong panel và cạnh tên các output text, mở cửa sổ lớn, có bảy trang: `Structure` hiện các phần tử bên trong khóa và chứng chỉ (DER, PEM); `Bytes` để tìm kiếm, nhảy tới vị trí, chọn byte và đọc chúng thành số hoặc text, chép theo nhiều dạng (hex, Base64, mảng C, Python...) hoặc lưu ra file; `Text` hiện dữ liệu dạng text có số dòng; `Statistics` vẽ entropy dọc theo dữ liệu và khoảng cách hay lặp lại; `Blocks` tô cùng màu các khối giống nhau; `Picture` vẽ mỗi byte thành một điểm để nhìn ra cấu trúc của dữ liệu; `Columns` xếp dữ liệu thành các bản ghi dài bằng nhau và cho biết byte nào của bản ghi đứng yên, byte nào thay đổi.
 - Chọn một đoạn byte trong trang `Bytes` của `Inspect` rồi bấm `Cut out with a Slice node` để thêm node Slice cắt đúng đoạn đó.
 - `Mark the selected bytes` ở cùng chỗ đặt tên và tô màu một đoạn byte, ví dụ header, IV, tag. Đánh dấu được lưu trong project. `Split with an Unpack node` thêm node Unpack tách dữ liệu theo các đánh dấu.

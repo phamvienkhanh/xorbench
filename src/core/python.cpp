@@ -20,7 +20,6 @@
 #include <unistd.h>
 
 #include "core/python_worker.h"
-#include "core/state.h"
 
 extern char** environ;
 
@@ -315,7 +314,6 @@ char letterOf(ValueType type)
     case ValueType::Text: return 't';
     case ValueType::Number: return 'n';
     case ValueType::Bool: return 'o';
-    case ValueType::State: return 's';
     default: return 'b';
     }
 }

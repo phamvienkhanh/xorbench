@@ -62,8 +62,6 @@ struct NodeView {
 };
 
 // Toàn bộ giao diện: panel thư viện (trái), canvas (giữa), panel thuộc tính (phải), footbar (dưới).
-class TableNode;
-
 class Editor {
 public:
     Editor(const std::vector<NodeType>& types, std::filesystem::path settingsFile);
@@ -160,7 +158,6 @@ private:
         Compare,  // từng cặp trong các output đang chọn
         Changes,  // giá trị đã nhớ của một output và giá trị bây giờ, cạnh nhau
         Tests,    // bảng test vector của nhóm
-        Sbox,       // DDT và LAT của node S-box
     };
     struct Viewer {
         ViewerKind kind;
@@ -313,19 +310,14 @@ private:
     bool testsFail(NodeId group) const;
     void addCurrentTest(NodeId group);
     void drawTests(NodeId group);
-    void drawPresets(TableNode& node, bool linked);
-    void drawFacts(NodeId id, const TableNode& node);
     void importTests(NodeId group, const std::string& path);
     bool drawTestCell(int row, const TestPort& port, bool input, std::map<int, Bytes>& values);
     void drawTestTable();
-    void drawSboxTables();
-    void drawSboxTable(const std::vector<int>& table, bool linear);
     void drawTestDetails(const TestVector& test, const std::vector<TestPort>& outputs, const TestOutcome* outcome);
     void drawRepeat(NodeId id, const RepeatPlan& plan, const Node& in, Node& out);
     std::string actionTarget(NodeId id) const;
     void drawGroupPorts(Node& end);
     void drawHexGrid(NodeId id, bool input, int port, const Bytes& data, bool editable, float height);
-    void drawStateGrid(NodeId id, int output, const Bytes& value, bool editable, float height);
     void drawCanvas();
     void handleCanvasClick(ImVec2 origin);
     void handleContextClick(ImVec2 origin);
@@ -390,7 +382,6 @@ private:
     void unpackMarks(const std::string& layout);
     void drawByteGrid(const char* name, const Bytes& data, const Bytes* other, bool second, ImVec2 size);
     const Bytes& portData(NodeId id, bool input, int port) const;
-    const SharedBytes& plainValue(NodeId id, bool input, int port) const;
     void jumpTo(std::size_t begin, std::size_t size);
     void applyTheme();
     void drawProjectPrompt();
@@ -584,8 +575,6 @@ private:
     std::optional<Link> wireUnder_;    // dây dưới con trỏ ở frame trước
     std::optional<Link> menuWire_;     // dây đang mở menu
     std::optional<PortHover> menuPort_;   // port đang mở menu
-    // Dữ liệu của các state đang xem, đã bỏ phần ghi hình dạng: giá trị gốc rồi tới dữ liệu. Xem plainValue().
-    mutable std::map<std::tuple<NodeId, bool, int>, std::pair<SharedBytes, SharedBytes>> plainStates_;
     std::map<std::pair<NodeId, int>, SharedBytes> remembered_;  // giá trị đã nhớ của output, để xem sau đó nó đổi gì
     std::optional<PortRef> compareWith_;  // output đã chọn để so với một output khác
     NodeId changing_ = 0;              // node sẽ đổi sang loại chọn từ menu
@@ -667,14 +656,7 @@ private:
     unsigned historyVersion_ = 0;
     RoundsShown rounds_;
     TestsShown tests_;
-    struct SboxShown {
-        std::uint64_t computed = 0;  // lần tính của node lúc lập bảng, 0 = chưa có
-        std::size_t size = 0;
-        std::vector<int> ddt;
-        std::vector<int> lat;
-    } sboxShown_;
     TestRunner tester_;
-    std::pair<std::pair<NodeId, std::uint64_t>, std::vector<std::array<std::string, 3>>> facts_;  // của node nào, ở lần tính nào
     BytesShown bytes_;
     ComparedShown compared_;
     bool wantPicture_ = false;

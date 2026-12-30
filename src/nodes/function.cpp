@@ -8,9 +8,8 @@
 
 namespace {
 
-constexpr const char* firstCode = R"(def transform(s):
-    out = s.copy()
-    return {"out": out}
+constexpr const char* firstCode = R"(def transform(data):
+    return {"out": data}
 )";
 
 std::vector<InputPort> functionInputs()
@@ -44,7 +43,7 @@ InputKind kindOf(ValueType type)
 FunctionNode::FunctionNode()
     : Node("Function", BodyKind::Preview, functionInputs(), functionOutputs(), {}, {}, {{"Time limit", -1, "seconds", 10}})
 {
-    keepStored(writeFunction({{{0, "s", ValueType::State}}, {{0, "out", ValueType::State}}, firstCode}));
+    keepStored(writeFunction({{{0, "data", ValueType::Bytes}}, {{0, "out", ValueType::Bytes}}, firstCode}));
     storedChanged();
 }
 

@@ -24,7 +24,7 @@
 
 namespace {
 
-constexpr std::pair<ValueType, const char*> portTypes[] = {{ValueType::State, "State"}, {ValueType::Bytes, "Bytes"}, {ValueType::Text, "Text"},
+constexpr std::pair<ValueType, const char*> portTypes[] = {{ValueType::Bytes, "Bytes"}, {ValueType::Text, "Text"},
                                                            {ValueType::Number, "Number"}, {ValueType::Bool, "Bool"}};
 
 struct Typing {
@@ -283,7 +283,7 @@ void Editor::drawCode(NodeId id, Node& node)
     const auto lines = static_cast<int>(std::count(code.begin(), code.end(), '\n')) + 1;
     const ImGuiStyle& style = ImGui::GetStyle();
     const float gutter = ImGui::CalcTextSize(std::to_string(std::max(lines, 10)).c_str()).x + 14.0f * scale_;
-    const float height = std::max(ImGui::GetContentRegionAvail().y * 0.45f, 220.0f * scale_);
+    const float height = std::max(ImGui::GetContentRegionAvail().y * 0.36f, 220.0f * scale_);
     const ImVec2 corner = ImGui::GetCursorScreenPos();
 
     ImGui::SetCursorPosX(ImGui::GetCursorPosX() + gutter);
@@ -440,7 +440,7 @@ void Editor::drawFunctionPorts(NodeId id, Node& node, bool inputs)
 // Giá trị của một port, ngay dưới tên của nó.
 void Editor::drawFunctionValue(NodeId id, Node& node, bool input, const FunctionPort& port)
 {
-    const float height = 130.0f * scale_;
+    const float height = 100.0f * scale_;
     if (input) {
         const InputPort& shown = node.inputs()[port.slot];
         if (graph_.linkTo(id, port.slot) == nullptr) {
@@ -466,8 +466,6 @@ void Editor::drawFunctionValue(NodeId id, Node& node, bool input, const Function
         float rest = height;
         std::string text = longText(value, rest);
         textBox("##text", &text, ImVec2(-FLT_MIN, rest), true);
-    } else if (port.type == ValueType::State) {
-        drawStateGrid(id, port.slot, value, false, height);
     } else {
         drawHexGrid(id, false, port.slot, value, false, height);
     }

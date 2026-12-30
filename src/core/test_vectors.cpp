@@ -84,10 +84,10 @@ std::string testCellText(ValueType type, const Bytes& value)
         return boolText(value);
     if (type == ValueType::Text || type == ValueType::Number)
         return toUtf8(value);
-    return hexText(type == ValueType::State && shapeOf(value) ? stateData(value) : value, "");
+    return hexText(value, "");
 }
 
-std::optional<Bytes> readTestCell(const TestPort& port, bool input, const std::string& text, std::string& error)
+std::optional<Bytes> readTestCell(const TestPort& port, const std::string& text, std::string& error)
 {
     error.clear();
     if (port.type == ValueType::Text)
@@ -107,22 +107,10 @@ std::optional<Bytes> readTestCell(const TestPort& port, bool input, const std::s
         error = "\"" + port.name + "\" must be a whole number";
         return std::nullopt;
     }
-    const std::optional<Bytes> bytes = parseHex(word);
-    if (!bytes) {
+    std::optional<Bytes> bytes = parseHex(word);
+    if (!bytes)
         error = "\"" + port.name + "\" must be hex, two digits for each byte";
-        return std::nullopt;
-    }
-    if (port.type != ValueType::State || !input)
-        return bytes;
-    if (!port.shape) {
-        error = "Connect a State to \"" + port.name + "\" first, so its shape is known";
-        return std::nullopt;
-    }
-    if (bytes->size() != port.shape->bytes()) {
-        error = "\"" + port.name + "\" is " + port.shape->text() + " and needs " + byteCount(port.shape->bytes()) + ", got " + byteCount(bytes->size());
-        return std::nullopt;
-    }
-    return makeState(*port.shape, *bytes);
+    return bytes;
 }
 
 std::string differenceText(ValueType type, const Bytes& expected, const Bytes& got)
@@ -190,7 +178,7 @@ TestImport testsFromCsv(const std::string& csv, const std::vector<TestPort>& inp
                 continue;
             }
             std::string error;
-            std::optional<Bytes> value = readTestCell(*columns[i].port, columns[i].input, rows[r][i], error);
+            std::optional<Bytes> value = readTestCell(*columns[i].port, rows[r][i], error);
             if (!error.empty())
                 return {{}, "Row " + std::to_string(r) + ": " + error};
             if (value)

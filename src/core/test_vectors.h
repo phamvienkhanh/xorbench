@@ -5,7 +5,6 @@
 #include <string>
 #include <vector>
 
-#include "core/state.h"
 #include "core/value.h"
 
 // Bảng test của một nhóm: mỗi hàng là input cho trước và output mong đợi. Nằm trong stored() của khung nhóm.
@@ -14,7 +13,7 @@ struct TestVector {
     std::string name{};
     // Theo vị trí của port. Port không có trong này là để trống.
     std::map<int, Bytes> inputs{};
-    std::map<int, Bytes> outputs{};  // state thì chỉ có dữ liệu, không có hình dạng
+    std::map<int, Bytes> outputs{};
 
     bool operator==(const TestVector&) const = default;
 };
@@ -27,13 +26,12 @@ struct TestPort {
     int slot;
     std::string name;
     ValueType type;
-    std::optional<StateShape> shape{};  // của input kiểu state, vì hex không cho biết hình dạng
 };
 
 // Giá trị viết ra để sửa: hex, chữ, số, hoặc true và false. Hai hàm này ngược nhau.
 std::string testCellText(ValueType type, const Bytes& value);
 // Chữ trống = để trống ô. Không đọc được thì error khác rỗng.
-std::optional<Bytes> readTestCell(const TestPort& port, bool input, const std::string& text, std::string& error);
+std::optional<Bytes> readTestCell(const TestPort& port, const std::string& text, std::string& error);
 
 struct TestOutcome {
     std::string error{};  // rỗng = đạt

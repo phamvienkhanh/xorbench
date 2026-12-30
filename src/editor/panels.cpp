@@ -2,7 +2,6 @@
 #include <cfloat>
 #include <cstdio>
 
-#include "core/table_node.h"
 #include "editor/editor.h"
 #include "editor/node_view.h"
 #include "editor/panel_fields.h"
@@ -268,14 +267,7 @@ void Editor::drawProperties()
     }
     if (node.codeRun() != nullptr)
         drawCode(id, node);
-    auto* const table = dynamic_cast<TableNode*>(&node);
-    if (table != nullptr)
-        drawPresets(*table, graph_.linkTo(id, TableNode::table) != nullptr);
     drawSettings(node);
-    if (table != nullptr)
-        drawFacts(id, *table);
-    if (Sbox box; table != nullptr && table->sbox(box) && ImGui::Button("Open tables...", ImVec2(-FLT_MIN, 0)))
-        openViewer({ViewerKind::Sbox, id});
     if (node.codeRun() != nullptr) {
         drawFunctionPorts(id, node, true);
         drawFunctionPorts(id, node, false);
@@ -300,14 +292,14 @@ bool Editor::section(const char* label, bool& open)
 void Editor::drawSettings(Node& node)
 {
     const auto shown = [](const auto& item) { return item.visible; };
-    const bool numbers = node.body() == BodyKind::State || node.codeRun() != nullptr;
+    const bool numbers = node.codeRun() != nullptr;
     const bool toggles = std::any_of(node.toggles().begin(), node.toggles().end(), shown);
     if ((!numbers && !toggles && std::none_of(node.choices().begin(), node.choices().end(), shown))
         || !section("SETTINGS", settings_.settingsOpen))
         return;
     drawChoices(node);
-    if (numbers)  // State: Array có số phần tử, Matrix có hàng và cột
-        drawNumbers(node, node.body() == BodyKind::State ? -1 - node.choices()[0].selected : -1);
+    if (numbers)
+        drawNumbers(node, -1);
     drawToggles(node);
 }
 
@@ -332,7 +324,7 @@ void Editor::drawPorts(NodeId id, Node& node, int roundsPort)
     const auto foldable = [&](int i) { return !viewsInput && i != roundsPort && linked(i) && opens(in.inputs()[i]); };
     const auto folded = [&](int i) { return foldable(i) && !openInputs_.contains({view.inputId, i}); };
     const bool chart = node.body() == BodyKind::Chart;
-    const bool longOutputs = showsOutput(node) || (node.body() == BodyKind::State && linked(0));
+    const bool longOutputs = showsOutput(node);
     const auto isLong = [&](const OutputPort& output) { return longOutputs && output.visible && !isShort(output.type); };
     const auto isShown = [&](const InputPort& input) { return input.visible; };
     const auto isLine = [&](const OutputPort& output) { return output.visible && isShort(output.type); };
@@ -394,8 +386,6 @@ void Editor::drawPorts(NodeId id, Node& node, int roundsPort)
             const float height = slot - (ImGui::GetCursorPosY() - top);
             if (rounds)
                 shortLine(theme_, ValueType::Number, in.inputValue(i));
-            else if (node.body() == BodyKind::State && !wired)
-                drawStateGrid(id, 0, node.outputValue(0), true, height);
             else if (!wired || (foldable(i) && !wasFolded))
                 drawInput(view.inputId, in, i, height);
             ImGui::PopID();
@@ -441,8 +431,6 @@ void Editor::drawPorts(NodeId id, Node& node, int roundsPort)
                 std::string text = longText(out.outputValue(i), rest);
                 const ImVec2 size(-FLT_MIN, std::max(rest - ImGui::GetStyle().ItemSpacing.y, minFieldHeight * scale_));
                 textBox("##text", &text, size, true);
-            } else if (output.type == ValueType::State) {
-                drawStateGrid(view.outputId, i, out.outputValue(i), false, height);
             } else {
                 drawHexGrid(view.outputId, false, i, out.outputValue(i), false, height);
             }

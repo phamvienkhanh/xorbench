@@ -1,5 +1,4 @@
 #include "core/round.h"
-#include "nodes/cipher_tables.h"
 #include "nodes/nodes.h"
 
 namespace {
@@ -77,10 +76,7 @@ const std::vector<NodeType>& builtinNodes()
         {"Byte Statistics", "Entropy, byte counts, repeats", "Misc", NodeIcon::Analyze, make<AnalyzeNode>},
         {"Flip Bits", "Change one bit or byte", "Bytes", NodeIcon::FlipBits, make<FlipBitsNode>},
         {"Patch", "Overwrite, insert, remove", "Bytes", NodeIcon::Patch, make<PatchNode>},
-        {"State", "Array or matrix of words", "Cipher Design", NodeIcon::State, make<StateNode>},
-        {"Function", "Your own Python code", "Cipher Design", NodeIcon::Function, make<FunctionNode>},
-        {"S-box", "Replace elements by a table", "Cipher Design", NodeIcon::SBox, make<SboxNode>},
-        {"Permutation", "Reorder elements or bits", "Cipher Design", NodeIcon::Permutation, make<PermutationNode>},
+        {"Function", "Your own Python code", "Misc", NodeIcon::Function, make<FunctionNode>},
         {"Math", "Add, multiply, mod, ...", "Bits & Math", NodeIcon::Math, make<MathNode>},
         {"Shift / Rotate", "Shift or rotate bits", "Bits & Math", NodeIcon::Shift, make<ShiftNode>},
         {"Number to Text", "Decimal or hex digits", "Convert", NodeIcon::NumberToText, make<NumberToTextNode>},
@@ -88,9 +84,8 @@ const std::vector<NodeType>& builtinNodes()
         {"Strings", "Readable text inside data", "Misc", NodeIcon::Strings, make<StringsNode>},
         {"Detect Format", "Guess the format of data", "Misc", NodeIcon::Detect, make<DetectNode>},
         {"Randomness Test", "Does data look random", "Misc", NodeIcon::Randomness, make<RandomnessNode>},
-        {"Previous Round", "Keep a value for the next round", "Cipher Design", NodeIcon::PreviousRound, make<PreviousRoundNode>},
-        {"Round Number", "Count rounds: 0, 1, 2, ...", "Cipher Design", NodeIcon::RoundNumber, make<RoundNumberNode>},
-        {"Matrix", "Multiply by a matrix over GF(2^n)", "Cipher Design", NodeIcon::Matrix, make<MatrixNode>},
+        {"Previous Round", "Keep a value for the next round", "Conditions", NodeIcon::PreviousRound, make<PreviousRoundNode>},
+        {"Round Number", "Count rounds: 0, 1, 2, ...", "Conditions", NodeIcon::RoundNumber, make<RoundNumberNode>},
     };
     return types;
 }

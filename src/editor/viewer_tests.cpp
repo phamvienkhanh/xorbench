@@ -109,7 +109,7 @@ bool Editor::drawTestCell(int row, const TestPort& port, bool input, std::map<in
                                                      : "";
     std::string error;
     if (draft != tests_.drafts.end())
-        readTestCell(port, input, text, error);
+        readTestCell(port, text, error);
     // Đang gõ dở thì chưa báo.
     const bool wrong = !error.empty() && tests_.typing != key;
     if (wrong)
@@ -126,7 +126,7 @@ bool Editor::drawTestCell(int row, const TestPort& port, bool input, std::map<in
         if (tests_.typing == key)
             tests_.typing.reset();
         if (tests_.drafts.contains(key)) {
-            const std::optional<Bytes> read = readTestCell(port, input, text, error);
+            const std::optional<Bytes> read = readTestCell(port, text, error);
             if (error.empty()) {
                 tests_.drafts.erase(key);
                 changed = read ? value == values.end() || value->second != *read : value != values.end();

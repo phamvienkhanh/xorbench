@@ -32,7 +32,6 @@ Theme darkTheme()
         .portText = IM_COL32(240, 185, 80, 255),
         .portBool = IM_COL32(195, 140, 250, 255),
         .portNumber = IM_COL32(120, 175, 255, 255),
-        .portState = IM_COL32(245, 125, 175, 255),
 
         .valueTrue = IM_COL32(110, 210, 130, 255),
         .valueFalse = IM_COL32(240, 110, 110, 255),
@@ -83,10 +82,8 @@ Theme darkTheme()
                     IM_COL32(90, 200, 220, 255),
                     // Flip Bits, Patch
                     IM_COL32(150, 170, 250, 255), IM_COL32(120, 205, 175, 255),
-                    // State, Function
-                    IM_COL32(245, 125, 175, 255), IM_COL32(250, 215, 100, 255),
-                    // S-box, Permutation
-                    IM_COL32(230, 150, 250, 255), IM_COL32(120, 215, 215, 255),
+                    // Function
+                    IM_COL32(250, 215, 100, 255),
                     // Math, Shift / Rotate
                     IM_COL32(175, 195, 220, 255), IM_COL32(255, 185, 110, 255),
                     // Number to Text
@@ -96,9 +93,7 @@ Theme darkTheme()
                     // Detect Format, Randomness Test
                     IM_COL32(105, 200, 125, 255), IM_COL32(240, 140, 85, 255),
                     // Previous Round, Round Number
-                    IM_COL32(240, 160, 90, 255), IM_COL32(225, 190, 110, 255),
-                    // Matrix
-                    IM_COL32(200, 160, 240, 255)},
+                    IM_COL32(240, 160, 90, 255), IM_COL32(225, 190, 110, 255)},
 
         .nodeWidth = 200.0f,
         .rounding = 8.0f,
@@ -161,7 +156,6 @@ Theme nordTheme()
     t.portText = IM_COL32(235, 203, 139, 255);
     t.portBool = IM_COL32(200, 160, 195, 255);
     t.portNumber = IM_COL32(143, 175, 215, 255);
-    t.portState = IM_COL32(222, 150, 125, 255);
     t.valueTrue = IM_COL32(163, 190, 140, 255);
     t.valueFalse = IM_COL32(230, 135, 145, 255);
     return t;
@@ -188,7 +182,6 @@ Theme draculaTheme()
     t.portText = IM_COL32(255, 184, 108, 255);
     t.portBool = IM_COL32(255, 121, 198, 255);
     t.portNumber = IM_COL32(150, 175, 255, 255);
-    t.portState = IM_COL32(241, 250, 140, 255);
     t.valueTrue = IM_COL32(80, 250, 123, 255);
     t.valueFalse = IM_COL32(255, 120, 120, 255);
     return t;
@@ -215,7 +208,6 @@ Theme gruvboxTheme()
     t.portText = IM_COL32(254, 140, 50, 255);
     t.portBool = IM_COL32(211, 134, 155, 255);
     t.portNumber = IM_COL32(145, 180, 190, 255);
-    t.portState = IM_COL32(250, 200, 60, 255);
     t.valueTrue = IM_COL32(184, 187, 38, 255);
     t.valueFalse = IM_COL32(251, 115, 95, 255);
     return t;
@@ -244,7 +236,6 @@ Theme lightTheme()
     t.portText = IM_COL32(180, 110, 0, 255);
     t.portBool = IM_COL32(138, 70, 215, 255);
     t.portNumber = IM_COL32(30, 95, 205, 255);
-    t.portState = IM_COL32(200, 35, 110, 255);
     t.valueTrue = IM_COL32(20, 125, 55, 255);
     t.valueFalse = IM_COL32(200, 45, 45, 255);
     // Màu node vốn chọn cho nền tối, nên làm đậm lại để nổi trên nền sáng.

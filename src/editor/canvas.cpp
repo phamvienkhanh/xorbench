@@ -422,7 +422,6 @@ void Editor::drawPortTooltip(const PortHover& hover)
                        : type == ValueType::Text ? "text"
                        : type == ValueType::Bool ? "true or false"
                        : type == ValueType::Number ? "number"
-                       : type == ValueType::State ? "state"
                                                    : "any type";
     ImGui::Text("%s, %s", shown.c_str(), kind);
     if (const char* help = node.groupRole() == GroupRole::None ? portHelp(name, hover.input) : nullptr) {
@@ -450,21 +449,6 @@ void Editor::drawValue(ValueType type, const Bytes& data, OutputState state)
         ImGui::TextUnformatted(state == OutputState::Inactive ? "Not used by this branch" : "No data yet");
     } else if (isShort(type)) {
         ImGui::TextUnformatted(shortText(type, data).c_str());
-    } else if (type == ValueType::State) {
-        const std::optional<StateShape> shape = shapeOf(data);
-        ImGui::TextUnformatted(shape ? shape->text().c_str() : "No data yet");
-        if (shape) {
-            // Vài hàng đầu của lưới, như trên node.
-            constexpr int most = 8;
-            const StateGrid grid = stateGrid(theme_, *shape, 420.0f * scale_, scale_, true);
-            const int rows = std::min(grid.rows, most);
-            const ImVec2 at = ImGui::GetCursorScreenPos();
-            const float wide = grid.labelWidth + grid.cellWidth * static_cast<float>(grid.columns);
-            ImGui::Dummy(ImVec2(std::min(wide, 700.0f * scale_), static_cast<float>(rows) * theme_.hexCellHeight * scale_));
-            drawStateRows(ImGui::GetWindowDrawList(), theme_, *shape, stateData(data), grid, at, 0, rows, nullptr, true, scale_);
-            if (rows < grid.rows)
-                ImGui::TextUnformatted("...");
-        }
     } else {
         ImGui::TextUnformatted(byteCount(data.size()).c_str());
         const std::size_t most = type == ValueType::Text ? 400 : 64;

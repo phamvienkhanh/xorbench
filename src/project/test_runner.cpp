@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <chrono>
 
-#include "core/state.h"
 #include "project/group.h"
 
 namespace {
@@ -30,7 +29,7 @@ TestOutcome runTest(const GroupCall& call, const TestVector& test, const std::ve
         const auto slot = static_cast<std::size_t>(port.slot);
         const bool ready = result.error.empty() && result.states[slot] == OutputState::Ready;
         if (ready)
-            outcome.got[port.slot] = port.type == ValueType::State ? stateData(result.values[slot]) : result.values[slot];
+            outcome.got[port.slot] = result.values[slot];
         const auto expected = test.outputs.find(port.slot);
         if (expected == test.outputs.end())
             continue;
@@ -57,15 +56,6 @@ std::vector<TestPort> testPorts(const Graph& graph, const std::vector<ProjectNod
             continue;
         const ValueType type = inputs ? end.inputs()[i].type : end.outputs()[i].type;
         ports.push_back({i, inputs ? end.inputs()[i].shownName() : end.outputs()[i].shownName(), type});
-        if (!inputs || type != ValueType::State)
-            continue;
-        // Chưa có state nào nối vào thì lấy hình dạng đã dùng trong bảng.
-        ports.back().shape = shapeOf(end.inputValue(i));
-        if (ports.back().shape)
-            continue;
-        for (const TestVector& test : loadTests(graph.nodes().at(group)->stored()))
-            if (const auto value = test.inputs.find(i); !ports.back().shape && value != test.inputs.end())
-                ports.back().shape = shapeOf(value->second);
     }
     return ports;
 }
@@ -80,7 +70,7 @@ TestVector currentTest(const Graph& graph, const std::vector<ProjectNode>& place
             test.inputs[port.slot] = in.inputValue(port.slot);
     for (const TestPort& port : testPorts(graph, placed, group, false))
         if (out.outputState(port.slot) == OutputState::Ready)
-            test.outputs[port.slot] = port.type == ValueType::State ? stateData(out.outputValue(port.slot)) : out.outputValue(port.slot);
+            test.outputs[port.slot] = out.outputValue(port.slot);
     return test;
 }
 

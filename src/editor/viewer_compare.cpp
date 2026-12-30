@@ -51,7 +51,7 @@ void Editor::drawCompare()
     const std::size_t count = compared_.ports.size();
     std::vector<SharedBytes> data;
     for (const PortRef& port : compared_.ports)
-        data.push_back(plainValue(viewOf(placedOf(port.node)).outputId, false, port.port));
+        data.push_back(graph_.find(viewOf(placedOf(port.node)).outputId)->sharedOutput(port.port));
     if (compared_.data != data) {
         compared_.data = data;
         compared_.bits.assign(count * count, -1.0);

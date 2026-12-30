@@ -29,7 +29,6 @@ enum class BodyKind {
     Preview,  // một dòng tóm tắt output
     Path,     // nút chọn đường dẫn
     Hex,      // lưới byte
-    State,    // lưới phần tử của state ở output đầu tiên
     Text,     // đoạn text
     Group,    // nút mở nhóm
     Note,     // khung ghi chú nằm sau các node: name() là chữ, hai number là kích thước, choice là màu

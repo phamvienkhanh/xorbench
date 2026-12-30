@@ -1,12 +1,10 @@
 #pragma once
 
 #include <cmath>
-#include <optional>
 #include <string>
 #include <vector>
 
 #include "editor/editor.h"
-#include "editor/widgets.h"
 
 // Cách sắp xếp và vẽ một node trên canvas. scale tính cả zoom.
 
@@ -65,13 +63,6 @@ std::string ellipsizeEnd(const std::string& text, float fontSize, float width);
 bool grabbable(const Node& node, const NodeLayout& layout, ImVec2 mouse);
 ImU32 noteColor(const Theme& theme, const Node& note);
 void drawNote(ImDrawList* draw, const Theme& theme, const Node& note, const NodeLayout& layout, bool selected, float scale);
-// Lưới của node State, nullopt nếu node chưa có giá trị.
-struct StateBody {
-    StateShape shape;
-    StateGrid grid;
-    int rows;  // số hàng hiện trên node
-};
-std::optional<StateBody> stateBody(const Node& node, const Theme& theme, const Box& body, float scale);
 NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, float scale);
 ImVec2 portPos(const NodeLayout& layout, bool isInput, int index);
 int portCount(const NodeView& view, bool isInput);

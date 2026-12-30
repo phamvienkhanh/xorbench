@@ -43,7 +43,6 @@ void repeatTests();
 void projectTests();
 void historyTests();
 void canvasTests();
-void stateTests();
 void functionTests();
 void designTests();
 

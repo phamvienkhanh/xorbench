@@ -63,7 +63,7 @@ private:
     bool reaches(NodeId from, NodeId target) const;
     ValueType sourceType(NodeId id, int port) const;
     ValueType sourceType(NodeId id, int port, std::set<NodeId>& seen) const;
-    ValueType strictTarget(NodeId id, int port) const;
+    ValueType shortTarget(NodeId id, int port) const;
     bool compatible(const Link& link) const;
     void updateGroupTypes();
     std::set<NodeId> decided() const;  // các node adaptsType() đã có kiểu

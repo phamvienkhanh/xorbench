@@ -11,7 +11,6 @@
 #include "core/group_end.h"
 #include "core/node.h"
 #include "core/python.h"
-#include "core/state.h"
 #include "core/registry.h"
 
 class ReadFileNode : public Node {
@@ -79,7 +78,6 @@ private:
     void choiceChanged() override;
     std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
     std::string computeBool(const std::vector<bool>& connected, Bytes& result);
-    std::string computeState(Bytes& result);
     std::string computeNumber(Bytes& result);
 
     Gate gate_;
@@ -89,23 +87,6 @@ private:
 Choice bitsChoice(bool visible);
 int bitsOf(const Choice& choice);
 std::string outsideBits(const std::string& name, int bits);
-
-// Xếp bytes thành mảng hoặc ma trận các phần tử.
-class StateNode : public Node {
-public:
-    // Các số này không thuộc output nào, panel hiện nhóm số hợp với hình dạng đang chọn.
-    static constexpr int arrayNumbers = -1;
-    static constexpr int matrixNumbers = -2;
-
-    StateNode();
-    std::string label() const override;
-    bool isSource() const override { return true; }
-
-private:
-    StateShape shape() const;
-    void choiceChanged() override;
-    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
-};
 
 class HexNode : public Node {
 public:

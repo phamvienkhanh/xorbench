@@ -6,7 +6,6 @@
 #include <vector>
 
 #include "core/registry.h"
-#include "core/state.h"
 #include "core/value.h"
 #include "editor/hex_edit.h"
 #include "editor/theme.h"
@@ -23,23 +22,6 @@ void drawHexRows(ImDrawList* draw, const Theme& theme, ImVec2 origin, float cell
 // Chỉ số byte của ô nằm dưới chuột, nếu có.
 std::optional<std::size_t> hexCellAt(const Theme& theme, ImVec2 mouse, ImVec2 origin, float cellWidth,
                                      float scale, std::size_t first, int rows, int columns = hexColumns);
-
-// Lưới các phần tử của state. Ma trận giữ đúng số cột, mảng một chiều tự xuống dòng cho vừa bề ngang.
-struct StateGrid {
-    int columns;
-    int rows;
-    float cellWidth;
-    float labelWidth;  // cột ghi số hàng, hoặc chỉ số đầu dòng của mảng; 0 = không có
-};
-// Bề ngang nhỏ nhất của một ô, chưa nhân cỡ.
-float stateCellWidth(const Theme& theme, const StateShape& shape);
-StateGrid stateGrid(const Theme& theme, const StateShape& shape, float width, float scale, bool labels);
-// Vẽ các hàng [first, first + rows). origin là góc trên bên trái, tính cả cột ghi số hàng.
-void drawStateRows(ImDrawList* draw, const Theme& theme, const StateShape& shape, const Bytes& data, const StateGrid& grid, ImVec2 origin,
-                   int first, int rows, const HexCursor* cursor, bool enabled, float scale);
-// Ô nằm dưới chuột, theo thứ tự hiển thị.
-std::optional<std::size_t> stateCellAt(const Theme& theme, const StateShape& shape, const StateGrid& grid, ImVec2 origin, int first, int rows,
-                                       ImVec2 mouse, float scale);
 
 // Cắt bớt đầu chuỗi (thêm "...") cho vừa chiều rộng; dùng cho đường dẫn.
 std::string ellipsizeStart(const std::string& text, float fontSize, float width);
