@@ -405,6 +405,9 @@ void Editor::drawProjectMenu(ImVec2 corner)
             command_ = ProjectCommand::SaveAs;
         if (ImGui::MenuItem("Export image..."))
             askPicture(false);
+        if (ImGui::MenuItem("Sequence diagram", nullptr, false, sequenceNode() != 0))
+            openSequence();
+        ImGui::SetItemTooltip("The messages between the parties, in order");
         const char* const reported = selection_.empty() ? "every node" : "the selected nodes";
         if (ImGui::MenuItem("Copy report"))
             copyReport();

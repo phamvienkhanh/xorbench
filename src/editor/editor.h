@@ -159,6 +159,7 @@ private:
         Compare,  // từng cặp trong các output đang chọn
         Changes,  // giá trị đã nhớ của một output và giá trị bây giờ, cạnh nhau
         Tests,    // bảng test vector của nhóm
+        Sequence,  // sơ đồ trình tự của cấp đang mở
     };
     struct Viewer {
         ViewerKind kind;
@@ -370,6 +371,10 @@ private:
     void drawTextPage(const Bytes& data);
     SharedBytes keepViewed(const Bytes& data) const;
     void drawDiffViewer();
+    NodeId sequenceNode() const;  // một Party ở cấp đang mở, 0 = không có gì để vẽ
+    void openSequence() { openViewer({ViewerKind::Sequence, sequenceNode()}); }
+    void drawSequenceViewer();
+    std::unique_ptr<Picture> makeSequencePicture() const;
     void drawSharesPage(const char* nameA, const char* nameB);
     std::vector<PortRef> comparable() const;
     void openCompare();
@@ -512,7 +517,7 @@ private:
     std::string reportText() const;  // các node đang chọn, hoặc cả project
     void copyReport();
     void saveReport(const std::string& path);  // kèm ảnh sơ đồ ở file bên cạnh
-    void askPicture(bool forReport) { wantPicture_ = true; wantReport_ = forReport; }
+    void askPicture(bool forReport, bool ofSequence = false) { wantPicture_ = true; wantReport_ = forReport; wantSequence_ = ofSequence; }
     void saveExport(DialogPurpose purpose, std::string data);
     bool isModified() const { return !history_.isSaved(graph_, projectNodes()) || marked_ != savedMarks_; }
     void runCommand(ProjectCommand command);
@@ -668,6 +673,7 @@ private:
     ComparedShown compared_;
     bool wantPicture_ = false;
     bool wantReport_ = false;  // ảnh sắp vẽ là của báo cáo
+    bool wantSequence_ = false;  // ảnh sắp vẽ là sơ đồ trình tự
     std::unique_ptr<Picture> picture_;
     std::string exported_;  // ảnh, bảng hoặc dữ liệu chờ người dùng chọn chỗ lưu
     std::string report_;    // báo cáo chờ lưu cùng ảnh trong exported_

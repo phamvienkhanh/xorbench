@@ -149,7 +149,7 @@ void Editor::frame(float scale)
     if (command_)
         runCommand(*std::exchange(command_, std::nullopt));
     if (std::exchange(wantPicture_, false)) {
-        picture_ = makePicture();
+        picture_ = wantSequence_ ? makeSequencePicture() : makePicture();
         if (!picture_ && wantReport_)
             saveExport(DialogPurpose::SaveReport, "");  // vẫn lưu được phần chữ
         else if (!picture_)

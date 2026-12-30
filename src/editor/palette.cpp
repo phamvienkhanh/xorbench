@@ -53,6 +53,8 @@ void Editor::openPalette()
         command("Go to the next error", "", [this] { goToNextError(); });
     if (!protocol_.warnings.empty())
         command("Go to the next warning", "", [this] { goToNextWarning(); });
+    if (sequenceNode() != 0)
+        command("Sequence diagram", "", [this] { openSequence(); });
     command("Show all nodes", "F", [this] { fitView(); });
     command("Zoom to 100%", "", [this] { setZoom(1.0f, ImVec2(canvasSize_.x * 0.5f, canvasSize_.y * 0.5f)); });
     command("Select all nodes", "Ctrl+A", [this] { selectAll(); });

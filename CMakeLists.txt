@@ -110,6 +110,7 @@ add_library(xorbench_project STATIC
     src/project/repeat.cpp
     src/project/protocol.cpp
     src/project/report.cpp
+    src/project/sequence.cpp
     src/project/library.cpp
     src/project/drafts.cpp
     src/project/samples.cpp
@@ -146,6 +147,7 @@ add_library(xorbench_editor STATIC
     src/editor/viewer_compare.cpp
     src/editor/viewer_pages.cpp
     src/editor/viewer_rounds.cpp
+    src/editor/viewer_sequence.cpp
     src/editor/viewer_tests.cpp
     src/editor/widgets.cpp
 )

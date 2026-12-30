@@ -96,6 +96,8 @@ int main()
         bool on = false; float found = 0; for (float y = 60; y < 300 && !on; y += 8) { click(panel()->Pos.x + 100, y); if (popup()) { ImGuiWindow* w = ImGui::GetCurrentContext()->OpenPopupStack[0].Window; if (w) click(w->Pos.x + 30, w->Pos.y + 10 + ImGui::GetTextLineHeightWithSpacing() * 1.4f); frame(3); on = out.choices()[0].selected == 1; found = y; } } CHECK(on);
         // số vòng gõ trong panel
         bool typed = false; for (float y = found + 24; y < 400 && !typed; y += 8) { click(panel()->Pos.x + 100, y); if (ImGui::GetIO().WantTextInput) { ctrl(ImGuiKey_A); type("60000"); typed = out.numbers()[0].value == 60000; } } CHECK(typed);
+        // Máy bận thì lượt tính của số đang gõ dở ("600") dừng chậm hơn vài frame.
+        for (int i = 0; i < 1000 && editor.viewOf(editor.placedOf(group)).message.find(" of 60000") == std::string::npos; ++i) { frame(1); std::this_thread::sleep_for(std::chrono::milliseconds(1)); }
         frame(3); CHECK(out.busy()); { const NodeView w = editor.viewOf(editor.placedOf(group)); CHECK(w.action == "Stop" && w.canAct && w.message.find(" of 60000") != std::string::npos); std::printf("%s\n", w.message.c_str()); }
         // mọi frame vẫn nhanh khi đang lặp
         { double worst = 0; for (int i = 0; i < 100; ++i) { const auto t = std::chrono::steady_clock::now(); frame(1); worst = std::max(worst, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t).count()); } std::printf("worst frame %.1f ms\n", worst); }

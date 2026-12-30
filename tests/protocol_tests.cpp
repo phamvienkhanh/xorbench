@@ -5,6 +5,7 @@
 #include "project/group.h"
 #include "project/protocol.h"
 #include "project/report.h"
+#include "project/sequence.h"
 
 namespace {
 
@@ -270,6 +271,95 @@ void testSaving()
     CHECK(names == (std::vector<std::string>{"Alice", "Bob", "Carol", "Dave", "Party 5"}));
 }
 
+void testSequence()
+{
+    Scene scene;
+    scene.party("Bob", 1000, 0);
+    scene.party("Alice", 0, 0);
+    scene.party("Alice", 0, 2000);
+    const NodeId a = scene.at("Text", 10, 10);
+    const NodeId b = scene.at("Hex", 1010, 10);
+    const NodeId sa = scene.at("Send", 300, 100);
+    const NodeId sb = scene.at("Send", 1010, 200);
+    const NodeId ra = scene.at("Receive", 10, 300);
+    const NodeId rb = scene.at("Receive", 1300, 300);
+    scene.graph.find(a)->setLocal(0, toBytes("hello"));
+    CHECK(scene.graph.connect(a, 0, sa, 0) && scene.graph.connect(b, 0, sb, 0));
+    CHECK(scene.graph.connect(sa, 0, rb, 0) && scene.graph.connect(sb, 0, ra, 0));
+    const auto draw = [&](NodeId level = 0) { return makeSequence(scene.graph, scene.placed, scene.check(), level); };
+    Sequence found = draw();
+    CHECK(found.columns == (std::vector<std::string>{"Alice", "Bob"}));
+    CHECK(found.arrows.size() == 2);
+    const std::string output = scene.graph.find(a)->outputs()[0].shownName();
+    CHECK(found.arrows[0] == (SequenceArrow{1, "Alice", "Bob", output, "", "", sa, 0, sa}));
+    CHECK(found.arrows[1].number == 2 && found.arrows[1].from == "Bob" && found.arrows[1].to == "Alice" && found.arrows[1].node == sb);
+    // Hai tin nhắn độc lập: dời Send lên cao hơn thì nó đi trước, cao bằng nhau thì lấy bên trái.
+    scene.moveTo(sb, 1010, 50);
+    CHECK(draw().arrows[0].node == sb && draw().arrows[0].number == 1);
+    scene.moveTo(sb, 1010, 100);
+    CHECK(draw().arrows[0].node == sa);
+
+    // Send cần dữ liệu vừa nhận thì đi sau, dù nằm cao nhất.
+    const NodeId hash = scene.at("Hash", 10, 450);
+    const NodeId reply = scene.at("Send", 300, 0);
+    CHECK(scene.graph.connect(ra, 0, hash, 0) && scene.graph.connect(hash, 0, reply, 0));
+    scene.graph.find(reply)->setName("Answer");
+    found = draw();
+    CHECK(found.arrows.size() == 3 && found.arrows[2].node == reply && found.arrows[2].number == 3);
+    CHECK(found.arrows[2].name == "Answer" && found.arrows[2].to.empty() && found.arrows[2].fault.empty());
+
+    // Một Send tới hai Receive, một đường qua hai node ngoài khung.
+    const NodeId flip = scene.at("Flip Bits", 750, 0);
+    const NodeId patch = scene.at("Patch", 750, 200);
+    const NodeId second = scene.at("Receive", 1300, 450);
+    CHECK(scene.graph.connect(reply, 0, second, 0));
+    CHECK(scene.graph.connect(sa, 0, flip, 0) && scene.graph.connect(flip, 0, patch, 0) && scene.graph.connect(patch, 0, rb, 0));
+    scene.graph.find(patch)->setName("Mallory");
+    const NodeId third = scene.at("Receive", 1010, 450);
+    CHECK(scene.graph.connect(sa, 0, third, 0));
+    found = draw();
+    CHECK(found.arrows.size() == 4 && found.arrows[0].number == 1 && found.arrows[1].number == 1 && found.arrows[2].number == 2);
+    const SequenceArrow& changed = found.arrows[0].via.empty() ? found.arrows[1] : found.arrows[0];
+    CHECK(changed.via == scene.graph.find(flip)->label() + ", Mallory" && changed.source == patch && changed.node == sa);
+
+    // Không gửi, và gửi mà không nhận: có mũi tên nhưng không có số.
+    const NodeId wrong = scene.at("Hash", 1010, 520);
+    CHECK(scene.graph.connect(a, 0, wrong, 0));
+    found = draw();
+    CHECK(found.arrows.size() == 5 && found.arrows[0].number == 0 && found.arrows[0].fault == "without Send");
+    CHECK(found.arrows[0].name == scene.graph.find(wrong)->inputs()[0].shownName() && found.arrows[0].node == wrong && found.arrows[1].number == 1);
+    CHECK(scene.graph.connect(reply, 0, wrong, 0));
+    scene.graph.disconnect(second, 0);
+    found = draw();
+    CHECK(found.arrows.size() == 4 && found.arrows[3].fault == "without Receive" && found.arrows[3].name == "Answer" && found.arrows[3].number == 0);
+
+    // Cấp khác không có gì.
+    CHECK(draw(wrong) == Sequence{});
+}
+
+// Việc của Bob nằm trong một nhóm: khóa công khai ra khỏi nhóm không phụ thuộc khóa nhận vào nhóm đó.
+void testSequenceGroup()
+{
+    Scene scene;
+    scene.party("Alice", 0, 0);
+    scene.party("Bob", 1000, 0);
+    const NodeId alice = scene.at("Hex", 10, 10);
+    const NodeId sa = scene.at("Send", 300, 200);
+    const NodeId key = scene.at("Hex", 1010, 10);
+    const NodeId hash = scene.at("Hash", 1010, 150);
+    const NodeId mix = scene.at("Hash", 1010, 300);
+    const NodeId sb = scene.at("Send", 1300, 100);
+    const NodeId rb = scene.at("Receive", 1300, 250);
+    const NodeId answer = scene.at("Send", 1300, 0);
+    CHECK(scene.graph.connect(alice, 0, sa, 0) && scene.graph.connect(sa, 0, rb, 0) && scene.graph.connect(rb, 0, mix, 0));
+    CHECK(scene.graph.connect(key, 0, hash, 0) && scene.graph.connect(hash, 0, sb, 0) && scene.graph.connect(mix, 0, answer, 0));
+    const NodeId shell = makeGroup(scene.graph, scene.placed, {key, hash, mix}, builtinNodes()).id;
+    scene.moveTo(shell, 1010, 100);
+    const Sequence found = makeSequence(scene.graph, scene.placed, scene.check(), 0);
+    CHECK(found.arrows.size() == 3);
+    CHECK(found.arrows[0].node == sb && found.arrows[1].node == sa && found.arrows[2].node == answer);
+}
+
 }  // namespace
 
 void protocolTests()
@@ -280,4 +370,6 @@ void protocolTests()
     testGroups();
     testData();
     testSaving();
+    testSequence();
+    testSequenceGroup();
 }

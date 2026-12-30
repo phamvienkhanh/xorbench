@@ -49,6 +49,8 @@ void Editor::drawViewer()
             drawTestTable();
         else if (alive && viewer_->kind == ViewerKind::Compare)
             drawCompare();
+        else if (alive && viewer_->kind == ViewerKind::Sequence)
+            drawSequenceViewer();
         else if (alive)
             drawByteViewer();
         if (!alive || outside || escaped || !viewer_)
@@ -70,6 +72,8 @@ std::string Editor::viewerTitle() const
     const std::string name = titleOf(viewer_->node);
     if (viewer_->kind == ViewerKind::Compare)
         return "Compare " + std::to_string(compared_.ports.size()) + " outputs";
+    if (viewer_->kind == ViewerKind::Sequence)
+        return "Sequence diagram";
     if (viewer_->kind == ViewerKind::Tests)
         return "Tests of " + name;
     if (viewer_->kind == ViewerKind::Rounds)

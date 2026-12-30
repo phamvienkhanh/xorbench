@@ -258,6 +258,13 @@ void Editor::drawProperties()
             openViewer({ViewerKind::Diff, id});
         ImGui::EndDisabled();
     }
+    if (node.protocolRole() != ProtocolRole::None) {
+        ImGui::Spacing();
+        ImGui::BeginDisabled(sequenceNode() == 0);
+        if (ImGui::Button("Sequence diagram", ImVec2(-FLT_MIN, 0)))
+            openSequence();
+        ImGui::EndDisabled();
+    }
     if (isParty(id)) {
         ImGui::Spacing();
         ImGui::TextUnformatted("Name");

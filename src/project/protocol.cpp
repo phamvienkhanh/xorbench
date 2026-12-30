@@ -52,9 +52,8 @@ void findParties(const Graph& graph, const std::vector<NodeId>& level, const std
                 || (result.frames.contains(id) && size >= smallest))
                 continue;
             smallest = size;
-            const Node& party = *graph.nodes().at(frame);
             result.frames[id] = frame;
-            result.parties[id] = party.name().empty() ? party.title() : party.name();
+            result.parties[id] = partyName(*graph.nodes().at(frame));
         }
     }
 }
@@ -94,6 +93,24 @@ void checkLevel(const Graph& graph, const std::vector<NodeId>& level, const std:
         }
     }
 
+    // Các node ngoài khung mà dữ liệu này đi qua trước khi tới `last`.
+    const auto passedBy = [&](const Origin& origin, NodeId last) {
+        std::vector<NodeId> path;
+        std::vector<NodeId> back = {last};
+        while (!back.empty()) {
+            const NodeId id = back.front();
+            back.erase(back.begin());
+            if (!partyOf(id).empty() || !given(id).contains(origin) || std::ranges::find(path, id) != path.end())
+                continue;
+            path.push_back(id);
+            for (const Wire& wire : wires)
+                if (wire.to == id)
+                    back.push_back(wire.from);
+        }
+        std::ranges::reverse(path);
+        return path;
+    };
+
     for (const NodeId id : level) {
         const ProtocolRole role = roleOf(graph, id);
         if ((role == ProtocolRole::Send || role == ProtocolRole::Receive) && partyOf(id).empty())
@@ -110,12 +127,15 @@ void checkLevel(const Graph& graph, const std::vector<NodeId>& level, const std:
             if (origin.send != 0 && receives) {
                 result.peers[wire.to].insert(origin.party);
                 result.peers[origin.send].insert(party);
-            } else if (origin.party != party) {
+            } else if (origin.party == party) {
+                continue;
+            } else {
                 if (origin.send == 0)
                     unsent.insert(origin.party);
                 else
                     unreceived = true;
             }
+            result.crossings.push_back({wire.to, wire.link, origin.party, party, origin.send, passedBy(origin, wire.from)});
         }
         if (!unsent.empty())
             result.warnings.push_back({wire.to, wire.link, joined(unsent) + "'s data reaches " + party + " without Send"});
@@ -171,6 +191,11 @@ Protocol checkProtocol(const Graph& graph, const std::vector<ProjectNode>& place
         checkLevel(graph, nodes[level], wires[level], result);
     }
     return result;
+}
+
+std::string partyName(const Node& party)
+{
+    return party.name().empty() ? party.title() : party.name();
 }
 
 void introduceParty(const Graph& graph, Node& party)

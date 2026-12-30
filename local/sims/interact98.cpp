@@ -112,7 +112,10 @@ int main()
         join(text, g.find(text)->outputs()[0].name.c_str(), enc, "plaintext"); join(ha, "key", enc, "key"); join(nonce, g.find(nonce)->outputs()[0].name.c_str(), enc, "nonce");
         join(enc, "ciphertext", pack, "a"); join(enc, "tag", pack, "b"); join(pack, "result", sc, "data"); join(sc, "message", rc, "message");
         join(rc, "data", cut, "data"); join(cut, "result", dec, "ciphertext"); join(cut, "result 2", dec, "tag"); join(hb, "key", dec, "key");
-        settle();
+        // Hai bên tạo khóa: bí mật chung phải có thật, giống nhau, và mã hóa bằng khóa rút ra từ nó.
+        g.find(ka)->runAction(); g.find(kb)->runAction(); settle();
+        CHECK(g.find(ra)->outputValue(0).size() == 32 && g.find(rb)->outputValue(0).size() == 32 && g.find(ra)->outputValue(0) != g.find(rb)->outputValue(0));
+        CHECK(g.find(da)->outputValue(0).size() == 32 && g.find(da)->outputValue(0) == g.find(db)->outputValue(0) && g.find(ha)->outputValue(0).size() == 32);
         CHECK(editor.protocol_.warnings.empty());
         // Quên gửi nonce: nối thẳng thì Bob vẫn giải mã được, nhưng có đúng một cảnh báo.
         join(nonce, g.find(nonce)->outputs()[0].name.c_str(), dec, "nonce"); settle();

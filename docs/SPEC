@@ -1809,3 +1809,31 @@ Tiêu chí hoàn thành:
 - unit test: từng cảnh báo và từng trường hợp hợp lệ ở trên; tâm node ở trong và ngoài khung; khung trùng tên, khung chồng nhau; nhóm trong khung; một `Send` tới nhiều `Receive`; `Flip Bits` ở giữa; text và bytes giữ nguyên, number và bool không nối được; lưu, nạp, chép, undo.
 - bài giả lập: Alice và Bob trao đổi khóa X25519 rồi gửi dữ liệu ChaCha20-Poly1305, quên gửi nonce thì có đúng một cảnh báo; ghép nonce vào dữ liệu gửi thì hết cảnh báo và Bob giải mã đúng.
 - build không cảnh báo, mọi unit test và bài giả lập đạt.
+
+## Bước 166: sơ đồ trình tự
+Dùng để kiểm tra thứ tự tin nhắn của giao thức và xuất ảnh đưa vào tài liệu.
+
+Việc cần làm:
+- cửa sổ `Sequence diagram` vẽ các bên của cấp đang mở thành cột, mỗi tin nhắn thành một mũi tên, đọc từ trên xuống. Chỉ để xem, đổi theo canvas.
+- thứ tự do app suy ra từ dây:
+  + tin nhắn cần dữ liệu của tin nhắn khác thì đứng sau nó;
+  + không phụ thuộc nhau thì `Send` nằm cao hơn trên canvas đứng trước, cao bằng nhau thì lấy node bên trái.
+- cột xếp theo vị trí khung từ trái sang phải, khung trùng tên gộp thành một cột.
+- mũi tên từ `Send` tới `Receive` có số thứ tự, tên và số byte bên nhận được. Tên là tên đặt cho `Send`, chưa đặt thì là tên output nối vào nó.
+  + một `Send` tới nhiều `Receive`: nhiều mũi tên liền nhau, cùng số thứ tự.
+  + có node ngoài khung ở giữa: ghi thêm tên node, ví dụ `via Flip Bits`.
+  + chưa có ai nhận: mũi tên ngắn, ghi `No receiver yet`.
+- dữ liệu sang bên khác mà không được gửi và nhận đúng cách: mũi tên đỏ nét đứt có dấu `!`, không có số thứ tự.
+- mở từ menu project, `Ctrl+P`, hoặc nút trong panel khi chọn `Party`, `Send`, `Receive`.
+- rê chuột vào mũi tên để xem dữ liệu, click thì đóng cửa sổ và tới node `Send`; mũi tên đỏ thì tới node bị báo.
+- `Export image...` lưu thành PNG theo màu của theme.
+
+Chi tiết:
+- không vẽ việc mỗi bên tự tính, không sửa giao thức trên sơ đồ, không lưu gì thêm vào project.
+- phụ thuộc tính theo dây thật, kể cả bên trong nhóm, nên một nhóm có nhiều output không làm sai thứ tự.
+- phần sắp thứ tự nằm ở `src/project/sequence.*`, cửa sổ và ảnh dùng chung một hàm vẽ.
+
+Tiêu chí hoàn thành:
+- unit test: từng trường hợp ở trên; thứ tự theo phụ thuộc kể cả khi `Send` phụ thuộc nằm cao hơn; đổi thứ tự khi dời `Send` của hai tin nhắn độc lập; các bên nằm trong nhóm.
+- bài giả lập: ví dụ X25519 ra đúng ba tin nhắn, quên gửi nonce thì thêm một mũi tên đỏ, click thì tới đúng node, xuất được ảnh.
+- build không cảnh báo, mọi unit test và bài giả lập đạt.
