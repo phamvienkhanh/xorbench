@@ -440,6 +440,24 @@ void drawBadge(ImDrawList* draw, const Theme& theme, ImVec2 pos, float size, ImU
         stroke(at(0.32f, 0.62f), at(0.46f, 0.62f));
         break;
     }
+    case NodeIcon::Party:
+        // Một người.
+        draw->AddCircle(at(0.5f, 0.32f), size * 0.15f, ink, 0, line);
+        draw->PathArcTo(at(0.5f, 0.84f), size * 0.29f, -3.1416f, 0.0f);
+        draw->PathStroke(ink, line, ImDrawFlags_Closed);
+        break;
+    case NodeIcon::Send:
+    case NodeIcon::Receive: {
+        // Mũi tên đi lên khỏi khay hoặc đi xuống khay.
+        const ImVec2 tray[] = {at(0.18f, 0.60f), at(0.18f, 0.84f), at(0.82f, 0.84f), at(0.82f, 0.60f)};
+        draw->AddPolyline(tray, 4, ink, line);
+        const float tip = icon == NodeIcon::Send ? 0.14f : 0.66f;
+        const float back = icon == NodeIcon::Send ? 0.32f : 0.48f;
+        stroke(at(0.5f, 0.14f), at(0.5f, 0.66f));
+        const ImVec2 arrow[] = {at(0.32f, back), at(0.5f, tip), at(0.68f, back)};
+        draw->AddPolyline(arrow, 3, ink, line);
+        break;
+    }
     case NodeIcon::Math:
         // Bốn phép tính.
         stroke(at(0.14f, 0.28f), at(0.42f, 0.28f));

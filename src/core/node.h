@@ -99,6 +99,14 @@ enum class GroupRole {
     Outputs,  // chuyển dữ liệu từ trong ra
 };
 
+// Vai trò trong một giao thức, xem project/protocol.h.
+enum class ProtocolRole {
+    None,
+    Party,    // khung chứa các node của một bên
+    Send,     // đưa dữ liệu ra mạng
+    Receive,  // lấy dữ liệu từ mạng
+};
+
 // Đánh dấu luồng này đang tính hộ ở nền trong lúc đối tượng còn tồn tại. compute() nào có thể chờ lâu thì
 // hỏi stopAsked() để dừng sớm.
 class BackgroundWork {
@@ -141,8 +149,10 @@ public:
     const std::string& name() const { return name_; }  // tên người dùng đặt cho node, hoặc chữ của ghi chú
     virtual bool isSource() const { return false; }  // nơi dữ liệu bắt đầu, tiêu đề kèm tên port mà nó nối tới
     virtual GroupRole groupRole() const { return GroupRole::None; }
+    virtual ProtocolRole protocolRole() const { return ProtocolRole::None; }
     // Node nhận mọi kiểu dữ liệu, nhưng các input phải cùng kiểu và output theo kiểu đó. Kiểu theo dây, xem Graph.
     virtual bool adaptsType() const { return false; }
+    virtual bool takesShort() const { return true; }  // false: node adaptsType() này chỉ nhận bytes và text
     BodyKind body() const { return body_; }
     virtual bool comparesInputs() const { return false; }  // xem được hai input đầu cạnh nhau
     const std::vector<InputPort>& inputs() const { return inputs_; }

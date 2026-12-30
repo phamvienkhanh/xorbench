@@ -107,7 +107,7 @@ void Editor::drawSelectionSummary()
             drawBadge(ImGui::GetWindowDrawList(), theme_, pos, size, theme_.accent(type), types_[type].icon);
             ImGui::GetWindowDrawList()->AddText(
                 ImVec2(pos.x + size + 8.0f * scale_, pos.y + (size - ImGui::GetFontSize()) * 0.5f), theme_.titleText,
-                (isNote(id) ? graph_.find(id)->label() : titleOf(id)).c_str());
+                (isNote(id) && !isParty(id) ? graph_.find(id)->label() : titleOf(id)).c_str());
         }
 }
 
@@ -258,7 +258,15 @@ void Editor::drawProperties()
             openViewer({ViewerKind::Diff, id});
         ImGui::EndDisabled();
     }
-    if (node.body() == BodyKind::Note) {
+    if (isParty(id)) {
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Name");
+        std::string name = node.name();
+        ImGui::SetNextItemWidth(-FLT_MIN);
+        if (ImGui::InputTextWithHint("##party", node.title().c_str(), &name))
+            node.setName(name);
+        ImGui::TextDisabled("Frames with the same name are one party");
+    } else if (isNote(id)) {
         ImGui::Spacing();
         ImGui::TextUnformatted("Text");
         std::string text = node.name();

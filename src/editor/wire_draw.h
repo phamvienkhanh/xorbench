@@ -11,6 +11,7 @@
 void drawWire(ImDrawList* draw, const Theme& theme, const std::vector<WirePoint>& path, ImU32 color, float scale, bool glow = false);
 
 // Một chấm sáng tại vị trí t (0 = output, 1 = input) trên dây.
+void drawWireWarning(ImDrawList* draw, const Theme& theme, const std::vector<WirePoint>& path, float scale);
 void drawFlowDot(ImDrawList* draw, const Theme& theme, const std::vector<WirePoint>& path, float t, ImU32 color, float scale, bool faded);
 
 // Phần đầu của dữ liệu, ghi ở giữa dây. Vẽ sau mọi dây, để không dây nào cắt ngang chữ.

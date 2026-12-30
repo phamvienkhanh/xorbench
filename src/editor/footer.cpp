@@ -241,6 +241,26 @@ void Editor::drawFooter()
         separator(x);
     }
 
+    // Dữ liệu sang bên khác mà không được gửi, xem protocol.h.
+    if (const std::vector<ProtocolWarning>& warnings = protocol_.warnings; !warnings.empty()) {
+        const std::string count = std::to_string(warnings.size()) + (warnings.size() == 1 ? " warning" : " warnings");
+        const float width = ImGui::CalcTextSize(count.c_str()).x + pad * 2;
+        const bool go = button("##warnings", x, width);
+        if (ImGui::IsItemHovered()) {
+            std::string list;
+            for (std::size_t i = 0; i < std::min<std::size_t>(warnings.size(), 8); ++i)
+                list += titleOf(warnings[i].node) + ": " + warnings[i].text + "\n";
+            if (warnings.size() > 8)
+                list += "...\n";
+            ImGui::SetTooltip("%sClick to go to the next one", list.c_str());
+        }
+        draw->AddText(ImVec2(x + pad, textY), theme_.portText, count.c_str());
+        x += width;
+        separator(x);
+        if (go)
+            goToNextWarning();
+    }
+
     // Từ mép phải sang: FPS, số node.
     float right = min.x + size.x;
     const auto label = [&](const char* text) {

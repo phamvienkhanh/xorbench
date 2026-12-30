@@ -145,6 +145,8 @@ void Editor::drawCanvas()
     if (wireDrag_ && !ImGui::IsMouseDown(ImGuiMouseButton_Left))
         finishWireDrag(origin);
 
+    updateProtocol();
+
     drawGrid(draw, theme_, canvasMin, offset(canvasMin, size.x, size.y), origin, worldScale());
     if (empty)
         draw->AddText(offset(canvasMin, 36.0f * scale_, 28.0f * scale_), theme_.previewText,
@@ -404,6 +406,11 @@ void Editor::drawLinkTooltip(const Link& link)
     ImGui::Text("%s, %s", label(link.from, false).c_str(), output.shownName().c_str());
     ImGui::Text("to %s, %s", label(link.to, true).c_str(), target.inputs()[link.toPort].shownName().c_str());
     drawValue(output.type, source.outputValue(link.fromPort), source.outputState(link.fromPort));
+    if (const ProtocolWarning* warning = protocol_.warningOf(link)) {
+        ImGui::PushStyleColor(ImGuiCol_Text, theme_.errorText);
+        ImGui::TextUnformatted(warning->text.c_str());
+        ImGui::PopStyleColor();
+    }
     ImGui::EndTooltip();
 }
 
@@ -516,7 +523,8 @@ void Editor::drawLinks(const LinkEnds& ends, const std::optional<Link>& lit)
         const bool faded = focusing && !glow;
         const std::pair key(link.to, link.toPort);
         const Node& source = *graph_.find(link.from);
-        const ImU32 color = theme_.portColor(source.outputs()[link.fromPort].type);
+        const bool warned = protocol_.warningOf(link) != nullptr;
+        const ImU32 color = warned ? theme_.error : theme_.portColor(source.outputs()[link.fromPort].type);
         const bool blocked = source.outputState(link.fromPort) != OutputState::Ready;
         const int alpha = blocked ? (glow ? 130 : faded ? 30 : 70) : faded ? 60 : 255;
         Flow flow{link.from, link.fromPort, source.revision(), now};
@@ -537,6 +545,8 @@ void Editor::drawLinks(const LinkEnds& ends, const std::optional<Link>& lit)
         if (!screen.touches(around, 10.0f * worldScale()))
             continue;
         drawWire(draw, theme_, path, withAlpha(color, alpha), worldScale(), glow && !blocked);
+        if (warned)
+            drawWireWarning(draw, theme_, path, worldScale());
 
         if (blocked || source.outputValue(link.fromPort).empty())
             continue;

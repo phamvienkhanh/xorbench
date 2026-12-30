@@ -96,7 +96,7 @@ void Editor::moveSelected(ImVec2 origin)
             p.pos = offset(p.pos, delta.x, delta.y);
 }
 
-// Kéo các node đang chọn, cầm ở id. Ghi chú kéo theo những gì nằm gọn trong nó.
+// Kéo các node đang chọn, cầm ở id. Ghi chú kéo theo những gì nằm gọn trong nó, khung Party kéo theo các node của nó.
 void Editor::startDrag(NodeId id)
 {
     dragNode_ = id;
@@ -107,8 +107,12 @@ void Editor::startDrag(NodeId id)
             continue;
         const Box area = frameOf(note);
         for (const Placed& p : placed_)
-            if (shown(p) && area.contains(p.pos) && area.contains(frameOf(p).max))
+            if (shown(p) && area.contains(p.pos) && area.contains(frameOf(p).max) && (!isParty(note.id) || isNote(p.id)))
                 carried_.insert(p.id);
+        // Khung của một bên mang theo đúng những node của nó, và của các khung nằm gọn trong nó.
+        for (const auto& [node, frame] : protocol_.frames)
+            if (isParty(note.id) && (frame == note.id || carried_.contains(frame)))
+                carried_.insert(node);
     }
 }
 
@@ -320,6 +324,10 @@ void Editor::arrangeNodes()
         if (shown(p) && !isNote(p.id) && selection_.contains(p.id))
             chosen.push_back(&p);
     const bool everything = chosen.size() < 2;
+    if (everything && std::any_of(placed_.begin(), placed_.end(), [this](const Placed& p) { return shown(p) && isParty(p.id); })) {
+        notify("Select the nodes of one Party to arrange them", false);
+        return;
+    }
     if (everything) {
         chosen.clear();
         for (Placed& p : placed_)

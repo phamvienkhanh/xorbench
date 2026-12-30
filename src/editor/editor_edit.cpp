@@ -49,6 +49,8 @@ void Editor::addNode(int type, ImVec2 pos, const std::string& query)
     const NodeId id = graph_.add(types_[type].make());
     if (const auto hit = finder_.find(type, query))
         applyOptions(*graph_.find(id), hit->options);
+    if (isParty(id))
+        introduceParty(graph_, *graph_.find(id));
     placed_.push_back({id, type, pos, view_});
     selection_ = {id};
 }
@@ -223,7 +225,7 @@ std::string Editor::reportText() const
     if (ids.empty())
         for (const Placed& p : placed_)
             ids.insert(p.id);
-    return projectReport(graph_, projectNodes(), ids, projectName(), [this](NodeId id) { return titleOf(id); });
+    return projectReport(graph_, projectNodes(), ids, projectName(), [this](NodeId id) { return titleOf(id); }, protocol_);
 }
 
 void Editor::copyReport()

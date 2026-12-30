@@ -91,7 +91,9 @@ std::unique_ptr<Picture> Editor::makePicture() const
         const ValueType type = source.outputs()[link.fromPort].type;
         const bool blocked = source.outputState(link.fromPort) != OutputState::Ready;
         const std::vector<WirePoint> path = wirePath(settings_.wire, end->second, scale);
-        drawWire(list(), theme_, path, withAlpha(theme_.portColor(type), blocked ? 70 : 255), scale);
+        drawWire(list(), theme_, path, withAlpha(protocol_.warningOf(link) != nullptr ? theme_.error : theme_.portColor(type), blocked ? 70 : 255), scale);
+        if (protocol_.warningOf(link) != nullptr)
+            drawWireWarning(list(), theme_, path, scale);
         const Bytes& data = source.outputValue(link.fromPort);
         if (settings_.wireValues && !blocked && !data.empty())
             addWireLabel(labels, theme_, path, data, type, scale, false);

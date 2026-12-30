@@ -168,7 +168,9 @@ std::string History::describeChange(const NodeState& before, const NodeState& af
     if (before.inputLabels != after.inputLabels || before.outputLabels != after.outputLabels)
         return "Rename a port of " + name;
     if (before.numbers != after.numbers)
-        return types[after.type].icon == NodeIcon::Note ? "Resize a note" : "Edit " + name;
+        return types[after.type].icon == NodeIcon::Note    ? "Resize a note"
+               : types[after.type].icon == NodeIcon::Party ? "Resize " + name
+                                                           : "Edit " + name;
     if (before.group != after.group)
         return "Move " + name + " to another group";
     return (before.shape != after.shape ? "Resize " : "Move ") + name;

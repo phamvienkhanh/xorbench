@@ -86,6 +86,9 @@ const std::vector<NodeType>& builtinNodes()
         {"Randomness Test", "Does data look random", "Misc", NodeIcon::Randomness, make<RandomnessNode>},
         {"Previous Round", "Keep a value for the next round", "Conditions", NodeIcon::PreviousRound, make<PreviousRoundNode>},
         {"Round Number", "Count rounds: 0, 1, 2, ...", "Conditions", NodeIcon::RoundNumber, make<RoundNumberNode>},
+        {"Party", "Whose nodes these are: Alice, Bob", "Protocol", NodeIcon::Party, make<PartyNode>},
+        {"Send", "Send data to another party", "Protocol", NodeIcon::Send, make<SendNode>},
+        {"Receive", "Get data another party sent", "Protocol", NodeIcon::Receive, make<ReceiveNode>},
     };
     return types;
 }

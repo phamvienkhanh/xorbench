@@ -650,6 +650,43 @@ private:
     std::string compute(const std::vector<bool>&, std::vector<Bytes>&) override { return {}; }
 };
 
+// Khung của một bên trong giao thức: vẽ, kéo và đổi kích thước như ghi chú, name() là tên của bên.
+class PartyNode : public Node {
+public:
+    PartyNode();
+    ProtocolRole protocolRole() const override { return ProtocolRole::Party; }
+
+private:
+    std::string compute(const std::vector<bool>&, std::vector<Bytes>&) override { return {}; }
+};
+
+// Bên gửi đưa dữ liệu ra mạng.
+class SendNode : public Node {
+public:
+    SendNode();
+    ProtocolRole protocolRole() const override { return ProtocolRole::Send; }
+    bool adaptsType() const override { return true; }
+    bool takesShort() const override { return false; }
+
+private:
+    void adoptType(ValueType type, bool fixed) override;
+    void choiceChanged() override;
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
+// Bên nhận lấy dữ liệu từ mạng.
+class ReceiveNode : public Node {
+public:
+    ReceiveNode();
+    ProtocolRole protocolRole() const override { return ProtocolRole::Receive; }
+    bool adaptsType() const override { return true; }
+    bool takesShort() const override { return false; }
+
+private:
+    void adoptType(ValueType type, bool fixed) override;
+    std::string compute(const std::vector<bool>& connected, std::vector<Bytes>& out) override;
+};
+
 // Khung của một nhóm. Không có port riêng, xem project/group.h.
 class GroupNode : public Node {
 public:

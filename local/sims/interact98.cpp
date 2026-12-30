@@ -1,0 +1,167 @@
+#include <cstring>
+#include <cmath>
+#include <set>
+#include <fstream>
+#include <cstdio>
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+#include <chrono>
+#include <thread>
+#include <set>
+#include <filesystem>
+#include "core/graph.h"
+#include "core/registry.h"
+#include "editor/hex_edit.h"
+#include "imgui.h"
+#include "imgui_internal.h"
+#include <ctime>
+#include "editor/theme.h"
+#include "project/project.h"
+#include "project/group.h"
+#include "project/settings.h"
+#include <utility>
+#include "project/project.h"
+#include "project/settings.h"
+#include <utility>
+#define private public
+#include "editor/editor.h"
+#undef private
+#include "imgui_impl_null.h"
+#include "nodes/nodes.h"
+#include "editor/node_view.h"
+
+static int failures = 0;
+#define CHECK(c) do { if (!(c)) { std::printf("line %d FAILED: %s\n", __LINE__, #c); ++failures; } } while (false)
+
+static Editor* E;
+static void frame(int n = 1)
+{
+    for (int i = 0; i < n; ++i) {
+        ImGui_ImplNullRender_NewFrame();
+        ImGui_ImplNullPlatform_NewFrame();
+        ImGui::NewFrame();
+        E->frame(1.0f);
+        ImGui::Render();
+        ImGui_ImplNullRender_RenderDrawData(ImGui::GetDrawData());
+    }
+}
+static void move(float x, float y) { ImGui::GetIO().AddMousePosEvent(x, y); frame(2); }
+static void down() { ImGui::GetIO().AddMouseButtonEvent(0, true); frame(2); }
+static void up() { ImGui::GetIO().AddMouseButtonEvent(0, false); frame(2); }
+static void click(float x, float y) { frame(30); move(x, y); down(); up(); }
+static void drag(float x0, float y0, float x1, float y1) { frame(30); move(x0, y0); down(); move((x0 + x1) / 2, (y0 + y1) / 2); move(x1, y1); up(); }
+static void key(ImGuiKey k) { ImGui::GetIO().AddKeyEvent(k, true); frame(2); ImGui::GetIO().AddKeyEvent(k, false); frame(2); }
+static void type(const char* s) { for (; *s; ++s) { ImGui::GetIO().AddInputCharacter(*s); frame(1); } frame(2); }
+
+int main()
+{
+    ImGui::CreateContext();
+    ImGui::GetIO().IniFilename = nullptr;
+    ImGui::GetIO().Fonts->AddFontDefaultVector();
+    ImGui_ImplNullPlatform_Init();
+    ImGui_ImplNullRender_Init();
+    {
+        applyStyle(); Editor editor(builtinNodes(), "cfg/interact98/settings.json");
+        E = &editor;
+        frame(3);
+        const float ox = 230;
+        auto& g = editor.graph_;
+        auto pos = [&](int id) { for (auto& p : editor.placed_) if (p.id == id) return p.pos; return ImVec2(-1, -1); };
+        auto rclick = [&](float x, float y) { frame(30); move(x, y); ImGui::GetIO().AddMouseButtonEvent(1, true); frame(2); ImGui::GetIO().AddMouseButtonEvent(1, false); frame(3); };
+        auto popup = [&] { return ImGui::GetCurrentContext()->OpenPopupStack.Size > 0; };
+        auto item = [&](int row) {  // 0 Duplicate, 1 Disconnect, 2 Delete
+            ImGuiWindow* w = ImGui::GetCurrentContext()->OpenPopupStack[0].Window;
+            const float h = ImGui::GetTextLineHeightWithSpacing();
+            click(w->Pos.x + 20, row < 2 ? w->Pos.y + 21 + (row + 2) * h : w->Pos.y + w->Size.y - 14); };
+
+
+        auto make = [&](const char* name, float x, float y) { const auto& t = builtinNodes(); for (int i = 0; i < (int)t.size(); ++i) if (t[i].name == name) { editor.addNode(i, ImVec2(x, y)); return editor.placed_.back().id; } std::printf("no type %s\n", name); ++failures; return NodeId(0); };
+        auto ctrl = [&](ImGuiKey k, bool shift = false) { auto& io = ImGui::GetIO(); io.AddKeyEvent(ImGuiMod_Ctrl, true); if (shift) io.AddKeyEvent(ImGuiMod_Shift, true); io.AddKeyEvent(k, true); frame(2); io.AddKeyEvent(k, false); io.AddKeyEvent(ImGuiMod_Shift, false); io.AddKeyEvent(ImGuiMod_Ctrl, false); frame(2); };
+        auto at = [&](NodeId id) { const auto& p = editor.placedOf(id); ImGuiWindow* c = ImGui::FindWindowByName("Canvas"); const float z = editor.worldScale(); return ImVec2(c->Pos.x + (editor.pan_.x + p.pos.x) * z, c->Pos.y + (editor.pan_.y + p.pos.y) * z); };
+        // Alice và Bob trao đổi khóa X25519, rồi Alice gửi dữ liệu ChaCha20-Poly1305.
+        const auto join = [&](NodeId a, const char* out, NodeId b, const char* in) {
+            int o = -1, i = -1;
+            for (int n = 0; n < (int)g.find(a)->outputs().size(); ++n) if (g.find(a)->outputs()[n].name == out) o = n;
+            for (int n = 0; n < (int)g.find(b)->inputs().size(); ++n) if (g.find(b)->inputs()[n].name == in) i = n;
+            if (o < 0 || i < 0 || !g.connect(a, o, b, i)) { std::printf("cannot join %s -> %s\n", out, in); ++failures; }
+        };
+        const auto settle = [&] { for (int i = 0; i < 300; ++i) { frame(1); std::this_thread::sleep_for(std::chrono::milliseconds(1)); } };
+        const NodeId alice = make("Party", 0, 0), bob = make("Party", 2000, 0);
+        CHECK(g.find(alice)->name() == "Alice" && g.find(bob)->name() == "Bob" && g.find(alice)->choices()[0].selected != g.find(bob)->choices()[0].selected);
+        CHECK(editor.titleOf(alice) == "Alice");
+        for (NodeId id : {alice, bob}) { g.find(id)->setNumber(0, 1700); g.find(id)->setNumber(1, 1200); }
+        const NodeId ka = make("X25519 Keygen", 40, 60), kb = make("X25519 Keygen", 2040, 60);
+        const NodeId sa = make("Send", 1300, 60), sb = make("Send", 2040, 400);
+        const NodeId ra = make("Receive", 40, 400), rb = make("Receive", 2300, 60);
+        const NodeId da = make("X25519 Derive", 340, 400), db = make("X25519 Derive", 2600, 60);
+        const NodeId ha = make("KDF", 640, 400), hb = make("KDF", 2900, 60);
+        const NodeId text = make("Text", 40, 800), nonce = make("Hex", 340, 800);
+        const NodeId enc = make("ChaCha20 Encrypt", 640, 800), pack = make("Concat", 1000, 800), sc = make("Send", 1300, 800);
+        const NodeId rc = make("Receive", 2040, 800), cut = make("Slice", 2300, 700), dec = make("ChaCha20 Decrypt", 2900, 700);
+        const Bytes hello = toBytes("hello Bob");
+        g.find(text)->setLocal(0, hello); g.find(nonce)->setLocal(0, Bytes(12, 7));
+        g.find(cut)->setChoice(0, 1);
+        const int cuts[] = {0, 9, 9, 16, 25, 12};
+        for (int n = 0; n < 4; ++n) g.find(cut)->setNumber(n, cuts[n]);
+        join(ka, "public key", sa, "data"); join(sa, "message", rb, "message"); join(rb, "data", db, "peer public"); join(kb, "private key", db, "private key");
+        join(kb, "public key", sb, "data"); join(sb, "message", ra, "message"); join(ra, "data", da, "peer public"); join(ka, "private key", da, "private key");
+        join(da, "secret", ha, "secret"); join(db, "secret", hb, "secret");
+        join(text, g.find(text)->outputs()[0].name.c_str(), enc, "plaintext"); join(ha, "key", enc, "key"); join(nonce, g.find(nonce)->outputs()[0].name.c_str(), enc, "nonce");
+        join(enc, "ciphertext", pack, "a"); join(enc, "tag", pack, "b"); join(pack, "result", sc, "data"); join(sc, "message", rc, "message");
+        join(rc, "data", cut, "data"); join(cut, "result", dec, "ciphertext"); join(cut, "result 2", dec, "tag"); join(hb, "key", dec, "key");
+        settle();
+        CHECK(editor.protocol_.warnings.empty());
+        // Quên gửi nonce: nối thẳng thì Bob vẫn giải mã được, nhưng có đúng một cảnh báo.
+        join(nonce, g.find(nonce)->outputs()[0].name.c_str(), dec, "nonce"); settle();
+        for (const NodeId id : editor.failingNodes()) std::printf("%s: %s\n", editor.titleOf(id).c_str(), g.find(id)->error().c_str());
+        CHECK(g.find(dec)->outputValue(0) == hello && editor.protocol_.warnings.size() == 1);
+        CHECK(editor.protocol_.warnings[0].node == dec && editor.protocol_.warnings[0].text == "Alice's data reaches Bob without Send");
+        CHECK(!editor.viewOf(editor.placedOf(dec)).failed && editor.failingNodes().empty() && editor.makePicture() != nullptr);
+        CHECK(editor.viewOf(editor.placedOf(sc)).message.starts_with("To Bob") && editor.viewOf(editor.placedOf(rc)).message.starts_with("From Alice"));
+        CHECK(editor.reportText().find("- Warning: Alice's data reaches Bob without Send") != std::string::npos && editor.reportText().find("- Party: Bob") != std::string::npos);
+        editor.selection_ = {text}; editor.goToNextWarning(); frame(3); CHECK(editor.selection_ == std::set<NodeId>{dec});
+        // Bấm vào số cảnh báo ở footbar.
+        { editor.selection_ = {text}; frame(30); ImGuiWindow* f = nullptr; float x = 0, y = 0;
+          for (ImGuiWindow* w : ImGui::GetCurrentContext()->Windows) { if (f || !w->WasActive) continue;
+              for (float px = w->Pos.x + 4; px < w->Pos.x + w->Size.x && w->Size.y < 60; px += 8) { move(px, w->Pos.y + w->Size.y / 2); if (ImGui::GetCurrentContext()->HoveredId == ImHashStr("##warnings", 0, w->ID)) { f = w; x = px; y = w->Pos.y + w->Size.y / 2; break; } } }
+          CHECK(f != nullptr); if (f) { click(x, y); CHECK(editor.selection_ == std::set<NodeId>{dec}); } }
+        // Ghép nonce vào dữ liệu gửi: hết cảnh báo, Bob vẫn giải mã đúng.
+        g.find(pack)->setChoice(0, 1); g.find(cut)->setChoice(0, 2); g.find(cut)->setNumber(4, cuts[4]); g.find(cut)->setNumber(5, cuts[5]); join(nonce, g.find(nonce)->outputs()[0].name.c_str(), pack, "c"); join(cut, "result 3", dec, "nonce"); settle();
+        CHECK(editor.protocol_.warnings.empty() && g.find(dec)->outputValue(0) == hello && g.find(dec)->error().empty());
+
+        // Send chưa có ai nhận, rồi bị đưa ra ngoài khung.
+        const NodeId lone = make("Send", 1300, 1000); frame(3);
+        CHECK(editor.viewOf(editor.placedOf(lone)).message.starts_with("No receiver yet") && !editor.viewOf(editor.placedOf(lone)).failed && editor.protocol_.warnings.empty());
+        for (auto& p : editor.placed_) if (p.id == lone) p.pos = ImVec2(1750, 1300);
+        frame(3); CHECK(editor.viewOf(editor.placedOf(lone)).message.starts_with("Put this node inside a Party") && editor.viewOf(editor.placedOf(lone)).failed && editor.protocol_.warnings.size() == 1);
+        editor.selection_ = {lone}; editor.removeSelected(); frame(3); CHECK(editor.protocol_.warnings.empty());
+
+        // Kéo khung bằng dải tên: node của Alice đi theo, của Bob thì không.
+        editor.selection_ = {}; editor.zoom_ = 0.5f; editor.pan_ = ImVec2(300, 100); frame(5);
+        const ImVec2 a0 = pos(alice), k0 = pos(ka), s0 = pos(sc), b0 = pos(kb);
+        const ImVec2 grip = at(alice); drag(grip.x + 200, grip.y + 6, grip.x + 170, grip.y + 46); frame(3);
+        const float dx = pos(alice).x - a0.x, dy = pos(alice).y - a0.y; CHECK(dx < -10 && dy > 10);
+        CHECK(pos(ka).x - k0.x == dx && pos(ka).y - k0.y == dy && pos(sc).x - s0.x == dx && pos(kb).x == b0.x && pos(kb).y == b0.y);
+        CHECK(editor.protocol_.parties.at(ka) == "Alice" && editor.protocol_.parties.at(kb) == "Bob" && editor.protocol_.warnings.empty());
+        // Ctrl+L không dời node khỏi khung; chọn vài node thì vẫn sắp.
+        editor.selection_ = {}; const ImVec2 before = pos(ha); editor.arrangeNodes(); frame(3); CHECK(pos(ha).x == before.x && pos(ha).y == before.y && pos(alice).x == a0.x + dx);
+        // Đổi tên Bob thành Alice: cùng một bên, Send ghi "To Alice". Undo thì trở lại.
+        frame(60); g.find(bob)->setName("Alice"); settle(); CHECK(editor.viewOf(editor.placedOf(sc)).message.starts_with("To Alice"));
+        editor.undo(); settle(); CHECK(g.find(bob)->name() == "Bob" && editor.viewOf(editor.placedOf(sc)).message.starts_with("To Bob"));
+        // Gom node của Bob thành nhóm: nhóm vẫn là của Bob.
+        editor.selection_ = {db, hb}; frame(2); editor.groupSelected(); frame(5);
+        NodeId shell = 0; for (auto& p : editor.placed_) if (g.find(p.id)->groupRole() == GroupRole::Shell) shell = p.id;
+        CHECK(shell != 0 && editor.protocol_.parties.at(shell) == "Bob" && editor.protocol_.warnings.empty()); settle(); CHECK(g.find(dec)->outputValue(0) == hello);
+        // Panel của khung và của node vẽ được; xóa hết thì không còn gì để báo.
+        editor.selection_ = {alice}; frame(5); editor.selection_ = {sc}; frame(5); editor.selection_ = {rc}; frame(5);
+        ctrl(ImGuiKey_A); editor.removeSelected(); frame(5); CHECK(editor.protocol_ == Protocol{});
+    }
+    ImGui_ImplNullRender_Shutdown();
+    ImGui_ImplNullPlatform_Shutdown();
+    ImGui::DestroyContext();
+    std::printf("%s (%d failures)\n", failures ? "FAIL" : "OK", failures);
+    return failures != 0;
+}

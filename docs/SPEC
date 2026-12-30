@@ -1774,3 +1774,38 @@ Việc cần làm:
 Tiêu chí hoàn thành:
 - build không cảnh báo, mọi unit test và bài giả lập còn lại đạt.
 - unit test: Function chạy được với mọi kiểu port còn lại, có ví dụ chạy đúng.
+
+## Nhánh giao thức
+- đã duyệt ngày 30/12/2026: Bước 165 (các bên, gửi và nhận), Bước 166 (sơ đồ trình tự).
+- đề xuất, chưa duyệt: thêm thuật toán cho giao thức (HKDF tách Extract và Expand, AES-CMAC, Diffie-Hellman cổ điển); giao thức mẫu, có phần tạo khóa của TLS 1.3 đối chiếu RFC 8448; bỏ và gửi lại tin nhắn.
+
+## Bước 165: các bên, gửi và nhận
+Dùng để thiết kế giao thức: thấy được node nào chạy ở phía nào, dữ liệu nào đi qua mạng, và biết khi vẽ nhầm dữ liệu sang bên kia mà không gửi.
+
+Việc cần làm:
+- nhóm mới `Protocol` có ba node `Party`, `Send`, `Receive`.
+- `Party`: khung màu nằm sau các node như `Note`, có tên, màu, đổi được kích thước, không có port.
+  + node thuộc khung chứa tâm của nó. Dòng thông báo ở cuối node không tính vào tâm, để node không đổi bên khi có lỗi.
+  + kéo khung thì các node thuộc khung đi theo.
+  + khung mới có sẵn tên Alice, Bob, Carol, Dave. Hai khung trùng tên là cùng một bên. Hai khung chồng nhau thì tính khung nhỏ hơn.
+  + nhóm nằm trong khung thì mọi thứ trong nhóm thuộc bên đó.
+- `Send`: input `data`, output `message`. `Receive`: input `message`, output `data`. Dữ liệu là text hoặc bytes, theo dây nối vào, giữ nguyên khi đi qua. Number và bool không nối được.
+- `Send` ghi tên bên nhận, `Receive` ghi tên bên gửi, app tự suy ra từ dây. Một `Send` nối được tới nhiều `Receive`.
+- node ngoài mọi khung, nằm giữa `Send` và `Receive`, là thứ xảy ra trên đường truyền, ví dụ `Flip Bits`.
+- app cảnh báo, không chặn, dữ liệu vẫn được tính:
+  + dữ liệu của một bên vào node của bên khác mà không qua `Send`, kể cả khi đi vòng qua node ngoài khung;
+  + dữ liệu từ `Send` vào node của bên khác mà không qua `Receive`;
+  + `Send` hoặc `Receive` nằm ngoài mọi khung.
+- hợp lệ: node ngoài khung đưa dữ liệu vào một bên (thứ đã biết từ trước, ví dụ khóa chia sẻ sẵn), và một bên đưa dữ liệu ra node ngoài khung (để kiểm tra, ví dụ `Compare`).
+- dây bị báo tô đỏ, có dấu `!`, rê chuột vào thì hiện lý do. Footbar hiện số cảnh báo, click để tới từng chỗ. Report ghi bên của từng node và các cảnh báo.
+
+Chi tiết:
+- nhóm được xem như một node, và mỗi cấp được kiểm riêng: khung, `Send` và `Receive` của một giao thức phải nằm cùng một cấp.
+- app không biết dữ liệu nào là bí mật, nên không báo khi khóa riêng được gửi qua `Send`.
+- phần kiểm tra nằm ở `src/project/protocol.*`, không phụ thuộc giao diện; editor đưa vào vị trí và kích thước node.
+- `Ctrl+L` khi chưa chọn node nào thì không sắp xếp nếu nhóm đang mở có `Party`, vì node sẽ bị dời khỏi khung. Chọn các node rồi thì vẫn sắp xếp.
+
+Tiêu chí hoàn thành:
+- unit test: từng cảnh báo và từng trường hợp hợp lệ ở trên; tâm node ở trong và ngoài khung; khung trùng tên, khung chồng nhau; nhóm trong khung; một `Send` tới nhiều `Receive`; `Flip Bits` ở giữa; text và bytes giữ nguyên, number và bool không nối được; lưu, nạp, chép, undo.
+- bài giả lập: Alice và Bob trao đổi khóa X25519 rồi gửi dữ liệu ChaCha20-Poly1305, quên gửi nonce thì có đúng một cảnh báo; ghép nonce vào dữ liệu gửi thì hết cảnh báo và Bob giải mã đúng.
+- build không cảnh báo, mọi unit test và bài giả lập đạt.

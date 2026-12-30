@@ -83,6 +83,7 @@ add_library(xorbench_nodes STATIC
     src/nodes/pad.cpp
     src/nodes/patch.cpp
     src/nodes/note.cpp
+    src/nodes/protocol.cpp
     src/nodes/analyze.cpp
     src/nodes/flip.cpp
     src/nodes/group.cpp
@@ -107,6 +108,7 @@ add_library(xorbench_project STATIC
     src/project/change_type.cpp
     src/project/group.cpp
     src/project/repeat.cpp
+    src/project/protocol.cpp
     src/project/report.cpp
     src/project/library.cpp
     src/project/drafts.cpp
@@ -179,13 +181,14 @@ if(BUILD_TESTING)
         tests/history_tests.cpp
         tests/logic_tests.cpp
         tests/project_tests.cpp
+        tests/protocol_tests.cpp
         tests/repeat_tests.cpp
     )
     target_include_directories(xorbench_tests SYSTEM PRIVATE ${JSON_DIR})
     target_link_libraries(xorbench_tests PRIVATE xorbench_nodes xorbench_project)
     target_compile_options(xorbench_tests PRIVATE ${WARNINGS})
     # Mỗi nhóm là một test riêng: `ctest -j` chạy chúng song song, `ctest -R crypto` chạy một nhóm.
-    foreach(group core crypto bytes logic analysis group repeat project history canvas function design)
+    foreach(group core crypto bytes logic analysis group repeat project history canvas function design protocol)
         add_test(NAME ${group} COMMAND xorbench_tests ${group})
     endforeach()
 endif()

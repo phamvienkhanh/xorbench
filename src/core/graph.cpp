@@ -201,6 +201,8 @@ bool Graph::suits(NodeId id, int port, ValueType from, std::set<NodeId>& changin
         return suitsTargets(port);
     if (!node.adaptsType())
         return canConvert(from, node.inputs()[port].type);
+    if (!node.takesShort() && isShort(from))
+        return false;
     if (sameFamily(from, node.inputs()[port].type) || !changing.insert(id).second)
         return true;
     for (int i = 0; i < static_cast<int>(node.inputs().size()); ++i) {
@@ -309,7 +311,7 @@ void Graph::updateAdaptedTypes()
                 const Node& to = *nodes_.at(l.to);
                 if (to.forwards())
                     found = target(l.to, l.toPort);
-                else if (to.adaptsType())
+                else if (to.adaptsType() && to.takesShort())  // node chỉ nhận bytes và text thì theo kiểu nào trong hai kiểu cũng được
                     found = to.inputs()[l.toPort].type;
             }
             return found;

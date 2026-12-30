@@ -78,7 +78,7 @@ NodeLayout layoutNote(const Node& note, const Theme& theme, ImVec2 min, float sc
     const ImVec2 max = offset(min, size.x * scale, size.y * scale);
     const float pad = theme.padding * scale;
     const float text = ImGui::GetFont()->CalcTextSizeA(theme.titleSize * scale, FLT_MAX, size.x * scale - pad * 2,
-                                                       note.name().empty() ? "Note" : note.name().c_str()).y;
+                                                       note.name().empty() ? note.title().c_str() : note.name().c_str()).y;
     const float corner = 16.0f * scale;
     NodeLayout layout;
     layout.frame = {min, max};
@@ -115,7 +115,7 @@ void drawNote(ImDrawList* draw, const Theme& theme, const Node& note, const Node
     draw->PushClipRect(frame.min, frame.max, true);
     const bool empty = note.name().empty();
     draw->AddText(ImGui::GetFont(), theme.titleSize * scale, offset(frame.min, pad, pad),
-                  empty ? theme.previewText : theme.titleText, empty ? "Note" : note.name().c_str(), nullptr,
+                  empty ? theme.previewText : theme.titleText, empty ? note.title().c_str() : note.name().c_str(), nullptr,
                   frame.max.x - frame.min.x - pad * 2);
     for (const float inset : {4.0f, 8.0f, 12.0f})
         draw->AddLine(offset(frame.max, -inset * scale - 2.0f * scale, -3.0f * scale),

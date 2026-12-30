@@ -402,10 +402,44 @@ NodeView Editor::viewOf(const Placed& p, bool purpose) const
                                 : node.waiting()      ? "Waiting for input"
                                 : node.busy() && !node.progress().empty() ? node.progress()
                                                                           : node.status();
+    if (node.error().empty() && !node.inactive() && node.protocolRole() != ProtocolRole::None && !isNote(p.id)) {
+        const auto peers = protocol_.peers.find(p.id);
+        const ProtocolWarning* warning = protocol_.warningOf(p.id);
+        const bool sends = node.protocolRole() == ProtocolRole::Send;
+        std::string line = warning != nullptr ? warning->text : sends ? "No receiver yet" : "No sender yet";
+        if (warning == nullptr && peers != protocol_.peers.end()) {
+            line = sends ? "To" : "From";
+            for (const std::string& name : peers->second)
+                line += (name == *peers->second.begin() ? " " : ", ") + name;
+        }
+        return view(p.id, p.id, line + (message.empty() ? "" : "\n" + message), warning != nullptr, node.bypassed());
+    }
     // Bên trong nhóm, Inputs chỉ có port ra và Outputs chỉ có port vào. Khung nhóm không có port nào.
     const NodeId input = node.groupRole() == GroupRole::Inputs ? p.group : p.id;
     const NodeId output = node.groupRole() == GroupRole::Outputs ? p.group : p.id;
     return view(input, output, message, !node.error().empty(), node.inactive() || (node.bypassed() && node.bypassInput() >= 0));
+}
+
+// Dòng thông báo ở cuối node không tính vào vị trí, vì chính nó phụ thuộc kết quả này.
+void Editor::updateProtocol()
+{
+    const std::vector<ProjectNode> nodes = projectNodes();
+    const std::set<NodeId> levels = protocolLevels(graph_, nodes);
+    std::map<NodeId, NodeBox> boxes;
+    for (const Placed& p : placed_)
+        if (levels.contains(p.group))
+            boxes[p.id] = protocolBox(p);
+    Protocol found = checkProtocol(graph_, nodes, boxes);
+    redraw_ = redraw_ || found != protocol_;  // panel thuộc tính đã vẽ trước canvas
+    protocol_ = std::move(found);
+}
+
+NodeBox Editor::protocolBox(const Placed& p) const
+{
+    NodeView view = viewOf(p, false);
+    view.message.clear();
+    const ImVec2 size = layoutNode(view, theme_, ImVec2(0, 0), 1.0f).frame.max;
+    return {p.pos.x, p.pos.y, size.x, size.y};
 }
 
 void Editor::evaluateAll()

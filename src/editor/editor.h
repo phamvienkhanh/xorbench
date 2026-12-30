@@ -31,6 +31,7 @@
 #include "project/history.h"
 #include "project/library.h"
 #include "project/project.h"
+#include "project/protocol.h"
 #include "project/repeat.h"
 #include "project/settings.h"
 #include "project/test_runner.h"
@@ -349,6 +350,9 @@ private:
     void goTo(NodeId id);
     std::vector<NodeId> failingNodes() const;
     void goToNextError();
+    void updateProtocol();
+    NodeBox protocolBox(const Placed& p) const;
+    void goToNextWarning();
     void openViewer(Viewer viewer, BytesPage page = BytesPage::Bytes);
     void drawViewer();
     std::string viewerTitle() const;
@@ -468,7 +472,8 @@ private:
     void selectConnected(bool after);
     void selectSameType();  // thêm mọi node phía trước hoặc phía sau vào lựa chọn
     void keepValue(const PortRef& source);  // tạo node Hex hoặc Text giữ giá trị hiện tại của output
-    bool isNote(NodeId id) const { return graph_.nodes().at(id)->body() == BodyKind::Note; }
+    bool isNote(NodeId id) const { return graph_.nodes().at(id)->body() == BodyKind::Note; }  // kể cả khung Party
+    bool isParty(NodeId id) const { return graph_.nodes().at(id)->protocolRole() == ProtocolRole::Party; }
     void runAction(NodeId id);
     void evaluateAll();
     std::vector<ProjectNode> projectNodes() const;
@@ -540,6 +545,8 @@ private:
     std::vector<NodeId> queue_;  // node trong nhóm chờ chạy hành động, xem runQueued()
     std::set<NodeId> selection_;
     History history_;
+    Protocol protocol_;  // tính lại mỗi frame, xem updateProtocol()
+    std::size_t warningSeen_ = 0;  // cảnh báo sẽ tới ở lần bấm sau
     std::optional<std::pair<NodeId, std::string>> draftCode_;  // code đang gõ, node chưa dùng
     std::optional<std::pair<std::tuple<NodeId, bool, int>, std::string>> draftName_;  // tên port đang gõ: node, là input, slot
     // Code đang mở bằng editor ngoài: file, nội dung đã dùng gần nhất, và giờ ghi của file lúc đó.

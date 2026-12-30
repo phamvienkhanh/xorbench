@@ -93,7 +93,9 @@ Theme darkTheme()
                     // Detect Format, Randomness Test
                     IM_COL32(105, 200, 125, 255), IM_COL32(240, 140, 85, 255),
                     // Previous Round, Round Number
-                    IM_COL32(240, 160, 90, 255), IM_COL32(225, 190, 110, 255)},
+                    IM_COL32(240, 160, 90, 255), IM_COL32(225, 190, 110, 255),
+                    // Party, Send, Receive
+                    IM_COL32(150, 190, 240, 255), IM_COL32(245, 150, 110, 255), IM_COL32(110, 210, 150, 255)},
 
         .nodeWidth = 200.0f,
         .rounding = 8.0f,

@@ -47,7 +47,8 @@ std::string valueText(const Bytes& value, ValueType type)
 }  // namespace
 
 std::string projectReport(const Graph& graph, const std::vector<ProjectNode>& placed, const std::set<NodeId>& ids,
-                          const std::string& name, const std::function<std::string(NodeId)>& titleOf)
+                          const std::string& name, const std::function<std::string(NodeId)>& titleOf,
+                          const Protocol& protocol)
 {
     const std::set<NodeId> wanted = withContents(placed, ids);
     std::map<NodeId, NodeId> groups;
@@ -58,6 +59,8 @@ std::string projectReport(const Graph& graph, const std::vector<ProjectNode>& pl
     std::vector<NodeId> shown;
     for (const NodeId id : wanted) {
         const Node& node = *graph.nodes().at(id);
+        if (node.protocolRole() == ProtocolRole::Party)
+            continue;  // tên của bên ghi ở từng node
         if (node.body() == BodyKind::Note)
             text += "\n> " + oneLine(node.name(), "\n> ") + "\n";
         else if (node.groupRole() == GroupRole::None || node.groupRole() == GroupRole::Outputs)
@@ -106,6 +109,8 @@ std::string projectReport(const Graph& graph, const std::vector<ProjectNode>& pl
         text += "\n## " + titles[id] + "\n\n";
         if (titleOf(id) != node.label())
             text += "- Node: " + node.label() + "\n";
+        if (const auto party = protocol.parties.find(id); party != protocol.parties.end())
+            text += "- Party: " + oneLine(party->second, " ") + "\n";
         if (node.bypassed())
             text += "- Bypassed\n";
         for (const Choice& choice : last.choices())
@@ -144,6 +149,9 @@ std::string projectReport(const Graph& graph, const std::vector<ProjectNode>& pl
             text += "- Error: " + oneLine(node.error(), "; ") + "\n";
         else if (!node.status().empty())
             text += "- Status: " + oneLine(node.status(), "; ") + "\n";
+        for (const ProtocolWarning& warning : protocol.warnings)
+            if (warning.node == id)
+                text += "- Warning: " + oneLine(warning.text, " ") + "\n";
     }
     return text;
 }

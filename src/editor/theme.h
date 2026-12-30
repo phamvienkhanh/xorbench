@@ -39,7 +39,7 @@ struct Theme {
     ImU32 valueTrue;
     ImU32 valueFalse;
 
-    std::array<ImU32, 62> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
+    std::array<ImU32, 65> accents;  // màu riêng của từng loại node, theo thứ tự trong thư viện
 
     // Kích thước tính bằng pixel ở scale 1.
     float nodeWidth;

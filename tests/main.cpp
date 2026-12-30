@@ -11,7 +11,7 @@ int main(int argc, char** argv)
         {"core", coreTests},       {"crypto", cryptoTests}, {"bytes", bytesTests},     {"logic", logicTests},
         {"analysis", analysisTests}, {"group", groupTests},   {"repeat", repeatTests},   {"project", projectTests},
         {"history", historyTests}, {"canvas", canvasTests},      {"function", functionTests},
-        {"design", designTests},
+        {"design", designTests},   {"protocol", protocolTests},
     };
     std::size_t ran = 0;
     for (const auto& [name, run] : groups) {

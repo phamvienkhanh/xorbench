@@ -51,6 +51,8 @@ void Editor::openPalette()
     command("History of changes", "Ctrl+H", [this] { openHistory_ = true; });
     if (!failingNodes().empty())
         command("Go to the next error", "", [this] { goToNextError(); });
+    if (!protocol_.warnings.empty())
+        command("Go to the next warning", "", [this] { goToNextWarning(); });
     command("Show all nodes", "F", [this] { fitView(); });
     command("Zoom to 100%", "", [this] { setZoom(1.0f, ImVec2(canvasSize_.x * 0.5f, canvasSize_.y * 0.5f)); });
     command("Select all nodes", "Ctrl+A", [this] { selectAll(); });
@@ -125,6 +127,13 @@ void Editor::goToNextError()
     const auto next = std::upper_bound(failing.begin(), failing.end(), errorSeen_);
     errorSeen_ = next != failing.end() ? *next : failing[0];
     goTo(errorSeen_);
+}
+
+void Editor::goToNextWarning()
+{
+    if (protocol_.warnings.empty())
+        return;
+    goTo(protocol_.warnings[warningSeen_++ % protocol_.warnings.size()].node);
 }
 
 void Editor::goTo(NodeId id)

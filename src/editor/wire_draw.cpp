@@ -17,6 +17,16 @@ void drawWire(ImDrawList* draw, const Theme& theme, const std::vector<WirePoint>
     draw->AddPolyline(points.data(), static_cast<int>(points.size()), color, glow ? thickness * 1.3f : thickness);
 }
 
+// Dấu "!" gần đầu nhận của dây, để không nằm dưới nhãn giá trị ở giữa dây.
+void drawWireWarning(ImDrawList* draw, const Theme& theme, const std::vector<WirePoint>& path, float scale)
+{
+    const WirePoint at = wirePointAt(path, 0.8f);
+    const float size = theme.textSize * scale;
+    const ImVec2 mark = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, "!");
+    draw->AddCircleFilled(ImVec2(at.x, at.y), 8.0f * scale, theme.error);
+    draw->AddText(ImGui::GetFont(), size, ImVec2(at.x - mark.x * 0.5f, at.y - mark.y * 0.5f), theme.titleText, "!");
+}
+
 void drawFlowDot(ImDrawList* draw, const Theme& theme, const std::vector<WirePoint>& path, float t, ImU32 color,
                  float scale, bool faded)
 {
