@@ -146,6 +146,7 @@ NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, floa
     };
     NodeLayout layout;
     layout.kindTop = kindTop;
+    layout.flipped = view.shape.flipped;
     const float header = theme.headerHeight * scale;
     layout.toggle = {ImVec2(min.x + width - header, min.y), ImVec2(min.x + width, min.y + header)};
     if (view.shape.collapsed) {
@@ -210,7 +211,7 @@ NodeLayout layoutNode(const NodeView& view, const Theme& theme, ImVec2 min, floa
 
 ImVec2 portPos(const NodeLayout& layout, bool isInput, int index)
 {
-    const float x = isInput ? layout.frame.min.x : layout.frame.max.x;
+    const float x = isInput != layout.flipped ? layout.frame.min.x : layout.frame.max.x;
     return ImVec2(x, isInput ? layout.inputY[index] : layout.outputY[index]);
 }
 
@@ -255,7 +256,7 @@ namespace {
 
 // Hình dạng theo kiểu dữ liệu: Bytes = tròn, Text = vuông, Bool = thoi.
 // Port đã nối thì tô đặc, chưa nối thì chỉ có viền.
-void drawPort(ImDrawList* draw, const Theme& theme, ImVec2 c, ValueType type, bool connected, float scale)
+void drawPort(ImDrawList* draw, const Theme& theme, ImVec2 c, ValueType type, bool connected, bool flipped, float scale)
 {
     const float r = theme.portRadius * scale;
     const ImU32 color = theme.portColor(type);
@@ -272,7 +273,8 @@ void drawPort(ImDrawList* draw, const Theme& theme, ImVec2 c, ValueType type, bo
         draw->AddPolyline(points, 4, color, line, ImDrawFlags_Closed);
     } else if (type == ValueType::Number) {
         const float h = r * 1.15f;
-        const ImVec2 points[] = {offset(c, -h * 0.75f, -h), offset(c, h, 0), offset(c, -h * 0.75f, h)};
+        const float way = flipped ? -1.0f : 1.0f;  // mũi nhọn chỉ theo chiều dữ liệu đi
+        const ImVec2 points[] = {offset(c, -h * 0.75f * way, -h), offset(c, h * way, 0), offset(c, -h * 0.75f * way, h)};
         draw->AddTriangleFilled(points[0], points[1], points[2], fill);
         draw->AddPolyline(points, 3, color, line, ImDrawFlags_Closed);
     } else {
@@ -489,7 +491,7 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
                 continue;
             const bool connected = std::any_of(graph.links().begin(), graph.links().end(),
                                                [&](const Link& l) { return isInput ? l.to == owner : l.from == owner; });
-            drawPort(draw, theme, portPos(layout, isInput, first), portType(view, isInput, first), connected, scale);
+            drawPort(draw, theme, portPos(layout, isInput, first), portType(view, isInput, first), connected, layout.flipped, scale);
         }
         if (view.inactive)
             draw->AddRectFilled(min, max, withAlpha(theme.canvasBg, 150), rounding);
@@ -531,9 +533,9 @@ void drawNode(ImDrawList* draw, const Theme& theme, const Graph& graph, const No
             }
             const std::string name = ellipsizeEnd(names[static_cast<std::size_t>(row++)], textSize, room);
             const float width = font->CalcTextSizeA(textSize, FLT_MAX, 0.0f, name.c_str()).x;
-            draw->AddText(font, textSize, offset(c, isInput ? inset : -inset - width, -textSize * 0.5f),
+            draw->AddText(font, textSize, offset(c, isInput != layout.flipped ? inset : -inset - width, -textSize * 0.5f),
                           theme.labelText, name.c_str());
-            drawPort(draw, theme, c, portType(view, isInput, p), connected, scale);
+            drawPort(draw, theme, c, portType(view, isInput, p), connected, layout.flipped, scale);
         }
     }
 

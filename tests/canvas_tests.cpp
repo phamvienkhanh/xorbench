@@ -139,22 +139,23 @@ void testNodeShape()
     Bench bench;
     const NodeId id = bench.add("Text");
     bench.record();
-    bench.placed[0].shape = {350, true};
+    bench.placed[0].shape = {350, true, true};
     bench.record();
     bench.undo();
     CHECK(bench.placed[0].shape == NodeShape{});
     bench.redo();
-    CHECK((bench.placed[0].shape == NodeShape{350, true}));
+    CHECK((bench.placed[0].shape == NodeShape{350, true, true}));
 
     Project project;
-    project.nodes.push_back({project.graph.add(builtinNodes()[static_cast<std::size_t>(bench.placed[0].type)].make()), bench.placed[0].type, 1, 2, 0, {350, true}});
+    project.nodes.push_back({project.graph.add(builtinNodes()[static_cast<std::size_t>(bench.placed[0].type)].make()), bench.placed[0].type, 1, 2, 0, {350, true, true}});
     const std::string text = exportProject(project, builtinNodes());
-    CHECK((importProject(text, builtinNodes()).nodes[0].shape == NodeShape{350, true}));
+    CHECK((importProject(text, builtinNodes()).nodes[0].shape == NodeShape{350, true, true}));
     nlohmann::json json = nlohmann::json::parse(text);
     json["nodes"][0]["width"] = 99999;
     CHECK(importProject(json.dump(), builtinNodes()).nodes[0].shape.width == maxNodeWidth);
     json["nodes"][0].erase("width");
     json["nodes"][0].erase("collapsed");
+    json["nodes"][0].erase("flipped");
     CHECK(importProject(json.dump(), builtinNodes()).nodes[0].shape == NodeShape{});
     CHECK(bench.graph.find(id) != nullptr);
 }
@@ -274,7 +275,7 @@ void testWireBounds()
         const float fromY = pick(600);
         const float toY = pick(600);
         const WireEnds ends{{pick(900), fromY},     {pick(900), toY}, fromY - pick(80), fromY + pick(200), toY - pick(80),
-                            toY + pick(200), static_cast<float>(random() % 12) * 0.5f};
+                            toY + pick(200), static_cast<float>(random() % 12) * 0.5f, i % 2 == 1, i % 4 > 1};
         const float scale = 0.2f + pick(2);
         const auto [min, max] = wireBounds(ends, scale);
         for (const WireStyle style : {WireStyle::Curved, WireStyle::Straight, WireStyle::Angled, WireStyle::Stepped})
@@ -322,6 +323,40 @@ void testWirePath()
     // Dây khác làn rẽ ở chỗ khác nhau.
     const auto turn = [&](float y, float lane) { return wirePointAt(wirePath(WireStyle::Stepped, between(400, y, lane), 1.0f), 0.5f).x; };
     CHECK(near(turn(300, 0), 300) && turn(300, 1) < turn(300, 0) && turn(-300, 1) > turn(-300, 0));
+
+    // Port bị lật: dây ra và vào đúng phía. Cùng lật cả hai thì là hình đối xứng.
+    for (const WireStyle style : {WireStyle::Curved, WireStyle::Straight, WireStyle::Angled, WireStyle::Stepped}) {
+        for (const WirePoint target : targets) {
+            for (const auto& [fromFlipped, toFlipped] : {std::pair(true, true), std::pair(true, false), std::pair(false, true)}) {
+                const WireEnds plain = between(target.x, target.y, 1.5f);
+                WireEnds ends = plain;
+                ends.fromFlipped = fromFlipped;
+                ends.toFlipped = toFlipped;
+                const auto path = wirePath(style, ends, 1.0f);
+                CHECK(near(path.front().x, ends.from.x) && near(path.back().x, ends.to.x) && near(path.back().y, ends.to.y));
+                if (style != WireStyle::Straight) {
+                    CHECK((path[1].x < path[0].x) == fromFlipped);
+                    CHECK((path[path.size() - 2].x > path.back().x) == toFlipped);
+                }
+                if (fromFlipped && toFlipped) {
+                    WireEnds mirror = plain;
+                    mirror.from.x = -plain.from.x;
+                    mirror.to.x = -plain.to.x;
+                    const auto other = wirePath(style, mirror, 1.0f);
+                    CHECK(other.size() == path.size() && near(other[other.size() / 2].x, -path[path.size() / 2].x));
+                }
+            }
+        }
+    }
+    // Chỉ node nhận lật: dây không đi xuyên qua node nào. Node nhận ở (x, y), port ở mép phải của nó.
+    for (const WirePoint target : {WirePoint{400, 0}, WirePoint{400, 300}, WirePoint{400, -60}, WirePoint{-400, 20}, WirePoint{-400, 300}}) {
+        WireEnds ends = between(target.x + 200, target.y);
+        ends.toFlipped = true;
+        for (const WirePoint p : wirePath(WireStyle::Stepped, ends, 1.0f)) {
+            CHECK(!(p.x > 1 && p.x < 199 && p.y > 1 && p.y < 99));
+            CHECK(!(p.x > target.x + 1 && p.x < target.x + 199 && p.y > target.y + 1 && p.y < target.y + 99));
+        }
+    }
 
     // Chấm chạy đều: nửa thời gian là nửa chiều dài. Dây dài bằng 0 cũng không lỗi.
     const std::vector<WirePoint> bent = {{0, 0}, {30, 0}, {30, 10}};

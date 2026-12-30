@@ -245,6 +245,11 @@ void testSaving()
     CHECK(scene.check().warnings.size() == 1);
     scene.undo();
     CHECK(scene.check() == before);
+    for (ProjectNode& p : scene.placed)
+        p.shape.flipped = p.id == receive;
+    scene.record();
+    CHECK(scene.history.describe(2, builtinNodes()) == "Flip the ports of Receive");
+    CHECK(scene.check() == before);
 
     Project project;
     copyNodes(scene.graph, scene.placed, {alice, text, send, receive}, true, project.graph, project.nodes, 0, 0.0f, builtinNodes());

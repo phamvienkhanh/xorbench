@@ -208,7 +208,7 @@ void Editor::drawPortMenu()
     if (add) {
         const Placed& p = placedOf(menuPort_->node);
         const ImVec2 at = portPos(layoutNode(viewOf(p), theme_, p.pos, 1.0f), add->fromInput, add->port);
-        offerNodes(*add, offset(at, add->fromInput ? -80.0f : 80.0f, 0));
+        offerNodes(*add, offset(at, add->fromInput != p.shape.flipped ? -80.0f : 80.0f, 0));
     }
     if (!ImGui::IsPopupOpen("port_menu"))
         menuPort_.reset();
@@ -251,6 +251,7 @@ void Editor::addFromMenu(int type)
     }
     if (!addWire_)
         return;
+    added.shape.flipped = !isNote(added.id) && placedOf(boxOf(graph_, placed_, addWire_->node, addWire_->fromInput)).shape.flipped;
     const int port = addPorts_[static_cast<std::size_t>(type)];
     const ImVec2 at = portPos(layoutNode(viewOf(added), theme_, ImVec2(0, 0), 1.0f), !addWire_->fromInput, port);
     added.pos = offset(added.pos, -at.x, -at.y);
@@ -379,6 +380,9 @@ void Editor::drawContextMenu()
         if (std::any_of(selection_.begin(), selection_.end(), [this](NodeId id) { return !isNote(id); })
             && ImGui::MenuItem(allCollapsed() ? "Expand" : "Collapse"))
             collapseSelected();
+        if (std::any_of(selection_.begin(), selection_.end(), [this](NodeId id) { return !isNote(id); })
+            && ImGui::MenuItem("Flip ports", "Ctrl+R", allFlipped()))
+            flipSelected();
         if (const std::vector<Node*> nodes = bypassable();
             ImGui::MenuItem("Bypass", "Ctrl+B", !nodes.empty() && nodes[0]->bypassed(), !nodes.empty()))
             bypassSelected();

@@ -1837,3 +1837,22 @@ Tiêu chí hoàn thành:
 - unit test: từng trường hợp ở trên; thứ tự theo phụ thuộc kể cả khi `Send` phụ thuộc nằm cao hơn; đổi thứ tự khi dời `Send` của hai tin nhắn độc lập; các bên nằm trong nhóm.
 - bài giả lập: ví dụ X25519 ra đúng ba tin nhắn, quên gửi nonce thì thêm một mũi tên đỏ, click thì tới đúng node, xuất được ảnh.
 - build không cảnh báo, mọi unit test và bài giả lập đạt.
+
+## Bước 167: lật port của node
+Yêu cầu ngày 30/12/2026. Dùng khi dữ liệu đi từ phải sang trái, ví dụ các node của Bob: input nằm bên phải, output nằm bên trái, nên dây không phải vòng lại.
+
+Việc cần làm:
+- `Flip ports` cho các node đang chọn: `Ctrl+R`, menu click phải của node, `Ctrl+P`. Mọi node đang chọn đã lật thì lệnh này lật trở lại.
+- mỗi node nhớ trạng thái lật: lưu trong project, chép, undo được. `Note` và `Party` không có port nên bỏ qua.
+- mọi dạng dây ra khỏi port theo đúng phía của nó: hai node cùng lật thì dây là hình đối xứng của dây thường; chỉ một node lật thì dây vòng ở phía có cả hai port, tránh hai node.
+- thêm node bằng cách kéo dây từ một node đã lật ra chỗ trống thì node mới cũng lật.
+- `Ctrl+L` với các node đang chọn mà tất cả đã lật thì xếp từ phải sang trái.
+- `Ctrl+trái, phải` đi theo phía của port trên màn hình.
+
+Chi tiết:
+- lật chỉ đổi phía của port, không dời node.
+
+Tiêu chí hoàn thành:
+- unit test: dây của bốn cách ghép hướng, ở mọi dạng dây, ra và vào port đúng phía, nằm trong khung bao; lưu, nạp, chép, undo.
+- bài giả lập: lật bằng phím và menu, nối dây bằng chuột ở port đã lật, thêm node từ dây, `Ctrl+L`, xuất ảnh.
+- build không cảnh báo, mọi unit test và bài giả lập đạt.

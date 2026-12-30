@@ -19,6 +19,7 @@ inline constexpr float maxNodeWidth = 900;
 struct NodeShape {
     float width = 0;  // 0 = độ rộng mặc định
     bool collapsed = false;  // chỉ còn thanh tiêu đề
+    bool flipped = false;    // input bên phải, output bên trái
 
     bool operator==(const NodeShape&) const = default;
 };

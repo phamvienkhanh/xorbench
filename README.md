@@ -98,6 +98,7 @@ ctest --preset debug -R crypto    # chỉ nhóm có tên chứa "crypto"
 - Node Random Bytes và Keygen chỉ tạo giá trị mới khi bấm `Generate`.
 - `Ctrl+G` gom các node đang chọn thành một nhóm, `Ctrl+Shift+G` tách nhóm. Double-click vào nhóm để mở; đường dẫn ở góc trên bên trái canvas để quay ra. Trong nhóm, chọn node Inputs hoặc Outputs để thêm, xóa, đổi tên port.
 - `Ctrl+L` tự sắp xếp các node đang chọn (hoặc tất cả) thành các cột theo chiều dữ liệu đi. Trong sơ đồ có khung `Party` thì phải chọn node trước. Chọn từ hai node trở lên thì menu click phải có thêm `Align` để căn theo cạnh hoặc chia đều khoảng cách.
+- `Ctrl+R` (hoặc `Flip ports` trong menu click phải) lật port của các node đang chọn: input sang phải, output sang trái. Dùng cho phần sơ đồ chạy từ phải sang trái, ví dụ các node của Bob. Mọi node đang chọn đã lật thì `Ctrl+L` xếp chúng từ phải sang trái.
 - `Ctrl+C`, `Ctrl+X`, `Ctrl+V`: chép, cắt, dán các node đang chọn cùng dây giữa chúng, dán tại con trỏ chuột; dán được cả sang project khác và cửa sổ XorBench khác. Dán chữ hay hex chép từ nơi khác thì tạo node Text hoặc Hex. `Ctrl+B` tạm bỏ qua các node đang chọn: dữ liệu đi thẳng qua, node mờ đi. `Ctrl+A` chọn tất cả, `F` đưa mọi node vào tầm nhìn.
 - `Export image...` trong menu project (hoặc `Ctrl+P`) xuất sơ đồ của nhóm đang mở ra file PNG.
 - Click phải vào nhóm, chọn `Save to library` để dùng lại trong project khác: nhóm hiện ở mục My groups trên cùng của panel trái, kéo ra để thêm. Click phải vào thẻ của nhóm để xóa. Mỗi nhóm là một file trong `~/.config/xorbench/groups`.

@@ -114,7 +114,7 @@ void Editor::walk(ImGuiDir direction)
             continue;
         }
         const NodeView there = viewOf(p);
-        const bool back = direction == ImGuiDir_Left;
+        const bool back = (direction == ImGuiDir_Left) != from.shape.flipped;
         const NodeId taker = back ? here.inputId : there.inputId;
         const NodeId giver = back ? there.outputId : here.outputId;
         for (int i = 0; i < static_cast<int>(graph_.nodes().at(taker)->inputs().size()); ++i)

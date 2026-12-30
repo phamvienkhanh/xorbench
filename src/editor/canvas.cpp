@@ -267,7 +267,7 @@ void Editor::drawCanvas()
         drawNode(draw, theme_, graph_, view, layout, state, worldScale());
 
         if (resizeNode_ == p.id
-            || (state.hovered && layout.edge.contains(mousePos) && portAt(view, layout, theme_, worldScale(), false, mousePos) < 0))
+            || (state.hovered && layout.edge.contains(mousePos) && portAt(view, layout, theme_, worldScale(), view.shape.flipped, mousePos) < 0))
             ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
 
         // Port nhận được dây đang kéo sáng dần khi chuột lại gần, sáng nhất khi dây đã hút vào.
@@ -341,7 +341,10 @@ void Editor::drawCanvas()
         const Box& dest = fromInput ? held : other;
         const ImVec2 from = fromInput ? end : anchor;
         const ImVec2 to = fromInput ? anchor : end;
-        const WireEnds ends{{from.x, from.y}, {to.x, to.y}, source.min.y, source.max.y, dest.min.y, dest.max.y};
+        // Đầu còn trống thì theo hướng của đầu kia.
+        const bool fromFlipped = fromInput && taker != nullptr ? taker->flipped : holder.flipped;
+        const bool toFlipped = !fromInput && taker != nullptr ? taker->flipped : holder.flipped;
+        const WireEnds ends{{from.x, from.y}, {to.x, to.y}, source.min.y, source.max.y, dest.min.y, dest.max.y, 0, fromFlipped, toFlipped};
         drawWire(draw, theme_, wirePath(settings_.wire, ends, worldScale()), theme_.portColor(type), worldScale());
     }
 
@@ -494,7 +497,7 @@ Editor::LinkEnds Editor::linkEnds(const std::map<NodeId, NodeLayout>& layouts) c
         const float lane = static_cast<float>(link.toPort) + static_cast<float>(link.fromPort) * 0.5f;
         ends[{link.to, link.toPort}] = {{from.x, from.y},       {to.x, to.y},         source.frame.min.y,
                                         source.frame.max.y,     dest.frame.min.y,     dest.frame.max.y,
-                                        lane};
+                                        lane,                   source.flipped,       dest.flipped};
     }
     return ends;
 }

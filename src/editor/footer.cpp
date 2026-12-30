@@ -127,6 +127,7 @@ constexpr Shortcut shortcuts[] = {
     {"Ctrl+C, X, V", "Copy, cut, paste"},
     {"Ctrl+D", "Duplicate"},
     {"Ctrl+B", "Bypass, or stop bypassing"},
+    {"Ctrl+R", "Flip ports: inputs right, outputs left"},
     {"Delete", "Delete"},
     {"Shift+Delete", "Delete and reconnect"},
     {"Arrow keys", "Move by 10"},

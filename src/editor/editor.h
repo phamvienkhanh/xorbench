@@ -472,6 +472,8 @@ private:
     void resizeNode(ImVec2 origin);
     bool allCollapsed() const;
     void collapseSelected();
+    bool allFlipped() const;
+    void flipSelected();
     std::vector<Node*> bypassable();  // các node đang chọn có thể bỏ qua
     void bypassSelected();
     void selectConnected(bool after);

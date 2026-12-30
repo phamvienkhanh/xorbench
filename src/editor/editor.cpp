@@ -527,6 +527,8 @@ void Editor::handleKeys()
             removeSelected();
         } else if (ImGui::IsKeyPressed(ImGuiKey_B, false)) {
             bypassSelected();
+        } else if (ImGui::IsKeyPressed(ImGuiKey_R, false)) {
+            flipSelected();
         } else if (ImGui::IsKeyPressed(ImGuiKey_D, false) && canGroup()) {
             duplicateSelected();
         } else if (ImGui::IsKeyPressed(ImGuiKey_V, false)) {

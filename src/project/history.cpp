@@ -173,6 +173,8 @@ std::string History::describeChange(const NodeState& before, const NodeState& af
                                                            : "Edit " + name;
     if (before.group != after.group)
         return "Move " + name + " to another group";
+    if (before.shape.flipped != after.shape.flipped)
+        return "Flip the ports of " + name;
     return (before.shape != after.shape ? "Resize " : "Move ") + name;
 }
 

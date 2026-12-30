@@ -33,6 +33,7 @@ struct NodeLayout {
     Box toggle{};        // mũi tên thu gọn ở cuối thanh tiêu đề
     Box edge{};          // mép phải, kéo để đổi độ rộng
     Box message{};       // lỗi, đang chờ hoặc trạng thái
+    bool flipped = false;  // input ở mép phải, output ở mép trái
 };
 
 struct NodeState {

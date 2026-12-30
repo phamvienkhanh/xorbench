@@ -175,6 +175,21 @@ void Editor::collapseSelected()
             p.shape.collapsed = collapse;
 }
 
+bool Editor::allFlipped() const
+{
+    return std::all_of(placed_.begin(), placed_.end(),
+                       [this](const Placed& p) { return !selection_.contains(p.id) || isNote(p.id) || p.shape.flipped; });
+}
+
+// Đổi phía input và output của các node đang chọn, hoặc trả về như cũ nếu mọi node đều đã lật.
+void Editor::flipSelected()
+{
+    const bool flip = !allFlipped();
+    for (Placed& p : placed_)
+        if (selection_.contains(p.id) && !isNote(p.id))
+            p.shape.flipped = flip;
+}
+
 // Click được xét từ node trên cùng xuống: port, rồi phần thân, rồi khung.
 void Editor::handleCanvasClick(ImVec2 origin)
 {
@@ -351,7 +366,17 @@ void Editor::arrangeNodes()
             links.push_back({from->second, to->second, layouts[static_cast<std::size_t>(from->second)].outputY[static_cast<std::size_t>(l.fromPort)],
                              layouts[static_cast<std::size_t>(to->second)].inputY[static_cast<std::size_t>(l.toPort)]});
     }
+    // Mọi node đều đã lật thì xếp từ phải sang trái: arrange() trên hình đối xứng.
+    const bool mirrored = std::all_of(chosen.begin(), chosen.end(), [](const Placed* p) { return p->shape.flipped; });
+    const auto mirror = [&] {
+        for (ArrangeNode& node : nodes)
+            node.x = -node.x - node.width;
+    };
+    if (mirrored)
+        mirror();
     arrange(nodes, links);
+    if (mirrored)
+        mirror();
     for (std::size_t i = 0; i < chosen.size(); ++i)
         chosen[i]->pos = ImVec2(std::round(nodes[i].x), std::round(nodes[i].y));
     if (everything)

@@ -23,6 +23,8 @@ struct WireEnds {
     float toTop;
     float toBottom;
     float lane = 0;  // làm lệch đoạn dọc để các dây không trùng nhau; 1 = một làn
+    bool fromFlipped = false;  // output nằm ở mép trái của node
+    bool toFlipped = false;    // input nằm ở mép phải của node
 };
 
 inline float wireDistance(WirePoint a, WirePoint b)
@@ -109,6 +111,17 @@ inline std::pair<WirePoint, WirePoint> wireBounds(const WireEnds& ends, float sc
 // Đường đi của dây từ output tới input. scale: số pixel trên một đơn vị world.
 inline std::vector<WirePoint> wirePath(WireStyle style, const WireEnds& ends, float scale)
 {
+    if (ends.fromFlipped) {  // đối xứng qua trục dọc với dây ra từ mép phải
+        WireEnds mirror = ends;
+        mirror.from.x = -ends.from.x;
+        mirror.to.x = -ends.to.x;
+        mirror.fromFlipped = false;
+        mirror.toFlipped = !ends.toFlipped;
+        std::vector<WirePoint> path = wirePath(style, mirror, scale);
+        for (WirePoint& p : path)
+            p.x = -p.x;
+        return path;
+    }
     const WirePoint from = ends.from;
     const WirePoint to = ends.to;
     const float dx = to.x - from.x;
@@ -127,7 +140,7 @@ inline std::vector<WirePoint> wirePath(WireStyle style, const WireEnds& ends, fl
             const float b = 3 * u * u * t;
             const float c = 3 * u * t * t;
             const float d = t * t * t;
-            path.push_back({a * from.x + b * (from.x + bend) + c * (to.x - bend) + d * to.x,
+            path.push_back({a * from.x + b * (from.x + bend) + c * (to.x + (ends.toFlipped ? bend : -bend)) + d * to.x,
                             (a + b) * from.y + (c + d) * to.y});
         }
         return path;
@@ -136,6 +149,21 @@ inline std::vector<WirePoint> wirePath(WireStyle style, const WireEnds& ends, fl
     const float stub = 20.0f * scale;  // đoạn ngang tối thiểu ở mỗi port
     const float radius = 8.0f * scale;
     const float lane = ends.lane * 10.0f * scale;
+
+    if (ends.toFlipped) {
+        // Hai port cùng ở mép phải: vòng ra bên phải cả hai. Node này chắn đường ngang của node kia thì vòng xuống dưới nó.
+        const float out = stub + lane;
+        const float right = std::max(from.x, to.x) + out;
+        if (dx > 0 && from.y > ends.toTop && from.y < ends.toBottom) {
+            const float y = ends.toBottom + out;
+            return roundCorners({from, {from.x + out, from.y}, {from.x + out, y}, {right, y}, {right, to.y}, to}, radius);
+        }
+        if (dx < 0 && to.y > ends.fromTop && to.y < ends.fromBottom) {
+            const float y = ends.fromBottom + out;
+            return roundCorners({from, {right, from.y}, {right, y}, {to.x + out, y}, {to.x + out, to.y}, to}, radius);
+        }
+        return roundCorners({from, {right, from.y}, {right, to.y}, to}, radius);
+    }
 
     if (dx < stub) {
         // Đi ngược: vòng qua khoảng trống giữa hai node, hoặc bên dưới nếu chúng ngang hàng.
